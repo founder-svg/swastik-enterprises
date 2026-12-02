@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapLibreMap, MapMouseEvent, StyleSpecification } from 'maplibre-gl';
+import { Map as MapLibreMap, MapMouseEvent, setWorkerUrl, StyleSpecification } from 'maplibre-gl';
 import { Compass, Crosshair, Download, FileText, Filter, Gauge, LocateFixed, MapPin, Maximize2, MessageCircle, Ruler, Search, Share2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { autoDetectArea, Coordinates, DetectedArea, formatDistance, NearbyPlace } from '../../lib/autoDetectArea';
 import './viewer3d.css';
@@ -21,6 +21,8 @@ type AestheticMapCanvasProps = {
 type MarkerPosition = { place: NearbyPlace; left: number; top: number };
 
 const DEFAULT_CENTER: Coordinates = [69.634778, 23.254746];
+const mapWorkerUrl = `${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`;
+setWorkerUrl(mapWorkerUrl);
 const zoneColors: Record<string, string> = { 'Garden edge': '#d8a46c', 'Main boulevard': '#c8aa77', 'Corner plot': '#b8a9d3', 'East sector': '#a9c58d', 'Park facing': '#d6a178', 'Clubhouse side': '#9dc1ae' };
 
 const plotGeoJson = (plots: ViewerPlot[]) => ({
