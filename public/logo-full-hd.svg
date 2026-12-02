@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" role="img" aria-labelledby="title desc">
+  <title id="title">Shreeji Estate by Swastik Enterprises</title>
+  <desc id="desc">Swastik Enterprises brand lockup</desc>
+  <rect width="520" height="120" rx="18" fill="#111827"/>
+  <g fill="none" stroke="#f97316" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
+    <path d="M27 26h52v68H27M79 60H42M95 26h35v68H95M130 60H78"/>
+    <circle cx="52" cy="43" r="7" fill="#f97316" stroke="none"/>
+    <circle cx="108" cy="77" r="7" fill="#f97316" stroke="none"/>
+  </g>
+  <text x="160" y="55" fill="#fff" font-family="Arial, sans-serif" font-size="29" font-weight="700" letter-spacing="2">SHREEJI ESTATE</text>
+  <text x="162" y="84" fill="#fdba74" font-family="Arial, sans-serif" font-size="15" letter-spacing="4">SWASTIK ENTERPRISES</text>
+</svg>
