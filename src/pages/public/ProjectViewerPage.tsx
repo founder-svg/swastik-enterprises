@@ -30,6 +30,7 @@ export default function ProjectViewerPage() {
       summary={project?.summary}
       highlights={project?.highlights}
       nearbyFallback={project?.nearbyFallback}
+      cadPreview={project?.cadPreview}
       documents={documents}
     />
   );

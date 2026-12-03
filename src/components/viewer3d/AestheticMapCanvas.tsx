@@ -3,7 +3,7 @@ import { Map as MapLibreMap, MapMouseEvent, setWorkerUrl, StyleSpecification } f
 import { Compass, Crosshair, Download, ExternalLink, FileText, Filter, Gauge, LocateFixed, MapPin, Maximize2, MessageCircle, Ruler, Search, Share2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { autoDetectArea, Coordinates, createFallbackArea, DetectedArea, formatDistance, NearbyPlace } from '../../lib/autoDetectArea';
 import { whatsappUrl } from '../../lib/contact';
-import type { ClientDocument } from '../../lib/clientProjects';
+import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
 import './viewer3d.css';
 
 export type ViewerPlot = {
@@ -23,6 +23,7 @@ type AestheticMapCanvasProps = {
   summary?: string;
   highlights?: string[];
   nearbyFallback?: NearbyPlace[];
+  cadPreview?: CadPreview;
   documents?: ClientDocument[];
 };
 
@@ -43,6 +44,17 @@ const plotGeoJson = (plots: ViewerPlot[], center: Coordinates) => ({
     return { type: 'Feature' as const, properties: { id: plot.id, status: plot.status, zone: plot.zone, color: plot.color }, geometry: { type: 'Polygon' as const, coordinates: [[[center[0] + x, center[1] + y], [center[0] + x + 0.0022, center[1] + y + 0.00025], [center[0] + x + 0.002, center[1] + y + 0.0021], [center[0] + x - 0.0002, center[1] + y + 0.0017], [center[0] + x, center[1] + y]]] } };
   }),
 });
+
+const cadImageCoordinates = (center: Coordinates, preview: CadPreview): [Coordinates, Coordinates, Coordinates, Coordinates] => {
+  const longitudeMeters = 111320 * Math.cos(center[1] * Math.PI / 180);
+  const halfWidth = preview.widthMeters / (2 * longitudeMeters);
+  const halfHeight = preview.heightMeters / (2 * 110540);
+  const west = center[0] - halfWidth;
+  const east = center[0] + halfWidth;
+  const north = center[1] + halfHeight;
+  const south = center[1] - halfHeight;
+  return [[west, north], [east, north], [east, south], [west, south]];
+};
 
 const statusColorExpression = ['match', ['get', 'status'], 'Available', '#22c55e', 'Hold', '#f59e0b', 'Reserved', '#3b82f6', 'Sold', '#ef4444', '#e7d5a8'];
 const zoneColorExpression = ['match', ['get', 'zone'], ...Object.entries(zoneColors).flat(), '#e7d5a8'];
@@ -69,9 +81,10 @@ const addMapContext = (map: MapLibreMap) => {
   map.addLayer({ id: 'road-labels', type: 'symbol', source: 'openfreemap', 'source-layer': 'transportation_name', layout: { 'text-field': ['get', 'name'], 'text-size': 10, 'symbol-placement': 'line' }, paint: { 'text-color': '#fde68a', 'text-halo-color': '#1f2937', 'text-halo-width': 1 } }, 'plots-fill');
 };
 
-export default function AestheticMapCanvas({ projectName = 'Swastik Greens', center = DEFAULT_CENTER, plots = [], locationLabel, mapUrl, summary, highlights = [], nearbyFallback = EMPTY_NEARBY_FALLBACK, documents = [] }: AestheticMapCanvasProps) {
+export default function AestheticMapCanvas({ projectName = 'Swastik Greens', center = DEFAULT_CENTER, plots = [], locationLabel, mapUrl, summary, highlights = [], nearbyFallback = EMPTY_NEARBY_FALLBACK, cadPreview, documents = [] }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const showCadLayoutRef = useRef(true);
   const measureModeRef = useRef(false);
   const measurePointsRef = useRef<Coordinates[]>([]);
   const [area, setArea] = useState<DetectedArea | null>(null);
@@ -79,6 +92,8 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
   const [zones, setZones] = useState(false);
   const [status, setStatus] = useState(true);
   const [showNearby, setShowNearby] = useState(true);
+  const [showCadLayout, setShowCadLayout] = useState(true);
+  showCadLayoutRef.current = showCadLayout;
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePoints, setMeasurePoints] = useState<Coordinates[]>([]);
   const [measureDistance, setMeasureDistance] = useState<number | null>(null);
@@ -126,12 +141,38 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return undefined;
-    const map = new MapLibreMap({ container: mapNode.current, style: mapStyle(plots, center), center, zoom: 14.8, pitch: 55, bearing: -12, attributionControl: false, fadeDuration: 0 });
+    const map = new MapLibreMap({ container: mapNode.current, style: mapStyle(plots, center), center, zoom: cadPreview ? 16.2 : 14.8, pitch: cadPreview ? 35 : 55, bearing: -12, attributionControl: false, fadeDuration: 0 });
     mapRef.current = map;
+    let disposed = false;
+    let cadImage: HTMLImageElement | undefined;
     const onMove = () => updateMarkers();
     const onLoad = () => {
+      if (cadPreview) {
+        const corners = cadImageCoordinates(center, cadPreview);
+        map.fitBounds([corners[3], corners[1]], { padding: { top: 135, bottom: 185, left: 120, right: 120 }, maxZoom: 16.4, duration: 0 });
+      }
       updateMarkers();
       addMapContext(map);
+      if (cadPreview) {
+        const image = new Image();
+        cadImage = image;
+        image.onload = () => {
+          if (disposed) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const context = canvas.getContext('2d');
+          if (!context) {
+            console.error('Could not create a canvas for the CAD preview.');
+            return;
+          }
+          context.drawImage(image, 0, 0);
+          map.addSource('cad-layout', { type: 'canvas', canvas, coordinates: cadImageCoordinates(center, cadPreview), animate: false });
+          map.addLayer({ id: 'cad-layout', type: 'raster', source: 'cad-layout', layout: { visibility: showCadLayoutRef.current ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.88 } }, 'transportation');
+        };
+        image.onerror = () => console.error(`Could not load CAD preview asset: ${cadPreview.asset}`);
+        image.src = `${import.meta.env.BASE_URL}${cadPreview.asset}`;
+      }
     };
     const onClick = (event: MapMouseEvent) => {
       if (!measureModeRef.current) return;
@@ -150,8 +191,23 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
     map.on('move', onMove);
     map.on('rotate', onMove);
     map.on('click', onClick);
-    return () => { map.remove(); mapRef.current = null; };
-  }, [center, plots]);
+    return () => {
+      disposed = true;
+      if (cadImage) {
+        cadImage.onload = null;
+        cadImage.onerror = null;
+      }
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [center, plots, cadPreview]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getLayer('cad-layout')) {
+      map.setLayoutProperty('cad-layout', 'visibility', showCadLayout ? 'visible' : 'none');
+    }
+  }, [showCadLayout]);
 
   useEffect(() => {
     if (mapRef.current?.loaded()) updateMarkers();
@@ -165,7 +221,16 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
   }, [is3d, zones, status]);
 
   const toggleMeasure = () => { const next = !measureMode; setMeasureMode(next); measureModeRef.current = next; if (!next) { measurePointsRef.current = []; setMeasurePoints([]); setMeasureDistance(null); } };
-  const resetHome = () => mapRef.current?.flyTo({ center, zoom: 14.8, pitch: is3d ? 55 : 0, bearing: -12, duration: 1000 });
+  const resetHome = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (cadPreview) {
+      const corners = cadImageCoordinates(center, cadPreview);
+      map.fitBounds([corners[3], corners[1]], { padding: { top: 135, bottom: 185, left: 120, right: 120 }, maxZoom: 16.4, pitch: is3d ? 35 : 0, bearing: -12, duration: 1000 });
+    } else {
+      map.flyTo({ center, zoom: 14.8, pitch: is3d ? 55 : 0, bearing: -12, duration: 1000 });
+    }
+  };
   const toggleTilt = () => { const next = !is3d; setIs3d(next); mapRef.current?.easeTo({ pitch: next ? 55 : 0, duration: 700 }); };
   const locate = () => { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(({ coords }) => { const next: Coordinates = [coords.longitude, coords.latitude]; setUserLocation(next); mapRef.current?.flyTo({ center: next, zoom: 16, duration: 1000 }); }); };
   const share = () => navigator.clipboard?.writeText(window.location.href);
@@ -173,7 +238,7 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
   return <main className="cinematic-viewer">
     <div ref={mapNode} className="maplibre-canvas" />
     <div className="viewer-vignette" />
-    <section className="viewer-brand-hud"><img src={`${import.meta.env.BASE_URL}logo-full-hd.svg`} alt="Shreeji Estate by Swastik Enterprises" /><div><strong>{projectName}</strong><span>{locationLabel ?? area?.displayName ?? 'Detecting project area…'}</span><small>{area?.source === 'live' ? 'Live OpenStreetMap context' : 'Project context'}</small></div></section>
+    <section className="viewer-brand-hud"><img src={`${import.meta.env.BASE_URL}logo-full-hd.svg`} alt="Shreeji Estate by Swastik Enterprises" /><div><strong>{projectName}</strong><span>{locationLabel ?? area?.displayName ?? 'Detecting project area…'}</span><small>{cadPreview ? 'Indicative CAD overlay · nearby map' : area?.source === 'live' ? 'Live OpenStreetMap context' : 'Project context'}</small></div></section>
     <div className="compass-rose" style={{ transform: `rotate(${-bearing}deg)` }}><Compass size={46} /><span>N</span></div>
     <section className="viewer-brand-badge"><span>SE</span><small>ESTATE</small></section>
     <nav className="viewer-action-stack" aria-label="Map actions"><button className={measureMode ? 'active' : ''} onClick={toggleMeasure} title="Measure distance"><Ruler /></button><button onClick={toggleTilt} title="Toggle 3D and 2D tilt"><Gauge /></button><button onClick={resetHome} title="Reset home view"><Maximize2 /></button><button className={panel === 'layers' ? 'active' : ''} onClick={() => setPanel(panel === 'layers' ? null : 'layers')} title="Layer filter"><SlidersHorizontal /></button><button onClick={share} title="Share link"><Share2 /></button></nav>
@@ -186,9 +251,9 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
       <div className="pill-row"><button onClick={() => setPanel('gallery')}><Download size={14} /> Gallery</button><button onClick={() => setPanel(panel === 'search' ? null : 'search')}><Search size={14} /> Search</button><button onClick={locate}><LocateFixed size={14} /> GPS</button></div>
       <div className="pill-row"><button onClick={() => setPanel(panel === 'documents' ? null : 'documents')}><FileText size={14} /> Project files</button><button onClick={() => setPanel(panel === 'info' ? null : 'info')}><MapPin size={14} /> {places.length > 0 ? `Nearby (${places.length})` : 'Info'}</button><a href={mapUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`} target="_blank" rel="noreferrer"><Crosshair size={14} /> Google Maps</a></div>
     </section>
-    {panel === 'layers' && <aside className="glass-panel layers-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Map layers</strong><label><input type="checkbox" checked /> Satellite terrain</label><label><input type="checkbox" checked /> Roads and highways</label><label><input type="checkbox" checked={showNearby} onChange={() => setShowNearby(!showNearby)} /> Nearby POIs</label></aside>}
+    {panel === 'layers' && <aside className="glass-panel layers-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Map layers</strong><label><input type="checkbox" checked readOnly /> Satellite terrain</label><label><input type="checkbox" checked readOnly /> Roads and highways</label>{cadPreview && <label><input type="checkbox" checked={showCadLayout} onChange={() => setShowCadLayout(!showCadLayout)} /> CAD layout overlay</label>}<label><input type="checkbox" checked={showNearby} onChange={() => setShowNearby(!showNearby)} /> Nearby POIs</label></aside>}
     {panel === 'search' && <aside className="glass-panel search-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Search plots</strong><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Plot number" />{plotMatches.map((plot) => <button key={plot.id} onClick={() => { setSearch(plot.id); setPanel(null); mapRef.current?.flyTo({ center, zoom: 16 }); }}>{plot.id} · {plot.status}</button>)}</aside>}
-    {panel === 'info' && <aside className="glass-panel info-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>{projectName}</strong>{summary && <p>{summary}</p>}<small>{locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}</small>{mapUrl && <a className="project-map-link" href={mapUrl} target="_blank" rel="noreferrer">Open the supplied map pin <ExternalLink size={12} /></a>}{highlights.length > 0 && <div className="project-highlights">{highlights.map((highlight) => <span key={highlight}>{highlight}</span>)}</div>}<strong className="nearby-panel-title">Nearby places</strong><div className="info-list">{places.slice(0, 8).map((place) => <button key={place.id} onClick={() => { selectNearbyPlace(place); setPanel(null); }}><span className="nearby-place-label"><strong>{place.name}</strong><small>{place.category}</small></span><span>{formatDistance(place.distanceMeters)}</span></button>)}</div></aside>}
+    {panel === 'info' && <aside className="glass-panel info-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>{projectName}</strong>{summary && <p>{summary}</p>}<small>{locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}</small>{cadPreview && <p className="cad-overlay-note">The CAD layout is an indicative visual overlay, not a surveyed or GPS-aligned boundary.</p>}{mapUrl && <a className="project-map-link" href={mapUrl} target="_blank" rel="noreferrer">Open the supplied map pin <ExternalLink size={12} /></a>}{highlights.length > 0 && <div className="project-highlights">{highlights.map((highlight) => <span key={highlight}>{highlight}</span>)}</div>}<strong className="nearby-panel-title">Nearby places</strong><div className="info-list">{places.slice(0, 8).map((place) => <button key={place.id} onClick={() => { selectNearbyPlace(place); setPanel(null); }}><span className="nearby-place-label"><strong>{place.name}</strong><small>{place.category}</small></span><span>{formatDistance(place.distanceMeters)}</span></button>)}</div></aside>}
     {panel === 'documents' && <aside className="glass-panel documents-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Project files</strong><p>Client-supplied documents are listed below. Downloads are not available until public hosting is approved.</p>{documents.length > 0 ? <div className="document-list">{documents.map((document) => <div key={document.id}><FileText size={15} /><span><strong>{document.title}</strong><small>{document.format} · {document.fileName}</small></span><small>Not published</small></div>)}</div> : <p>No project documents are available for this viewer.</p>}<small className="document-note">CAD drawings are provided as original DWG files and need compatible CAD software to view.</small></aside>}
     {panel === 'gallery' && <aside className="glass-panel gallery-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Project gallery</strong><div><span>Satellite context</span><span>Plot layout</span><span>Road network</span></div></aside>}
     {selectedPlace && <aside className="glass-panel poi-panel"><button className="close-panel" onClick={() => setSelectedPlace(null)}><X /></button><span className="poi-kicker">Nearby {selectedPlace.category}</span><strong>{selectedPlace.name}</strong><p>{formatDistance(selectedPlace.distanceMeters)} from {projectName}</p><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedPlace.name)}`} target="_blank" rel="noreferrer">Open turn-by-turn directions</a></aside>}

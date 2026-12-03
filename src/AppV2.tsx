@@ -47,7 +47,9 @@ function HomeV2() {
       <div className="project-list">
         {clientProjects.map((project, index) => <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
           <div className="tile-art">
-            <span className="tile-live"><i /> Live map preview</span>
+            {project.cadPreview && <img className="tile-cad-preview" src={`${import.meta.env.BASE_URL}${project.cadPreview.asset}`} alt={`${project.name} AutoCAD layout preview`} />}
+            <span className="tile-live"><i /> CAD layout preview</span>
+            <span className="tile-cad-caption">Indicative placement · open map</span>
             <span className="tile-plot tile-plot-a">{project.category}</span>
             <span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? 'Nearby map'}</span>
           </div>
