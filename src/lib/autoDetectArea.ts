@@ -30,6 +30,11 @@ const fallback: DetectedArea = {
   source: 'fallback',
 };
 
+export const createFallbackArea = (knownPlaces: NearbyPlace[] = []): DetectedArea => ({
+  ...fallback,
+  places: [...knownPlaces].sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 28),
+});
+
 const distanceBetween = (a: Coordinates, b: Coordinates) => {
   const earthRadius = 6371000;
   const toRadians = (value: number) => (value * Math.PI) / 180;
@@ -78,9 +83,18 @@ const overpassNearby = async ([lng, lat]: Coordinates, signal?: AbortSignal) => 
   }).filter((place) => place.category !== 'Other').sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 28);
 };
 
-export async function autoDetectArea(center: Coordinates, signal?: AbortSignal): Promise<DetectedArea> {
+export async function autoDetectArea(center: Coordinates, signal?: AbortSignal, knownPlaces: NearbyPlace[] = []): Promise<DetectedArea> {
   const [geocode, places] = await Promise.allSettled([reverseGeocode(center, signal), overpassNearby(center, signal)]);
   const address = geocode.status === 'fulfilled' ? geocode.value.address ?? {} : {};
+  const nearbyPlaces = places.status === 'fulfilled' ? places.value : [];
+  for (const knownPlace of knownPlaces) {
+    const alreadyIncluded = nearbyPlaces.some((place) =>
+      place.name.trim().toLocaleLowerCase() === knownPlace.name.trim().toLocaleLowerCase()
+      || distanceBetween(place.coordinates, knownPlace.coordinates) < 75
+    );
+    if (!alreadyIncluded) nearbyPlaces.push(knownPlace);
+  }
+  nearbyPlaces.sort((a, b) => a.distanceMeters - b.distanceMeters);
   const locality = address.city_district ?? address.suburb ?? address.neighbourhood ?? address.village ?? address.town ?? fallback.locality;
   const village = address.village ?? address.town ?? address.city ?? fallback.village;
   const taluka = address.county ?? address.municipality ?? fallback.taluka;
@@ -93,7 +107,7 @@ export async function autoDetectArea(center: Coordinates, signal?: AbortSignal):
     district,
     state,
     displayName: `${locality} · ${district} · ${state}`,
-    places: places.status === 'fulfilled' ? places.value : fallback.places,
+    places: nearbyPlaces.slice(0, 28),
     source: geocode.status === 'fulfilled' || places.status === 'fulfilled' ? 'live' : 'fallback',
   };
 }

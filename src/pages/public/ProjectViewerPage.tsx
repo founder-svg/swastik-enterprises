@@ -1,5 +1,7 @@
 import { useParams } from 'react-router-dom';
 import AestheticMapCanvas, { ViewerPlot } from '../../components/viewer3d/AestheticMapCanvas';
+import { clientProjects, clientDocuments, documentsForProject } from '../../lib/clientProjects';
+import type { Coordinates } from '../../lib/autoDetectArea';
 
 const projectPlots: ViewerPlot[] = [
   { id: 'A-12', area: '1,080 sq ft', status: 'Available', zone: 'Garden edge', color: '#22c55e' },
@@ -12,6 +14,23 @@ const projectPlots: ViewerPlot[] = [
 
 export default function ProjectViewerPage() {
   const { slug = 'swastik-greens' } = useParams();
-  const projectName = slug.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  return <AestheticMapCanvas projectName={projectName} plots={projectPlots} />;
+  const project = clientProjects.find((item) => item.slug === slug);
+  const projectName = project?.name ?? slug.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  const documents = project
+    ? [...documentsForProject(project.slug), ...clientDocuments.filter((document) => !document.projectSlug)]
+    : [];
+  const center: Coordinates | undefined = project?.center;
+  return (
+    <AestheticMapCanvas
+      projectName={projectName}
+      center={center}
+      plots={project ? [] : projectPlots}
+      locationLabel={project?.location}
+      mapUrl={project?.mapUrl}
+      summary={project?.summary}
+      highlights={project?.highlights}
+      nearbyFallback={project?.nearbyFallback}
+      documents={documents}
+    />
+  );
 }
