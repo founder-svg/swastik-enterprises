@@ -79,10 +79,16 @@ function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Int
 
 function ContactActions() {
   const isViewer = useLocation().pathname.startsWith('/viewer');
-  return <a className={`whatsapp-fab${isViewer ? ' whatsapp-fab-viewer' : ''}`} href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
-    <MessageCircle size={20} />
-    <span>WhatsApp</span>
-  </a>;
+  return <div className={`contact-actions${isViewer ? ' contact-actions-viewer' : ''}`}>
+    <a className="whatsapp-fab" href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
+      <MessageCircle size={20} />
+      <span>WhatsApp</span>
+    </a>
+    <a className="instagram-fab" href={INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Visit Swastik Enterprises on Instagram">
+      <Instagram size={20} />
+      <span>Instagram</span>
+    </a>
+  </div>;
 }
 
 export default function AppV2() { return <><Routes><Route path="/" element={<HomeV2 />} /><Route path="/viewer" element={<ProjectViewerPage />} /><Route path="/viewer/:slug" element={<ProjectViewerPage />} /><Route path="/admin" element={<Admin />} /><Route path="*" element={<HomeV2 />} /></Routes><ContactActions /></>; }
