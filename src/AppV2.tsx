@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, File
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects } from './lib/clientProjects';
+import { formatDistance } from './lib/autoDetectArea';
 import './pricing.css';
 import './client-projects.css';
 
@@ -32,14 +33,58 @@ const customerPlans = [
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
-function SiteHeader() { const [menu, setMenu] = useState(false); return <header className="app-header"><div className="app-header-inner"><Logo /><nav className={menu ? 'app-nav mobile-open' : 'app-nav'}><a href="/#projects" onClick={() => setMenu(false)}>Projects</a><Link to="/plans" onClick={() => setMenu(false)}>Plans</Link><a href="/#features" onClick={() => setMenu(false)}>Capabilities</a><a href="/#requirements" onClick={() => setMenu(false)}>Requirements</a><Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link></nav><div className="header-tools"><Link to="/admin" className="header-login"><UserRound size={14} /> Team login</Link><Link to="/viewer/swastik-greens" className="header-button">Open viewer <ArrowRight size={14} /></Link></div><button className="menu-toggle" aria-label="Open menu" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div></header>; }
+function SiteHeader() { const [menu, setMenu] = useState(false); return <header className="app-header"><div className="app-header-inner"><Logo /><nav className={menu ? 'app-nav mobile-open' : 'app-nav'}><a href="/#projects" onClick={() => setMenu(false)}>Projects</a><Link to="/plans" onClick={() => setMenu(false)}>Pricing</Link><a href="/#features" onClick={() => setMenu(false)}>Capabilities</a><a href="/#requirements" onClick={() => setMenu(false)}>Requirements</a><Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link></nav><div className="header-tools"><Link to="/admin" className="header-login"><UserRound size={14} /> Team login</Link><Link to="/viewer/swastik-greens" className="header-button">Open viewer <ArrowRight size={14} /></Link></div><button className="menu-toggle" aria-label="Open menu" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div></header>; }
 
 function HomeV2() {
   return <div className="app-shell"><SiteHeader /><main className="home-main">
     <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions"><Link className="primary-button" to="/viewer/swastik-greens"><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link><a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a></div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>SWASTIK GREENS</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
     <section className="trust-row"><span>Inspired by the best plot-viewing experiences</span><div /><span>Built for Indian real-estate teams</span><div /><span>Mobile · Desktop · WhatsApp</span></section>
-    <section className="home-section" id="projects"><div className="section-lead"><div><span className="kicker">Client projects</span><h2>Explore the places<br /><em>and their context.</em></h2></div><p>Open each project map to see its real location, live nearby places, and the documents supplied by the client.</p></div><div className="project-list">{clientProjects.map((project, index) => <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}><div className="tile-art"><span className="tile-live"><i /> Location + nearby map</span><span className="tile-plot tile-plot-a">{project.category}</span><span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? 'Open project map'}</span></div><div className="tile-copy"><span>{project.category}</span><h3>{project.name}</h3><p><MapPin size={13} /> {project.location}</p><strong>Explore project <ArrowRight size={14} /></strong></div></Link>)}</div></section>
-    <section className="home-section client-files-section"><div className="section-lead"><div><span className="kicker">Client documents</span><h2>Brochures and<br /><em>original drawings.</em></h2></div><p>These client-supplied files are listed here. Downloads will appear once the files are cleared for public website hosting.</p></div><div className="client-files-grid">{clientDocuments.map((document) => <div className="client-file-card is-pending" aria-disabled="true" key={document.id}><span className="client-file-format">{document.format}</span><span className="client-file-copy"><strong>{document.title}</strong><small>{document.fileName}</small><small>Not yet published</small></span><FileText size={16} /></div>)}</div></section>
+    <section className="home-section" id="projects">
+      <div className="section-lead">
+        <div><span className="kicker">Client projects</span><h2>Explore the places<br /><em>and their context.</em></h2></div>
+        <p>Each preview shows the project layout and its nearby surroundings. Open a map for detailed context.</p>
+      </div>
+      <div className="project-list">
+        {clientProjects.map((project, index) => <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
+          <div className="tile-art">
+            <span className="tile-live"><i /> Live map preview</span>
+            <span className="tile-plot tile-plot-a">{project.category}</span>
+            <span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? 'Nearby map'}</span>
+          </div>
+          <div className="tile-copy">
+            <span>{project.category}</span>
+            <h3>{project.name}</h3>
+            <p><MapPin size={13} /> {project.location}</p>
+            {project.nearbyFallback.length > 0 && <div className="tile-surroundings">
+              <span className="tile-surroundings-label">Nearby</span>
+              <div>{project.nearbyFallback.slice(0, 2).map((place) => <p key={place.id}>
+                <MapPin size={11} /><span>{place.name}</span><small>{place.category} · ~{formatDistance(place.distanceMeters)}</small>
+              </p>)}</div>
+            </div>}
+            <strong>Explore project map <ArrowRight size={14} /></strong>
+          </div>
+        </Link>)}
+      </div>
+    </section>
+    <section className="home-section home-pricing-section" id="pricing">
+      <div className="section-lead">
+        <div><span className="kicker">Customer plans</span><h2>Simple terms.<br /><em>Clear pricing.</em></h2></div>
+        <p>Choose a plan duration. GST at 18% is added to the listed plan price.</p>
+      </div>
+      <div className="home-pricing-grid">
+        {customerPlans.map(({ years, price }) => {
+          const gst = Math.round(price * 0.18);
+          return <article className="home-pricing-card" key={years}>
+            <span>{years} {years === 1 ? 'year' : 'years'}</span>
+            <strong>{formatCurrency(price)}</strong>
+            <small>+ {formatCurrency(gst)} GST</small>
+            <b>Total {formatCurrency(price + gst)}</b>
+          </article>;
+        })}
+      </div>
+      <Link className="primary-button home-pricing-link" to="/plans">View plans and contact us <ArrowRight size={15} /></Link>
+    </section>
+    <section className="home-section client-files-section"><div className="section-lead"><div><span className="kicker">Client documents</span><h2>Brochures and<br /><em>original drawings.</em></h2></div><p>Client brochures and AutoCAD drawings are listed here. Public downloads are not available yet.</p></div><div className="client-files-grid">{clientDocuments.map((document) => <div className="client-file-card is-pending" aria-disabled="true" key={document.id}><span className="client-file-format">{document.format}</span><span className="client-file-copy"><strong>{document.title}</strong><small>{document.fileName}</small><small>{document.format === 'DWG' ? 'AutoCAD DWG · Not published' : 'PDF · Not published'}</small></span><FileText size={16} /></div>)}</div></section>
     <section className="feature-band home-section" id="features"><div className="section-lead centered"><span className="kicker">A complete sales system</span><h2>From drawing to<br /><em>decision day.</em></h2><p>Every module is designed to help owners, sales teams, and buyers move with more confidence.</p></div><div className="feature-matrix">{['Satellite & live GPS', 'Plot search & filters', 'Gallery & walkthroughs', '3-tier role access', 'Dynamic dimensions', 'Zones & phases', 'Custom plot labels', 'Live inventory updates', 'Public / private links', 'WhatsApp deep-links', 'Var / sq ft / sq m', 'Project info panels'].map((name, index) => <div className="feature-chip" key={name}><span>{String(index + 1).padStart(2, '0')}</span><strong>{name}</strong><ArrowRight size={14} /></div>)}</div></section>
     <section className="home-section requirement-row" id="requirements"><div><span className="kicker">Start with what you have</span><h2>Bring a drawing.<br /><em>Leave with a map.</em></h2><p>Approved CAD/PDF layout, GPS location, and brand assets are enough to begin building the digital project experience.</p><Link className="primary-button" to="/admin">Prepare a project <ArrowRight size={16} /></Link></div><div className="requirements-steps"><div><b>01</b><span><strong>Layout file</strong><small>DXF, GeoJSON, or vector PDF</small></span></div><div><b>02</b><span><strong>Project location</strong><small>GPS pin and surrounding context</small></span></div><div><b>03</b><span><strong>Brand system</strong><small>Logo, colour, imagery, and story</small></span></div></div></section>
     <section className="faq-v2" id="faq"><span className="kicker">Questions, answered</span><h2>A smooth start<br /><em>for every project.</em></h2><Faq /></section>

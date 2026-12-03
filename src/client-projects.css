@@ -2,6 +2,53 @@
   border-top: 1px solid #39383a;
 }
 
+.tile-surroundings {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #39383a;
+}
+
+.tile-surroundings-label {
+  color: #ff9478;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.tile-surroundings > div {
+  display: grid;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.tile-copy .tile-surroundings p {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 6px;
+  margin: 0;
+}
+
+.tile-copy .tile-surroundings p svg {
+  grid-row: span 2;
+  color: #ff9478;
+}
+
+.tile-copy .tile-surroundings p span {
+  overflow: hidden;
+  color: #ddd5cf;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-copy .tile-surroundings p small {
+  grid-column: 2;
+  color: #8f8985;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
 .client-files-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
