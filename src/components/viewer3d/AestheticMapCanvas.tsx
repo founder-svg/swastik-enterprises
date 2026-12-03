@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, MapMouseEvent, setWorkerUrl, StyleSpecification } from 'maplibre-gl';
 import { Compass, Crosshair, Download, FileText, Filter, Gauge, LocateFixed, MapPin, Maximize2, MessageCircle, Ruler, Search, Share2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { autoDetectArea, Coordinates, DetectedArea, formatDistance, NearbyPlace } from '../../lib/autoDetectArea';
+import { whatsappUrl } from '../../lib/contact';
 import './viewer3d.css';
 
 export type ViewerPlot = {
@@ -21,6 +22,7 @@ type AestheticMapCanvasProps = {
 type MarkerPosition = { place: NearbyPlace; left: number; top: number };
 
 const DEFAULT_CENTER: Coordinates = [69.634778, 23.254746];
+const EMPTY_PLACES: NearbyPlace[] = [];
 const mapWorkerUrl = `${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`;
 setWorkerUrl(mapWorkerUrl);
 const zoneColors: Record<string, string> = { 'Garden edge': '#d8a46c', 'Main boulevard': '#c8aa77', 'Corner plot': '#b8a9d3', 'East sector': '#a9c58d', 'Park facing': '#d6a178', 'Clubhouse side': '#9dc1ae' };
@@ -85,13 +87,15 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [bearing, setBearing] = useState(0);
 
-  const places = area?.places ?? [];
+  const places = area?.places ?? EMPTY_PLACES;
+  const placesRef = useRef(places);
+  placesRef.current = places;
   const plotMatches = useMemo(() => plots.filter((plot) => plot.id.toLowerCase().includes(search.toLowerCase())), [plots, search]);
   const userPoint = userLocation && mapRef.current ? mapRef.current.project(userLocation) : null;
   const updateMarkers = () => {
     const map = mapRef.current;
     if (!map) return;
-    setMarkerPositions(places.map((place) => { const point = map.project(place.coordinates); return { place, left: point.x, top: point.y }; }));
+    setMarkerPositions(placesRef.current.map((place) => { const point = map.project(place.coordinates); return { place, left: point.x, top: point.y }; }));
     setBearing(map.getBearing());
   };
 
@@ -124,7 +128,11 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
     map.on('rotate', onMove);
     map.on('click', onClick);
     return () => { map.remove(); mapRef.current = null; };
-  }, [center, plots, places]);
+  }, [center, plots]);
+
+  useEffect(() => {
+    if (mapRef.current?.loaded()) updateMarkers();
+  }, [places]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -151,7 +159,7 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
     {markerPositions.map(({ place, left, top }) => <button key={place.id} className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''}`} style={{ left, top }} onClick={() => setSelectedPlace(place)}><MapPin size={16} /><span><strong>{place.name}</strong><small>{place.category} · {formatDistance(place.distanceMeters)}</small></span></button>)}
     {userPoint && <span className="user-location" style={{ left: userPoint.x, top: userPoint.y }}><LocateFixed size={18} /></span>}
     <section className="bottom-pill-cluster">
-      <div className="pill-row"><button className={zones ? 'active' : ''} onClick={() => { setZones(!zones); setStatus(false); }}>Zones <span>{zones ? 'On' : 'Off'}</span></button><button className={status ? 'active' : ''} onClick={() => { setStatus(!status); setZones(false); }}>Status <span>{status ? 'On' : 'Off'}</span></button><a className="whatsapp-pill" href={`https://wa.me/?text=I%20want%20to%20inquire%20about%20${encodeURIComponent(projectName)}`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp — Inquire project</a></div>
+      <div className="pill-row"><button className={zones ? 'active' : ''} onClick={() => { setZones(!zones); setStatus(false); }}>Zones <span>{zones ? 'On' : 'Off'}</span></button><button className={status ? 'active' : ''} onClick={() => { setStatus(!status); setZones(false); }}>Status <span>{status ? 'On' : 'Off'}</span></button><a className="whatsapp-pill" href={whatsappUrl(`I want to inquire about ${projectName}.`)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp — Inquire project</a></div>
       <div className="pill-row"><button onClick={() => setPanel('gallery')}><Download size={14} /> Gallery</button><button onClick={() => setPanel(panel === 'search' ? null : 'search')}><Search size={14} /> Search</button><button onClick={locate}><LocateFixed size={14} /> GPS</button></div>
       <div className="pill-row"><a href="/brochure.pdf" target="_blank" rel="noreferrer"><FileText size={14} /> Brochure</a><button onClick={() => setPanel(panel === 'info' ? null : 'info')}><Sparkles size={14} /> Info</button><a href={`https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`} target="_blank" rel="noreferrer"><Crosshair size={14} /> Locate</a></div>
     </section>
