@@ -14,6 +14,21 @@ export type ViewerPlot = {
   color: string;
 };
 
+export type SvgPlotData = {
+  id: string;
+  status: 'Available' | 'Hold' | 'Reserved' | 'Sold';
+  center: [number, number];
+  bbox: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
+  points: [number, number][];
+};
+
+export type SvgProjectPlotData = {
+  projectName: string;
+  viewBox: { x: number; y: number; w: number; h: number };
+  plotCount: number;
+  plots: SvgPlotData[];
+};
+
 type AestheticMapCanvasProps = {
   projectName?: string;
   center?: Coordinates;
@@ -25,6 +40,7 @@ type AestheticMapCanvasProps = {
   nearbyFallback?: NearbyPlace[];
   cadPreview?: CadPreview;
   documents?: ClientDocument[];
+  svgPlotData?: SvgProjectPlotData;
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number };
@@ -45,6 +61,34 @@ const plotGeoJson = (plots: ViewerPlot[], center: Coordinates) => ({
   }),
 });
 
+// Convert SVG content coordinates to geographic coordinates
+// The SVG uses transform="scale(1,-1)" so content Y is flipped relative to viewBox Y
+const svgToGeo = (svgX: number, svgY: number, viewBox: { x: number; y: number; w: number; h: number }, corners: [Coordinates, Coordinates, Coordinates, Coordinates]): Coordinates => {
+  const [[west, north], [east], , [, south]] = corners;
+  const imageX = (svgX - viewBox.x) / viewBox.w;
+  const imageY = (-svgY - viewBox.y) / viewBox.h;
+  const lng = west + imageX * (east - west);
+  const lat = north + imageY * (south - north);
+  return [lng, lat];
+};
+
+const svgPlotGeoJson = (svgData: SvgProjectPlotData, center: Coordinates, cadPreview: CadPreview) => {
+  const corners = cadImageCoordinates(center, cadPreview);
+  const { viewBox } = svgData;
+  return {
+    type: 'FeatureCollection' as const,
+    features: svgData.plots.map((plot) => {
+      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners));
+      if (ring.length > 0) ring.push(ring[0]);
+      return {
+        type: 'Feature' as const,
+        properties: { id: plot.id, status: plot.status, zone: 'Layout plot', color: '' },
+        geometry: { type: 'Polygon' as const, coordinates: [ring] },
+      };
+    }),
+  };
+};
+
 const cadImageCoordinates = (center: Coordinates, preview: CadPreview): [Coordinates, Coordinates, Coordinates, Coordinates] => {
   const longitudeMeters = 111320 * Math.cos(center[1] * Math.PI / 180);
   const halfWidth = preview.widthMeters / (2 * longitudeMeters);
@@ -59,19 +103,24 @@ const cadImageCoordinates = (center: Coordinates, preview: CadPreview): [Coordin
 const statusColorExpression = ['match', ['get', 'status'], 'Available', '#22c55e', 'Hold', '#f59e0b', 'Reserved', '#3b82f6', 'Sold', '#ef4444', '#e7d5a8'];
 const zoneColorExpression = ['match', ['get', 'zone'], ...Object.entries(zoneColors).flat(), '#e7d5a8'];
 
-const mapStyle = (plots: ViewerPlot[], center: Coordinates): StyleSpecification => ({
+const mapStyle = (plots: ViewerPlot[], center: Coordinates, svgPlotData?: SvgProjectPlotData, cadPreview?: CadPreview): StyleSpecification => {
+  const plotData = svgPlotData && cadPreview
+    ? svgPlotGeoJson(svgPlotData, center, cadPreview)
+    : plotGeoJson(plots, center);
+  return {
   version: 8,
   sources: {
     satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Esri World Imagery' },
-    plots: { type: 'geojson', data: plotGeoJson(plots, center) },
+    plots: { type: 'geojson', data: plotData },
   },
   layers: [
     { id: 'satellite', type: 'raster', source: 'satellite', paint: { 'raster-opacity': 0.94 } },
-    { id: 'plots-fill', type: 'fill-extrusion', source: 'plots', paint: { 'fill-extrusion-color': '#e7d5a8', 'fill-extrusion-height': 2.5, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.88 } },
-    { id: 'plots-border', type: 'line', source: 'plots', paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-opacity': 0.95 } },
-    { id: 'plot-labels', type: 'symbol', source: 'plots', layout: { 'text-field': ['get', 'id'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#111827', 'text-halo-width': 1.5 } },
+    { id: 'plots-fill', type: 'fill-extrusion', source: 'plots', paint: { 'fill-extrusion-color': statusColorExpression as never, 'fill-extrusion-height': 2.5, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.82 } },
+    { id: 'plots-border', type: 'line', source: 'plots', paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-opacity': 0.9 } },
+    { id: 'plot-labels', type: 'symbol', source: 'plots', layout: { 'text-field': ['get', 'id'], 'text-size': 11, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#111827', 'text-halo-width': 1.5 } },
   ],
-});
+};
+};
 
 const addMapContext = (map: MapLibreMap) => {
   map.addSource('openfreemap', { type: 'vector', tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 });
@@ -81,7 +130,7 @@ const addMapContext = (map: MapLibreMap) => {
   map.addLayer({ id: 'road-labels', type: 'symbol', source: 'openfreemap', 'source-layer': 'transportation_name', layout: { 'text-field': ['get', 'name'], 'text-size': 10, 'symbol-placement': 'line' }, paint: { 'text-color': '#fde68a', 'text-halo-color': '#1f2937', 'text-halo-width': 1 } }, 'plots-fill');
 };
 
-export default function AestheticMapCanvas({ projectName = 'Swastik Greens', center = DEFAULT_CENTER, plots = [], locationLabel, mapUrl, summary, highlights = [], nearbyFallback = EMPTY_NEARBY_FALLBACK, cadPreview, documents = [] }: AestheticMapCanvasProps) {
+export default function AestheticMapCanvas({ projectName = 'Swastik Greens', center = DEFAULT_CENTER, plots = [], locationLabel, mapUrl, summary, highlights = [], nearbyFallback = EMPTY_NEARBY_FALLBACK, cadPreview, documents = [], svgPlotData }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const showCadLayoutRef = useRef(true);
@@ -107,7 +156,14 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
   const places = area?.places ?? EMPTY_PLACES;
   const placesRef = useRef(places);
   placesRef.current = places;
-  const plotMatches = useMemo(() => plots.filter((plot) => plot.id.toLowerCase().includes(search.toLowerCase())), [plots, search]);
+  const allPlotIds = useMemo(() => {
+    const ids: { id: string; status: string }[] = plots.map((p) => ({ id: p.id, status: p.status }));
+    if (svgPlotData) {
+      svgPlotData.plots.forEach((p) => ids.push({ id: p.id, status: p.status }));
+    }
+    return ids;
+  }, [plots, svgPlotData]);
+  const plotMatches = useMemo(() => allPlotIds.filter((plot) => plot.id.toLowerCase().includes(search.toLowerCase())), [allPlotIds, search]);
   const userPoint = userLocation && mapRef.current ? mapRef.current.project(userLocation) : null;
   const selectNearbyPlace = (place: NearbyPlace) => {
     setSelectedPlace(place);
@@ -141,7 +197,7 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
 
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return undefined;
-    const map = new MapLibreMap({ container: mapNode.current, style: mapStyle(plots, center), center, zoom: cadPreview ? 16.2 : 14.8, pitch: cadPreview ? 35 : 55, bearing: -12, attributionControl: false, fadeDuration: 0 });
+    const map = new MapLibreMap({ container: mapNode.current, style: mapStyle(plots, center, svgPlotData, cadPreview), center, zoom: cadPreview ? 16.2 : 14.8, pitch: cadPreview ? 35 : 55, bearing: -12, attributionControl: false, fadeDuration: 0 });
     mapRef.current = map;
     let disposed = false;
     let cadImage: HTMLImageElement | undefined;
@@ -200,7 +256,7 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
       map.remove();
       mapRef.current = null;
     };
-  }, [center, plots, cadPreview]);
+  }, [center, plots, cadPreview, svgPlotData]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="357" viewBox="0 0 255 89">
+  <rect x="0" y="0" width="255" height="89" fill="#0f172a" fill-opacity="0.15" />
+  <g transform="scale(1,-1)" stroke-linejoin="round">
+<path d="M 5 5 L 25 5 L 25 21 L 5 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="15.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">1</text>
+<path d="M 30 5 L 50 5 L 50 21 L 30 21 Z" stroke="#d97706" fill="#f59e0b55" stroke-width="0.3" />
+<text x="40.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">2</text>
+<path d="M 55 5 L 75 5 L 75 21 L 55 21 Z" stroke="#2563eb" fill="#3b82f655" stroke-width="0.3" />
+<text x="65.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">3</text>
+<path d="M 80 5 L 100 5 L 100 21 L 80 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="90.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">4</text>
+<path d="M 105 5 L 125 5 L 125 21 L 105 21 Z" stroke="#dc2626" fill="#ef444455" stroke-width="0.3" />
+<text x="115.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">5</text>
+<path d="M 130 5 L 150 5 L 150 21 L 130 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="140.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">6</text>
+<path d="M 155 5 L 175 5 L 175 21 L 155 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="165.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">7</text>
+<path d="M 180 5 L 200 5 L 200 21 L 180 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="190.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">8</text>
+<path d="M 205 5 L 225 5 L 225 21 L 205 21 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="215.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">9</text>
+<path d="M 230 5 L 250 5 L 250 21 L 230 21 Z" stroke="#d97706" fill="#f59e0b55" stroke-width="0.3" />
+<text x="240.0" y="13.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">10</text>
+<path d="M 5 26 L 25 26 L 25 42 L 5 42 Z" stroke="#2563eb" fill="#3b82f655" stroke-width="0.3" />
+<text x="15.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">11</text>
+<path d="M 30 26 L 50 26 L 50 42 L 30 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="40.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">12</text>
+<path d="M 55 26 L 75 26 L 75 42 L 55 42 Z" stroke="#dc2626" fill="#ef444455" stroke-width="0.3" />
+<text x="65.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">13</text>
+<path d="M 80 26 L 100 26 L 100 42 L 80 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="90.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">14</text>
+<path d="M 105 26 L 125 26 L 125 42 L 105 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="115.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">15</text>
+<path d="M 130 26 L 150 26 L 150 42 L 130 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="140.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">16</text>
+<path d="M 155 26 L 175 26 L 175 42 L 155 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="165.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">17</text>
+<path d="M 180 26 L 200 26 L 200 42 L 180 42 Z" stroke="#d97706" fill="#f59e0b55" stroke-width="0.3" />
+<text x="190.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">18</text>
+<path d="M 205 26 L 225 26 L 225 42 L 205 42 Z" stroke="#2563eb" fill="#3b82f655" stroke-width="0.3" />
+<text x="215.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">19</text>
+<path d="M 230 26 L 250 26 L 250 42 L 230 42 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="240.0" y="34.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">20</text>
+<path d="M 5 47 L 25 47 L 25 63 L 5 63 Z" stroke="#dc2626" fill="#ef444455" stroke-width="0.3" />
+<text x="15.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">21</text>
+<path d="M 30 47 L 50 47 L 50 63 L 30 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="40.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">22</text>
+<path d="M 55 47 L 75 47 L 75 63 L 55 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="65.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">23</text>
+<path d="M 80 47 L 100 47 L 100 63 L 80 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="90.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">24</text>
+<path d="M 105 47 L 125 47 L 125 63 L 105 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="115.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">25</text>
+<path d="M 130 47 L 150 47 L 150 63 L 130 63 Z" stroke="#d97706" fill="#f59e0b55" stroke-width="0.3" />
+<text x="140.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">26</text>
+<path d="M 155 47 L 175 47 L 175 63 L 155 63 Z" stroke="#2563eb" fill="#3b82f655" stroke-width="0.3" />
+<text x="165.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">27</text>
+<path d="M 180 47 L 200 47 L 200 63 L 180 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="190.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">28</text>
+<path d="M 205 47 L 225 47 L 225 63 L 205 63 Z" stroke="#dc2626" fill="#ef444455" stroke-width="0.3" />
+<text x="215.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">29</text>
+<path d="M 230 47 L 250 47 L 250 63 L 230 63 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="240.0" y="55.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">30</text>
+<path d="M 5 68 L 25 68 L 25 84 L 5 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="15.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">31</text>
+<path d="M 30 68 L 50 68 L 50 84 L 30 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="40.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">32</text>
+<path d="M 55 68 L 75 68 L 75 84 L 55 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="65.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">33</text>
+<path d="M 80 68 L 100 68 L 100 84 L 80 84 Z" stroke="#d97706" fill="#f59e0b55" stroke-width="0.3" />
+<text x="90.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">34</text>
+<path d="M 105 68 L 125 68 L 125 84 L 105 84 Z" stroke="#2563eb" fill="#3b82f655" stroke-width="0.3" />
+<text x="115.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">35</text>
+<path d="M 130 68 L 150 68 L 150 84 L 130 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="140.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">36</text>
+<path d="M 155 68 L 175 68 L 175 84 L 155 84 Z" stroke="#dc2626" fill="#ef444455" stroke-width="0.3" />
+<text x="165.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">37</text>
+<path d="M 180 68 L 200 68 L 200 84 L 180 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="190.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">38</text>
+<path d="M 205 68 L 225 68 L 225 84 L 205 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="215.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">39</text>
+<path d="M 230 68 L 250 68 L 250 84 L 230 84 Z" stroke="#16a34a" fill="#22c55e55" stroke-width="0.3" />
+<text x="240.0" y="76.0" text-anchor="middle" dominant-baseline="central" font-size="2.9" font-family="Arial, sans-serif" font-weight="bold" fill="#ffffff" stroke="#1f2937" stroke-width="0.3" transform="scale(1,-1)" paint-order="stroke">40</text>
+<path d="M 0 2.5 L 255 2.5" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 0 23.5 L 255 23.5" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 0 44.5 L 255 44.5" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 0 65.5 L 255 65.5" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 0 86.5 L 255 86.5" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 2.5 0 L 2.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 27.5 0 L 27.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 52.5 0 L 52.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 77.5 0 L 77.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 102.5 0 L 102.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 127.5 0 L 127.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 152.5 0 L 152.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 177.5 0 L 177.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 202.5 0 L 202.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 227.5 0 L 227.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+<path d="M 252.5 0 L 252.5 89" stroke="#ffd700" fill="none" stroke-width="0.4" />
+  </g>
+</svg>

@@ -1,7 +1,8 @@
 import { useParams } from 'react-router-dom';
-import AestheticMapCanvas, { ViewerPlot } from '../../components/viewer3d/AestheticMapCanvas';
+import AestheticMapCanvas, { ViewerPlot, SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
 import { clientProjects, clientDocuments, documentsForProject } from '../../lib/clientProjects';
 import type { Coordinates } from '../../lib/autoDetectArea';
+import plotDataJson from '../../lib/plotData.json';
 
 const projectPlots: ViewerPlot[] = [
   { id: 'A-12', area: '1,080 sq ft', status: 'Available', zone: 'Garden edge', color: '#22c55e' },
@@ -12,6 +13,8 @@ const projectPlots: ViewerPlot[] = [
   { id: 'F-04', area: '1,560 sq ft', status: 'Sold', zone: 'Clubhouse side', color: '#ef4444' },
 ];
 
+const plotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
+
 export default function ProjectViewerPage() {
   const { slug = 'swastik-greens' } = useParams();
   const project = clientProjects.find((item) => item.slug === slug);
@@ -20,6 +23,7 @@ export default function ProjectViewerPage() {
     ? [...documentsForProject(project.slug), ...clientDocuments.filter((document) => !document.projectSlug)]
     : [];
   const center: Coordinates | undefined = project?.center;
+  const svgPlotData = project ? plotData[project.slug] : undefined;
   return (
     <AestheticMapCanvas
       projectName={projectName}
@@ -32,6 +36,7 @@ export default function ProjectViewerPage() {
       nearbyFallback={project?.nearbyFallback}
       cadPreview={project?.cadPreview}
       documents={documents}
+      svgPlotData={svgPlotData}
     />
   );
 }
