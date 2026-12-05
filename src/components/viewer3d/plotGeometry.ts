@@ -1,0 +1,578 @@
+import type { Coordinates } from '../../lib/autoDetectArea';
+import type { CadPreview } from '../../lib/clientProjects';
+
+export type PlotStatus = 'Available' | 'Hold' | 'Reserved' | 'Sold';
+export type AreaUnit = 'sqft' | 'sqyd' | 'sqm';
+export type ColorMode = 'status' | 'zones' | 'layout';
+export type BackdropMode = 'satellite' | 'architectural';
+
+export type ViewerPlot = {
+  id: string;
+  area: string;
+  status: PlotStatus;
+  zone: string;
+  color: string;
+};
+
+export type SvgPlotData = {
+  id: string;
+  status: PlotStatus;
+  center: [number, number];
+  bbox: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
+  points: [number, number][];
+};
+
+export type SvgProjectPlotData = {
+  projectName: string;
+  viewBox: { x: number; y: number; w: number; h: number };
+  plotCount: number;
+  plots: SvgPlotData[];
+};
+
+export type PlotEdge = {
+  from: Coordinates;
+  to: Coordinates;
+  mid: Coordinates;
+  lengthMeters: number;
+  textRotation: number;
+};
+
+export type NormalizedPlot = {
+  featureId: number;
+  id: string;
+  status: PlotStatus;
+  zone: string;
+  orientation: string;
+  ring: Coordinates[];
+  center: Coordinates;
+  bounds: [Coordinates, Coordinates]; // [[west, south], [east, north]]
+  areaSqMeters: number;
+  areaSqFt: number;
+  areaSqYards: number;
+  edges: PlotEdge[];
+  dimensionsSummary: string;
+};
+
+export type AreaHistogramBin = {
+  from: number;
+  to: number;
+  count: number;
+  ratio: number;
+};
+
+export const STATUS_ORDER: PlotStatus[] = ['Available', 'Hold', 'Reserved', 'Sold'];
+
+export const STATUS_COLORS: Record<PlotStatus, { fill: string; border: string; badgeBg: string; badgeText: string }> = {
+  Available: { fill: '#22c55e', border: '#86efac', badgeBg: '#14532d', badgeText: '#bbf7d0' },
+  Hold: { fill: '#f59e0b', border: '#fcd34d', badgeBg: '#78350f', badgeText: '#fde68a' },
+  Reserved: { fill: '#3b82f6', border: '#93c5fd', badgeBg: '#1e3a8a', badgeText: '#bfdbfe' },
+  Sold: { fill: '#ef4444', border: '#fca5a5', badgeBg: '#7f1d1d', badgeText: '#fecaca' },
+};
+
+export const ZONE_PALETTE: Record<string, string> = {
+  'Garden edge': '#59b94c',
+  'Main boulevard': '#d8a46c',
+  'Corner plot': '#a88bd8',
+  'East sector': '#7ec8a8',
+  'Park facing': '#84cc6c',
+  'Clubhouse side': '#70b5d6',
+  'North Avenue': '#d8a46c',
+  'Central Spine': '#7ec8a8',
+  'South Enclave': '#a88bd8',
+  'Perimeter Belt': '#70b5d6',
+};
+
+const SQFT_PER_SQM = 10.7639104167;
+const SQYD_PER_SQM = 1.1959900463;
+const METERS_PER_LAT = 110540;
+
+const metersPerLng = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180);
+
+export const cadImageCoordinates = (
+  center: Coordinates,
+  preview: CadPreview,
+): [Coordinates, Coordinates, Coordinates, Coordinates] => {
+  const lngMeters = metersPerLng(center[1]);
+  const halfWidth = preview.widthMeters / (2 * lngMeters);
+  const halfHeight = preview.heightMeters / (2 * METERS_PER_LAT);
+  const west = center[0] - halfWidth;
+  const east = center[0] + halfWidth;
+  const north = center[1] + halfHeight;
+  const south = center[1] - halfHeight;
+  return [
+    [west, north],
+    [east, north],
+    [east, south],
+    [west, south],
+  ];
+};
+
+export const svgToGeo = (
+  svgX: number,
+  svgY: number,
+  viewBox: { x: number; y: number; w: number; h: number },
+  corners: [Coordinates, Coordinates, Coordinates, Coordinates],
+): Coordinates => {
+  const [[west, north], [east], , [, south]] = corners;
+  const imageX = (svgX - viewBox.x) / viewBox.w;
+  const imageY = (-svgY - viewBox.y) / viewBox.h;
+  const lng = west + imageX * (east - west);
+  const lat = north + imageY * (south - north);
+  return [lng, lat];
+};
+
+export const distanceMetersBetween = (a: Coordinates, b: Coordinates): number => {
+  const midLat = (a[1] + b[1]) / 2;
+  const dx = (b[0] - a[0]) * metersPerLng(midLat);
+  const dy = (b[1] - a[1]) * METERS_PER_LAT;
+  return Math.hypot(dx, dy);
+};
+
+const polygonMetrics = (ring: Coordinates[]): { areaSqMeters: number; center: Coordinates } => {
+  if (ring.length < 4) {
+    return { areaSqMeters: 0, center: ring[0] ?? [0, 0] };
+  }
+  const refLat = ring[0][1];
+  const refLng = ring[0][0];
+  const mLng = metersPerLng(refLat);
+
+  const pts = ring.slice(0, -1).map(([lng, lat]) => [
+    (lng - refLng) * mLng,
+    (lat - refLat) * METERS_PER_LAT,
+  ]);
+
+  let signedArea = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < pts.length; i += 1) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[(i + 1) % pts.length];
+    const cross = x0 * y1 - x1 * y0;
+    signedArea += cross;
+    cx += (x0 + x1) * cross;
+    cy += (y0 + y1) * cross;
+  }
+
+  const area = Math.abs(signedArea) / 2;
+  if (area < 1e-6) {
+    const avgLng = pts.reduce((sum, p) => sum + p[0], 0) / pts.length / mLng + refLng;
+    const avgLat = pts.reduce((sum, p) => sum + p[1], 0) / pts.length / METERS_PER_LAT + refLat;
+    return { areaSqMeters: 0, center: [avgLng, avgLat] };
+  }
+
+  const factor = 1 / (3 * signedArea);
+  return {
+    areaSqMeters: area,
+    center: [refLng + (cx * factor) / mLng, refLat + (cy * factor) / METERS_PER_LAT],
+  };
+};
+
+const simplifyEdges = (ring: Coordinates[]): PlotEdge[] => {
+  const open = ring.slice(0, -1);
+  if (open.length < 3) return [];
+
+  // Deduplicate near-identical consecutive points (< 0.15m)
+  const clean: Coordinates[] = [];
+  for (const pt of open) {
+    const prev = clean[clean.length - 1];
+    if (!prev || distanceMetersBetween(prev, pt) >= 0.15) {
+      clean.push(pt);
+    }
+  }
+  if (clean.length < 3) return [];
+
+  // Merge collinear edges (angle delta < 9 degrees) so CAD dimensions aren't fragmented
+  const corners: Coordinates[] = [];
+  for (let i = 0; i < clean.length; i += 1) {
+    const prev = clean[(i - 1 + clean.length) % clean.length];
+    const curr = clean[i];
+    const next = clean[(i + 1) % clean.length];
+    const v1x = (curr[0] - prev[0]) * metersPerLng(curr[1]);
+    const v1y = (curr[1] - prev[1]) * METERS_PER_LAT;
+    const v2x = (next[0] - curr[0]) * metersPerLng(curr[1]);
+    const v2y = (next[1] - curr[1]) * METERS_PER_LAT;
+    const len1 = Math.hypot(v1x, v1y);
+    const len2 = Math.hypot(v2x, v2y);
+    if (len1 > 0 && len2 > 0) {
+      const cosAngle = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (len1 * len2)));
+      if (Math.acos(cosAngle) > (9 * Math.PI) / 180) {
+        corners.push(curr);
+      }
+    }
+  }
+
+  const vertices = corners.length >= 3 ? corners : clean;
+  const edges: PlotEdge[] = [];
+  for (let i = 0; i < vertices.length; i += 1) {
+    const from = vertices[i];
+    const to = vertices[(i + 1) % vertices.length];
+    const lengthMeters = distanceMetersBetween(from, to);
+    if (lengthMeters < 2.0) continue;
+    const mid: Coordinates = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const dx = (to[0] - from[0]) * metersPerLng(mid[1]);
+    const dy = (to[1] - from[1]) * METERS_PER_LAT;
+    // Screen rotation in degrees clockwise from East; keep inside [-90, 90] so labels stay upright
+    let deg = (-Math.atan2(dy, dx) * 180) / Math.PI;
+    while (deg > 90) deg -= 180;
+    while (deg < -90) deg += 180;
+    edges.push({ from, to, mid, lengthMeters, textRotation: deg });
+  }
+
+  if (edges.length > 4) {
+    return [...edges].sort((a, b) => b.lengthMeters - a.lengthMeters).slice(0, 4);
+  }
+  return edges;
+};
+
+const inferOrientation = (edges: PlotEdge[], ring: Coordinates[], center: Coordinates): string => {
+  if (edges.length === 0) return 'N/A';
+  // Use the longest edge normal pointing outward from centroid as primary frontage orientation
+  const longest = edges.reduce((best, edge) => (edge.lengthMeters > best.lengthMeters ? edge : best), edges[0]);
+  const dx = (longest.mid[0] - center[0]) * metersPerLng(center[1]);
+  const dy = (longest.mid[1] - center[1]) * METERS_PER_LAT;
+  if (Math.hypot(dx, dy) < 0.1 && ring.length > 0) return 'North-East';
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // 0 = East, 90 = North
+  if (angle >= -22.5 && angle < 22.5) return 'East';
+  if (angle >= 22.5 && angle < 67.5) return 'North-East';
+  if (angle >= 67.5 && angle < 112.5) return 'North';
+  if (angle >= 112.5 && angle < 157.5) return 'North-West';
+  if (angle >= 157.5 || angle < -157.5) return 'West';
+  if (angle >= -157.5 && angle < -112.5) return 'South-West';
+  if (angle >= -112.5 && angle < -67.5) return 'South';
+  return 'South-East';
+};
+
+const computeBounds = (ring: Coordinates[]): [Coordinates, Coordinates] => {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const [lng, lat] of ring) {
+    if (lng < west) west = lng;
+    if (lng > east) east = lng;
+    if (lat < south) south = lat;
+    if (lat > north) north = lat;
+  }
+  return [
+    [west, south],
+    [east, north],
+  ];
+};
+
+const parseSqFtLabel = (label: string): number | null => {
+  const match = label.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : null;
+};
+
+const summarizeDimensions = (edges: PlotEdge[]): string => {
+  if (edges.length === 0) return 'Irregular parcel';
+  const sorted = [...edges].sort((a, b) => b.lengthMeters - a.lengthMeters);
+  if (sorted.length === 1) return `${sorted[0].lengthMeters.toFixed(1)} m edge`;
+  const primary = sorted[0].lengthMeters;
+  const secondary = sorted.find((e) => Math.abs(e.lengthMeters - primary) > 0.3)?.lengthMeters ?? sorted[1].lengthMeters;
+  return `${secondary.toFixed(1)} × ${primary.toFixed(1)} m`;
+};
+
+const deriveZoneFromPosition = (plot: SvgPlotData, viewBox: { x: number; y: number; w: number; h: number }): string => {
+  const relY = (-plot.center[1] - viewBox.y) / Math.max(viewBox.h, 1);
+  const relX = (plot.center[0] - viewBox.x) / Math.max(viewBox.w, 1);
+  if (relX < 0.16 || relX > 0.84) return 'Perimeter Belt';
+  if (relY < 0.33) return 'North Avenue';
+  if (relY < 0.66) return 'Central Spine';
+  return 'South Enclave';
+};
+
+export const buildNormalizedPlots = (
+  plots: ViewerPlot[],
+  center: Coordinates,
+  svgPlotData?: SvgProjectPlotData,
+  cadPreview?: CadPreview,
+): NormalizedPlot[] => {
+  if (svgPlotData) {
+    const effectivePreview: CadPreview = cadPreview ?? {
+      asset: '',
+      widthMeters: Math.max(svgPlotData.viewBox.w, 60),
+      heightMeters: Math.max(svgPlotData.viewBox.h, 60),
+    };
+    const corners = cadImageCoordinates(center, effectivePreview);
+    const { viewBox } = svgPlotData;
+    const normalized: NormalizedPlot[] = [];
+    svgPlotData.plots.forEach((plot) => {
+      if (plot.points.length < 3) return;
+      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners));
+      ring.push(ring[0]);
+      const { areaSqMeters, center: centroid } = polygonMetrics(ring);
+      if (areaSqMeters < 0.25) return; // filter degenerate zero-area CAD artifacts
+      const edges = simplifyEdges(ring);
+      normalized.push({
+        featureId: normalized.length + 1,
+        id: plot.id,
+        status: plot.status,
+        zone: deriveZoneFromPosition(plot, viewBox),
+        orientation: inferOrientation(edges, ring, centroid),
+        ring,
+        center: centroid,
+        bounds: computeBounds(ring),
+        areaSqMeters,
+        areaSqFt: areaSqMeters * SQFT_PER_SQM,
+        areaSqYards: areaSqMeters * SQYD_PER_SQM,
+        edges,
+        dimensionsSummary: summarizeDimensions(edges),
+      });
+    });
+    return normalized;
+  }
+
+  return plots.map((plot, index) => {
+    const parsedSqFt = parseSqFtLabel(plot.area);
+    const targetAreaSqM = parsedSqFt ? parsedSqFt / SQFT_PER_SQM : 120;
+    const widthM = Math.sqrt(targetAreaSqM * 0.82);
+    const heightM = targetAreaSqM / widthM;
+    const col = index % 3;
+    const row = Math.floor(index / 3);
+    const originX = (col - 1) * 20;
+    const originY = (row - 0.5) * 24;
+    const mLng = metersPerLng(center[1]);
+    const toCoord = (mx: number, my: number): Coordinates => [
+      center[0] + mx / mLng,
+      center[1] + my / METERS_PER_LAT,
+    ];
+    const ring: Coordinates[] = [
+      toCoord(originX, originY),
+      toCoord(originX + widthM, originY + 0.6),
+      toCoord(originX + widthM - 0.4, originY + heightM),
+      toCoord(originX - 0.5, originY + heightM - 0.5),
+      toCoord(originX, originY),
+    ];
+    const { areaSqMeters: geoArea, center: centroid } = polygonMetrics(ring);
+    const areaSqMeters = parsedSqFt ? parsedSqFt / SQFT_PER_SQM : geoArea;
+    const edges = simplifyEdges(ring);
+    return {
+      featureId: index + 1,
+      id: plot.id,
+      status: plot.status,
+      zone: plot.zone,
+      orientation: inferOrientation(edges, ring, centroid),
+      ring,
+      center: centroid,
+      bounds: computeBounds(ring),
+      areaSqMeters,
+      areaSqFt: parsedSqFt ?? areaSqMeters * SQFT_PER_SQM,
+      areaSqYards: areaSqMeters * SQYD_PER_SQM,
+      edges,
+      dimensionsSummary: summarizeDimensions(edges),
+    };
+  });
+};
+
+export const plotCentroidsFeatureCollection = (plots: NormalizedPlot[]) => ({
+  type: 'FeatureCollection' as const,
+  features: plots.map((plot) => ({
+    type: 'Feature' as const,
+    id: plot.featureId,
+    properties: {
+      featureId: plot.featureId,
+      id: plot.id,
+      status: plot.status,
+      zone: plot.zone,
+    },
+    geometry: {
+      type: 'Point' as const,
+      coordinates: plot.center,
+    },
+  })),
+});
+
+export const plotsToFeatureCollection = (plots: NormalizedPlot[], areaUnit: AreaUnit) => ({
+  type: 'FeatureCollection' as const,
+  features: plots.map((plot) => ({
+    type: 'Feature' as const,
+    id: plot.featureId,
+    properties: {
+      featureId: plot.featureId,
+      id: plot.id,
+      status: plot.status,
+      zone: plot.zone,
+      areaLabel: formatArea(plot, areaUnit),
+    },
+    geometry: {
+      type: 'Polygon' as const,
+      coordinates: [plot.ring],
+    },
+  })),
+});
+
+export const buildSelectedCadOverlay = (plot: NormalizedPlot | null) => {
+  if (!plot) {
+    return {
+      lines: { type: 'FeatureCollection' as const, features: [] },
+      labels: { type: 'FeatureCollection' as const, features: [] },
+    };
+  }
+
+  const lineFeatures: Array<{
+    type: 'Feature';
+    properties: { kind: 'outline' | 'tick' };
+    geometry: { type: 'LineString'; coordinates: Coordinates[] };
+  }> = [
+    {
+      type: 'Feature',
+      properties: { kind: 'outline' },
+      geometry: { type: 'LineString', coordinates: plot.ring },
+    },
+  ];
+
+  // Add subtle survey '+' corner ticks at up to 12 vertices
+  const step = Math.max(1, Math.floor((plot.ring.length - 1) / 12));
+  for (let i = 0; i < plot.ring.length - 1; i += step) {
+    const [lng, lat] = plot.ring[i];
+    const dLng = 0.75 / metersPerLng(lat);
+    const dLat = 0.75 / METERS_PER_LAT;
+    lineFeatures.push(
+      {
+        type: 'Feature',
+        properties: { kind: 'tick' },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [lng - dLng, lat],
+            [lng + dLng, lat],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { kind: 'tick' },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [lng, lat - dLat],
+            [lng, lat + dLat],
+          ],
+        },
+      },
+    );
+  }
+
+  const labelFeatures = plot.edges.map((edge, idx) => {
+    // Offset edge dimension label slightly outward from polygon centroid
+    const vx = (edge.mid[0] - plot.center[0]) * metersPerLng(edge.mid[1]);
+    const vy = (edge.mid[1] - plot.center[1]) * METERS_PER_LAT;
+    const len = Math.hypot(vx, vy) || 1;
+    const offsetMeters = 1.1;
+    const labelCoord: Coordinates = [
+      edge.mid[0] + ((vx / len) * offsetMeters) / metersPerLng(edge.mid[1]),
+      edge.mid[1] + ((vy / len) * offsetMeters) / METERS_PER_LAT,
+    ];
+    return {
+      type: 'Feature' as const,
+      id: idx + 1,
+      properties: {
+        label: `${edge.lengthMeters.toFixed(1)} m`,
+        rotation: edge.textRotation,
+      },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: labelCoord,
+      },
+    };
+  });
+
+  return {
+    lines: { type: 'FeatureCollection' as const, features: lineFeatures },
+    labels: { type: 'FeatureCollection' as const, features: labelFeatures },
+  };
+};
+
+export const buildMeasureGeoJson = (points: Coordinates[]) => {
+  const lineFeatures =
+    points.length >= 2
+      ? [
+          {
+            type: 'Feature' as const,
+            properties: {},
+            geometry: { type: 'LineString' as const, coordinates: points },
+          },
+        ]
+      : [];
+
+  const pointFeatures = points.map((coord, idx) => ({
+    type: 'Feature' as const,
+    properties: { index: String(idx + 1) },
+    geometry: { type: 'Point' as const, coordinates: coord },
+  }));
+
+  const segmentLabelFeatures = [];
+  let totalMeters = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const d = distanceMetersBetween(points[i - 1], points[i]);
+    totalMeters += d;
+    const mid: Coordinates = [(points[i - 1][0] + points[i][0]) / 2, (points[i - 1][1] + points[i][1]) / 2];
+    const label = d >= 1000 ? `${(d / 1000).toFixed(2)} km` : `${Math.round(d)} m · ${Math.round(d * 3.28084)} ft`;
+    segmentLabelFeatures.push({
+      type: 'Feature' as const,
+      properties: { label },
+      geometry: { type: 'Point' as const, coordinates: mid },
+    });
+  }
+
+  return {
+    lines: { type: 'FeatureCollection' as const, features: lineFeatures },
+    points: { type: 'FeatureCollection' as const, features: pointFeatures },
+    labels: { type: 'FeatureCollection' as const, features: segmentLabelFeatures },
+    totalMeters: Math.round(totalMeters),
+  };
+};
+
+export const areaInUnit = (plot: NormalizedPlot, unit: AreaUnit): number => {
+  if (unit === 'sqft') return plot.areaSqFt;
+  if (unit === 'sqyd') return plot.areaSqYards;
+  return plot.areaSqMeters;
+};
+
+export const unitSuffix = (unit: AreaUnit): string => {
+  if (unit === 'sqft') return 'sq ft';
+  if (unit === 'sqyd') return 'yd²';
+  return 'm²';
+};
+
+export const formatArea = (plot: NormalizedPlot, unit: AreaUnit): string => {
+  const val = areaInUnit(plot, unit);
+  const formatted = val >= 100 ? Math.round(val).toLocaleString('en-IN') : val.toFixed(1);
+  return `${formatted} ${unitSuffix(unit)}`;
+};
+
+export const formatNumericArea = (value: number, unit: AreaUnit): string => {
+  const formatted = value >= 100 ? Math.round(value).toLocaleString('en-IN') : value.toFixed(1);
+  return `${formatted} ${unitSuffix(unit)}`;
+};
+
+export const computeAreaHistogram = (
+  plots: NormalizedPlot[],
+  unit: AreaUnit,
+  binCount = 24,
+): { min: number; max: number; bins: AreaHistogramBin[] } => {
+  if (plots.length === 0) {
+    return { min: 0, max: 0, bins: [] };
+  }
+  const values = plots.map((p) => areaInUnit(p, unit));
+  const min = Math.floor(Math.min(...values));
+  const max = Math.ceil(Math.max(...values));
+  const span = Math.max(max - min, 1);
+  const step = span / binCount;
+  const counts = new Array<number>(binCount).fill(0);
+
+  for (const val of values) {
+    const idx = Math.min(binCount - 1, Math.max(0, Math.floor((val - min) / step)));
+    counts[idx] += 1;
+  }
+  const maxCount = Math.max(...counts, 1);
+  const bins: AreaHistogramBin[] = counts.map((count, idx) => ({
+    from: min + idx * step,
+    to: min + (idx + 1) * step,
+    count,
+    ratio: count / maxCount,
+  }));
+
+  return { min, max, bins };
+};

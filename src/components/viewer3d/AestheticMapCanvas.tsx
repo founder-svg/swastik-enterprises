@@ -1,33 +1,66 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapLibreMap, MapMouseEvent, setWorkerUrl, StyleSpecification } from 'maplibre-gl';
-import { Compass, Crosshair, Download, ExternalLink, FileText, Filter, Gauge, LocateFixed, MapPin, Maximize2, MessageCircle, Ruler, Search, Share2, SlidersHorizontal, Sparkles, X } from 'lucide-react';
-import { autoDetectArea, Coordinates, createFallbackArea, DetectedArea, formatDistance, NearbyPlace } from '../../lib/autoDetectArea';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Map as MapLibreMap,
+  MapLayerMouseEvent,
+  MapMouseEvent,
+  setWorkerUrl,
+  StyleSpecification,
+} from 'maplibre-gl';
+import {
+  Compass,
+  Crosshair,
+  Download,
+  ExternalLink,
+  Eye,
+  FileText,
+  Gauge,
+  LocateFixed,
+  MapPin,
+  Maximize2,
+  MessageCircle,
+  RotateCcw,
+  Ruler,
+  Search,
+  Share2,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import {
+  autoDetectArea,
+  Coordinates,
+  createFallbackArea,
+  DetectedArea,
+  formatDistance,
+  NearbyPlace,
+} from '../../lib/autoDetectArea';
 import { whatsappUrl } from '../../lib/contact';
 import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
+import PlotFilterSheet from './PlotFilterSheet';
+import PlotInspectorCard from './PlotInspectorCard';
+import {
+  areaInUnit,
+  AreaUnit,
+  BackdropMode,
+  buildMeasureGeoJson,
+  buildNormalizedPlots,
+  buildSelectedCadOverlay,
+  cadImageCoordinates,
+  ColorMode,
+  computeAreaHistogram,
+  formatArea,
+  NormalizedPlot,
+  plotCentroidsFeatureCollection,
+  plotsToFeatureCollection,
+  PlotStatus,
+  STATUS_COLORS,
+  STATUS_ORDER,
+  SvgProjectPlotData,
+  ViewerPlot,
+  ZONE_PALETTE,
+} from './plotGeometry';
 import './viewer3d.css';
 
-export type ViewerPlot = {
-  id: string;
-  area: string;
-  status: 'Available' | 'Hold' | 'Reserved' | 'Sold';
-  zone: string;
-  color: string;
-};
-
-export type SvgPlotData = {
-  id: string;
-  status: 'Available' | 'Hold' | 'Reserved' | 'Sold';
-  center: [number, number];
-  bbox: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
-  points: [number, number][];
-};
-
-export type SvgProjectPlotData = {
-  projectName: string;
-  viewBox: { x: number; y: number; w: number; h: number };
-  plotCount: number;
-  plots: SvgPlotData[];
-};
+export type { ViewerPlot, SvgPlotData, SvgProjectPlotData } from './plotGeometry';
 
 type AestheticMapCanvasProps = {
   projectName?: string;
@@ -44,171 +77,695 @@ type AestheticMapCanvasProps = {
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number };
+type HoverPreview = { plot: NormalizedPlot; x: number; y: number };
+type ActivePanel = 'search' | 'filters' | 'info' | 'layers' | 'gallery' | 'documents' | null;
 
 const DEFAULT_CENTER: Coordinates = [69.634778, 23.254746];
 const EMPTY_PLACES: NearbyPlace[] = [];
 const EMPTY_NEARBY_FALLBACK: NearbyPlace[] = [];
 const mapWorkerUrl = `${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`;
 setWorkerUrl(mapWorkerUrl);
-const zoneColors: Record<string, string> = { 'Garden edge': '#d8a46c', 'Main boulevard': '#c8aa77', 'Corner plot': '#b8a9d3', 'East sector': '#a9c58d', 'Park facing': '#d6a178', 'Clubhouse side': '#9dc1ae' };
 
-const plotGeoJson = (plots: ViewerPlot[], center: Coordinates) => ({
-  type: 'FeatureCollection' as const,
-  features: plots.map((plot, index) => {
-    const x = -0.004 + (index % 3) * 0.0027;
-    const y = -0.002 + Math.floor(index / 3) * 0.0026;
-    return { type: 'Feature' as const, properties: { id: plot.id, status: plot.status, zone: plot.zone, color: plot.color }, geometry: { type: 'Polygon' as const, coordinates: [[[center[0] + x, center[1] + y], [center[0] + x + 0.0022, center[1] + y + 0.00025], [center[0] + x + 0.002, center[1] + y + 0.0021], [center[0] + x - 0.0002, center[1] + y + 0.0017], [center[0] + x, center[1] + y]]] } };
-  }),
-});
+const statusColorExpression = [
+  'match',
+  ['get', 'status'],
+  'Available',
+  STATUS_COLORS.Available.fill,
+  'Hold',
+  STATUS_COLORS.Hold.fill,
+  'Reserved',
+  STATUS_COLORS.Reserved.fill,
+  'Sold',
+  STATUS_COLORS.Sold.fill,
+  '#e7d5a8',
+];
 
-// Convert SVG content coordinates to geographic coordinates
-// The SVG uses transform="scale(1,-1)" so content Y is flipped relative to viewBox Y
-const svgToGeo = (svgX: number, svgY: number, viewBox: { x: number; y: number; w: number; h: number }, corners: [Coordinates, Coordinates, Coordinates, Coordinates]): Coordinates => {
-  const [[west, north], [east], , [, south]] = corners;
-  const imageX = (svgX - viewBox.x) / viewBox.w;
-  const imageY = (-svgY - viewBox.y) / viewBox.h;
-  const lng = west + imageX * (east - west);
-  const lat = north + imageY * (south - north);
-  return [lng, lat];
+const zoneColorExpression = [
+  'match',
+  ['get', 'zone'],
+  ...Object.entries(ZONE_PALETTE).flat(),
+  '#d8a46c',
+];
+
+const buildFillColorExpression = (colorMode: ColorMode) => {
+  const baseColor =
+    colorMode === 'status'
+      ? statusColorExpression
+      : colorMode === 'zones'
+        ? zoneColorExpression
+        : '#e7d5a8';
+
+  return [
+    'case',
+    ['boolean', ['feature-state', 'dimmed'], false],
+    '#334155',
+    baseColor,
+  ];
 };
 
-const svgPlotGeoJson = (svgData: SvgProjectPlotData, center: Coordinates, cadPreview: CadPreview) => {
-  const corners = cadImageCoordinates(center, cadPreview);
-  const { viewBox } = svgData;
-  return {
-    type: 'FeatureCollection' as const,
-    features: svgData.plots.map((plot) => {
-      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners));
-      if (ring.length > 0) ring.push(ring[0]);
-      return {
-        type: 'Feature' as const,
-        properties: { id: plot.id, status: plot.status, zone: 'Layout plot', color: '' },
-        geometry: { type: 'Polygon' as const, coordinates: [ring] },
-      };
-    }),
-  };
-};
-
-const cadImageCoordinates = (center: Coordinates, preview: CadPreview): [Coordinates, Coordinates, Coordinates, Coordinates] => {
-  const longitudeMeters = 111320 * Math.cos(center[1] * Math.PI / 180);
-  const halfWidth = preview.widthMeters / (2 * longitudeMeters);
-  const halfHeight = preview.heightMeters / (2 * 110540);
-  const west = center[0] - halfWidth;
-  const east = center[0] + halfWidth;
-  const north = center[1] + halfHeight;
-  const south = center[1] - halfHeight;
-  return [[west, north], [east, north], [east, south], [west, south]];
-};
-
-const statusColorExpression = ['match', ['get', 'status'], 'Available', '#22c55e', 'Hold', '#f59e0b', 'Reserved', '#3b82f6', 'Sold', '#ef4444', '#e7d5a8'];
-const zoneColorExpression = ['match', ['get', 'zone'], ...Object.entries(zoneColors).flat(), '#e7d5a8'];
-
-const mapStyle = (plots: ViewerPlot[], center: Coordinates, svgPlotData?: SvgProjectPlotData, cadPreview?: CadPreview): StyleSpecification => {
-  const plotData = svgPlotData && cadPreview
-    ? svgPlotGeoJson(svgPlotData, center, cadPreview)
-    : plotGeoJson(plots, center);
-  return {
+const buildMapStyle = (
+  normalizedPlots: NormalizedPlot[],
+  areaUnit: AreaUnit,
+  colorMode: ColorMode,
+): StyleSpecification => ({
   version: 8,
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {
-    satellite: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, attribution: 'Esri World Imagery' },
-    plots: { type: 'geojson', data: plotData },
+    satellite: {
+      type: 'raster',
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      maxzoom: 17,
+      attribution: 'Esri World Imagery',
+    },
+    plots: {
+      type: 'geojson',
+      data: plotsToFeatureCollection(normalizedPlots, areaUnit) as never,
+    },
+    'plot-centroids': {
+      type: 'geojson',
+      data: plotCentroidsFeatureCollection(normalizedPlots) as never,
+    },
+    'selected-cad-lines': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    },
+    'selected-cad-labels': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    },
+    'measure-lines': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    },
+    'measure-points': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    },
+    'measure-labels': {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] },
+    },
   },
   layers: [
-    { id: 'satellite', type: 'raster', source: 'satellite', paint: { 'raster-opacity': 0.94 } },
-    { id: 'plots-fill', type: 'fill-extrusion', source: 'plots', paint: { 'fill-extrusion-color': statusColorExpression as never, 'fill-extrusion-height': 2.5, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.82 } },
-    { id: 'plots-border', type: 'line', source: 'plots', paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-opacity': 0.9 } },
-    { id: 'plot-labels', type: 'symbol', source: 'plots', layout: { 'text-field': ['get', 'id'], 'text-size': 11, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#fff', 'text-halo-color': '#111827', 'text-halo-width': 1.5 } },
+    {
+      id: 'architectural-bg',
+      type: 'background',
+      paint: { 'background-color': '#0f172a' },
+    },
+    {
+      id: 'satellite',
+      type: 'raster',
+      source: 'satellite',
+      paint: {
+        'raster-opacity': 0.94,
+        'raster-saturation': 0,
+        'raster-brightness-max': 1,
+      },
+    },
+    {
+      id: 'plots-fill',
+      type: 'fill-extrusion',
+      source: 'plots',
+      paint: {
+        'fill-extrusion-color': buildFillColorExpression(colorMode) as never,
+        'fill-extrusion-height': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0,
+          ['boolean', ['feature-state', 'selected'], false],
+          4.5,
+          ['boolean', ['feature-state', 'hover'], false],
+          3.4,
+          2.4,
+        ],
+        'fill-extrusion-base': 0,
+        'fill-extrusion-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0.22,
+          ['boolean', ['feature-state', 'selected'], false],
+          0.94,
+          ['boolean', ['feature-state', 'hover'], false],
+          0.9,
+          0.8,
+        ],
+      },
+    },
+    {
+      id: 'plots-border',
+      type: 'line',
+      source: 'plots',
+      paint: {
+        'line-color': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          '#475569',
+          ['boolean', ['feature-state', 'selected'], false],
+          '#fff7ed',
+          ['boolean', ['feature-state', 'hover'], false],
+          '#fb923c',
+          '#ffffff',
+        ],
+        'line-width': [
+          'case',
+          ['boolean', ['feature-state', 'selected'], false],
+          2.2,
+          ['boolean', ['feature-state', 'hover'], false],
+          2,
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0.5,
+          1,
+        ],
+        'line-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0.35,
+          0.92,
+        ],
+      },
+    },
+    {
+      id: 'selected-cad-outline',
+      type: 'line',
+      source: 'selected-cad-lines',
+      filter: ['==', ['get', 'kind'], 'outline'],
+      paint: {
+        'line-color': '#fef3c7',
+        'line-width': 2.5,
+        'line-dasharray': [2.2, 1.4],
+      },
+    },
+    {
+      id: 'selected-cad-ticks',
+      type: 'line',
+      source: 'selected-cad-lines',
+      filter: ['==', ['get', 'kind'], 'tick'],
+      paint: {
+        'line-color': '#fb923c',
+        'line-width': 1.8,
+      },
+    },
+    {
+      id: 'plot-labels',
+      type: 'symbol',
+      source: 'plot-centroids',
+      layout: {
+        'text-field': ['get', 'id'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9, 17.5, 11.5, 20, 14],
+        'text-allow-overlap': false,
+        'text-padding': 4,
+      },
+      paint: {
+        'text-color': '#ffffff',
+        'text-halo-color': '#0f172a',
+        'text-halo-width': 1.6,
+        'text-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'dimmed'], false],
+          0.25,
+          0.96,
+        ],
+      },
+    },
+    {
+      id: 'selected-cad-dimensions',
+      type: 'symbol',
+      source: 'selected-cad-labels',
+      minzoom: 17.2,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 17.2, 9.5, 19.5, 11.5],
+        'text-rotate': ['get', 'rotation'],
+        'text-rotation-alignment': 'map',
+        'text-allow-overlap': false,
+        'text-padding': 6,
+      },
+      paint: {
+        'text-color': '#fef3c7',
+        'text-halo-color': '#111827',
+        'text-halo-width': 2,
+      },
+    },
+    {
+      id: 'measure-lines-layer',
+      type: 'line',
+      source: 'measure-lines',
+      paint: {
+        'line-color': '#fb923c',
+        'line-width': 2.5,
+        'line-dasharray': [2, 1.2],
+      },
+    },
+    {
+      id: 'measure-points-layer',
+      type: 'circle',
+      source: 'measure-points',
+      paint: {
+        'circle-radius': 5.5,
+        'circle-color': '#ea580c',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 2,
+      },
+    },
+    {
+      id: 'measure-labels-layer',
+      type: 'symbol',
+      source: 'measure-labels',
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 11,
+        'text-offset': [0, -1],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': '#fed7aa',
+        'text-halo-color': '#111827',
+        'text-halo-width': 2,
+      },
+    },
   ],
-};
-};
+});
 
 const addMapContext = (map: MapLibreMap) => {
-  map.addSource('openfreemap', { type: 'vector', tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 });
-  map.addLayer({ id: 'transportation', type: 'line', source: 'openfreemap', 'source-layer': 'transportation', minzoom: 8, paint: { 'line-color': '#f0c987', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 3] } }, 'plots-fill');
-  map.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'openfreemap', 'source-layer': 'building', minzoom: 13, paint: { 'fill-extrusion-color': '#475569', 'fill-extrusion-opacity': 0.65, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } }, 'plots-fill');
-  map.addLayer({ id: 'place-labels', type: 'symbol', source: 'openfreemap', 'source-layer': 'place', layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['Open Sans Regular'] }, paint: { 'text-color': '#fff7ed', 'text-halo-color': '#111827', 'text-halo-width': 1.5 } }, 'plots-fill');
-  map.addLayer({ id: 'road-labels', type: 'symbol', source: 'openfreemap', 'source-layer': 'transportation_name', layout: { 'text-field': ['get', 'name'], 'text-size': 10, 'symbol-placement': 'line' }, paint: { 'text-color': '#fde68a', 'text-halo-color': '#1f2937', 'text-halo-width': 1 } }, 'plots-fill');
+  if (map.getSource('openfreemap')) return;
+  map.addSource('openfreemap', {
+    type: 'vector',
+    tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
+    minzoom: 0,
+    maxzoom: 14,
+  });
+  map.addLayer(
+    {
+      id: 'transportation',
+      type: 'line',
+      source: 'openfreemap',
+      'source-layer': 'transportation',
+      minzoom: 8,
+      paint: {
+        'line-color': '#f0c987',
+        'line-opacity': 0.55,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 3],
+      },
+    },
+    'plots-fill',
+  );
+  map.addLayer(
+    {
+      id: 'buildings-3d',
+      type: 'fill-extrusion',
+      source: 'openfreemap',
+      'source-layer': 'building',
+      minzoom: 13,
+      paint: {
+        'fill-extrusion-color': '#475569',
+        'fill-extrusion-opacity': 0.65,
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+      },
+    },
+    'plots-fill',
+  );
+  map.addLayer(
+    {
+      id: 'place-labels',
+      type: 'symbol',
+      source: 'openfreemap',
+      'source-layer': 'place',
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-size': 12,
+        'text-font': ['Noto Sans Regular'],
+      },
+      paint: {
+        'text-color': '#fff7ed',
+        'text-halo-color': '#111827',
+        'text-halo-width': 1.5,
+      },
+    },
+    'plots-fill',
+  );
+  map.addLayer(
+    {
+      id: 'road-labels',
+      type: 'symbol',
+      source: 'openfreemap',
+      'source-layer': 'transportation_name',
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-size': 10,
+        'text-font': ['Noto Sans Regular'],
+        'symbol-placement': 'line',
+      },
+      paint: {
+        'text-color': '#fde68a',
+        'text-halo-color': '#1f2937',
+        'text-halo-width': 1,
+      },
+    },
+    'plots-fill',
+  );
 };
 
-export default function AestheticMapCanvas({ projectName = 'Swastik Greens', center = DEFAULT_CENTER, plots = [], locationLabel, mapUrl, summary, highlights = [], nearbyFallback = EMPTY_NEARBY_FALLBACK, cadPreview, documents = [], svgPlotData }: AestheticMapCanvasProps) {
+export default function AestheticMapCanvas({
+  projectName = 'Swastik Greens',
+  center = DEFAULT_CENTER,
+  plots = [],
+  locationLabel,
+  mapUrl,
+  summary,
+  highlights = [],
+  nearbyFallback = EMPTY_NEARBY_FALLBACK,
+  cadPreview,
+  documents = [],
+  svgPlotData,
+}: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const showCadLayoutRef = useRef(true);
   const measureModeRef = useRef(false);
   const measurePointsRef = useRef<Coordinates[]>([]);
+  const hoveredFeatureIdRef = useRef<number | null>(null);
+  const selectedFeatureIdRef = useRef<number | null>(null);
+  const matchingFeatureIdsRef = useRef<Set<number>>(new Set());
+  const prefersReducedMotion = useMemo(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    [],
+  );
+
   const [area, setArea] = useState<DetectedArea | null>(null);
   const [is3d, setIs3d] = useState(true);
-  const [zones, setZones] = useState(false);
-  const [status, setStatus] = useState(true);
+  const [colorMode, setColorMode] = useState<ColorMode>('status');
+  const [backdropMode, setBackdropMode] = useState<BackdropMode>('satellite');
+  const [showLegend, setShowLegend] = useState(true);
   const [showNearby, setShowNearby] = useState(true);
   const [showCadLayout, setShowCadLayout] = useState(true);
   showCadLayoutRef.current = showCadLayout;
+
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sqft');
+  const [selectedStatuses, setSelectedStatuses] = useState<PlotStatus[]>([]);
+  const [selectedZones, setSelectedZones] = useState<string[]>([]);
+  const [areaRange, setAreaRange] = useState<[number, number]>([0, 0]);
+  const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null);
+  const [hoverPreview, setHoverPreview] = useState<HoverPreview | null>(null);
+
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePoints, setMeasurePoints] = useState<Coordinates[]>([]);
-  const [measureDistance, setMeasureDistance] = useState<number | null>(null);
   const [markerPositions, setMarkerPositions] = useState<MarkerPosition[]>([]);
   const [selectedPlace, setSelectedPlace] = useState<NearbyPlace | null>(null);
-  const [panel, setPanel] = useState<'search' | 'info' | 'layers' | 'gallery' | 'documents' | null>(null);
+  const [panel, setPanel] = useState<ActivePanel>(null);
   const [search, setSearch] = useState('');
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [bearing, setBearing] = useState(0);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+
+  const normalizedPlots = useMemo(
+    () => buildNormalizedPlots(plots, center, svgPlotData, cadPreview),
+    [plots, center, svgPlotData, cadPreview],
+  );
+
+  const plotByFeatureId = useMemo(() => {
+    const map = new Map<number, NormalizedPlot>();
+    normalizedPlots.forEach((p) => map.set(p.featureId, p));
+    return map;
+  }, [normalizedPlots]);
+
+  const plotById = useMemo(() => {
+    const map = new Map<string, NormalizedPlot>();
+    normalizedPlots.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [normalizedPlots]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<PlotStatus, number> = { Available: 0, Hold: 0, Reserved: 0, Sold: 0 };
+    normalizedPlots.forEach((p) => {
+      counts[p.status] += 1;
+    });
+    return counts;
+  }, [normalizedPlots]);
+
+  const availableZones = useMemo(
+    () => Array.from(new Set(normalizedPlots.map((p) => p.zone))),
+    [normalizedPlots],
+  );
+
+  const { min: minAreaBound, max: maxAreaBound, bins: areaHistogram } = useMemo(
+    () => computeAreaHistogram(normalizedPlots, areaUnit, 24),
+    [normalizedPlots, areaUnit],
+  );
+
+  // Sync areaRange bounds whenever dataset or display unit changes
+  useEffect(() => {
+    setAreaRange([minAreaBound, maxAreaBound]);
+  }, [minAreaBound, maxAreaBound]);
+
+  // Reset per-project UI state when switching projects
+  useEffect(() => {
+    setSelectedStatuses([]);
+    setSelectedZones([]);
+    setSearch('');
+    setHoverPreview(null);
+    setMeasureMode(false);
+    measureModeRef.current = false;
+    setMeasurePoints([]);
+    measurePointsRef.current = [];
+    const requestedPlotId =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('plot') : null;
+    if (requestedPlotId && plotById.has(requestedPlotId)) {
+      setSelectedPlotId(requestedPlotId);
+    } else {
+      setSelectedPlotId(null);
+    }
+  }, [projectName, plotById]);
+
+  const matchingPlots = useMemo(() => {
+    const hasAreaConstraint = maxAreaBound > minAreaBound;
+    return normalizedPlots.filter((plot) => {
+      if (selectedStatuses.length > 0 && !selectedStatuses.includes(plot.status)) return false;
+      if (selectedZones.length > 0 && !selectedZones.includes(plot.zone)) return false;
+      if (hasAreaConstraint) {
+        const val = areaInUnit(plot, areaUnit);
+        if (val < areaRange[0] - 0.5 || val > areaRange[1] + 0.5) return false;
+      }
+      return true;
+    });
+  }, [normalizedPlots, selectedStatuses, selectedZones, areaUnit, areaRange, minAreaBound, maxAreaBound]);
+
+  const matchingFeatureIds = useMemo(() => {
+    const set = new Set<number>();
+    matchingPlots.forEach((p) => set.add(p.featureId));
+    return set;
+  }, [matchingPlots]);
+  matchingFeatureIdsRef.current = matchingFeatureIds;
+
+  const hasActiveFilters = useMemo(() => {
+    const areaModified =
+      maxAreaBound > minAreaBound && (areaRange[0] > minAreaBound + 1 || areaRange[1] < maxAreaBound - 1);
+    return selectedStatuses.length > 0 || selectedZones.length > 0 || areaModified;
+  }, [selectedStatuses, selectedZones, areaRange, minAreaBound, maxAreaBound]);
+
+  const selectedPlot = useMemo(
+    () => (selectedPlotId ? plotById.get(selectedPlotId) ?? null : null),
+    [selectedPlotId, plotById],
+  );
+
+  const searchMatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const base = matchingPlots.length > 0 ? matchingPlots : normalizedPlots;
+    if (!q) return base.slice(0, 40);
+    return base
+      .filter(
+        (plot) =>
+          plot.id.toLowerCase().includes(q) ||
+          plot.zone.toLowerCase().includes(q) ||
+          plot.status.toLowerCase().includes(q),
+      )
+      .slice(0, 40);
+  }, [matchingPlots, normalizedPlots, search]);
+
+  useEffect(() => {
+    setSearchActiveIndex(0);
+  }, [search, panel]);
 
   const places = area?.places ?? EMPTY_PLACES;
   const placesRef = useRef(places);
   placesRef.current = places;
-  const allPlotIds = useMemo(() => {
-    const ids: { id: string; status: string }[] = plots.map((p) => ({ id: p.id, status: p.status }));
-    if (svgPlotData) {
-      svgPlotData.plots.forEach((p) => ids.push({ id: p.id, status: p.status }));
-    }
-    return ids;
-  }, [plots, svgPlotData]);
-  const plotMatches = useMemo(() => allPlotIds.filter((plot) => plot.id.toLowerCase().includes(search.toLowerCase())), [allPlotIds, search]);
-  const userPoint = userLocation && mapRef.current ? mapRef.current.project(userLocation) : null;
-  const selectNearbyPlace = (place: NearbyPlace) => {
-    setSelectedPlace(place);
-    mapRef.current?.flyTo({ center: place.coordinates, zoom: 15.5, duration: 900 });
-  };
-  const updateMarkers = () => {
+
+  const updateMarkers = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
-    setMarkerPositions(placesRef.current.map((place) => { const point = map.project(place.coordinates); return { place, left: point.x, top: point.y }; }));
+    setMarkerPositions(
+      placesRef.current.map((place) => {
+        const point = map.project(place.coordinates);
+        return { place, left: point.x, top: point.y };
+      }),
+    );
     setBearing(map.getBearing());
+  }, []);
+
+  const focusPlot = useCallback(
+    (plot: NormalizedPlot) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const isCompact = window.innerWidth <= 720;
+      map.fitBounds(plot.bounds, {
+        padding: isCompact
+          ? { top: 110, bottom: 260, left: 48, right: 48 }
+          : { top: 120, bottom: 150, left: 360, right: 140 },
+        maxZoom: 20.2,
+        pitch: is3d ? 38 : 0,
+        duration: prefersReducedMotion ? 0 : 750,
+      });
+    },
+    [is3d, prefersReducedMotion],
+  );
+
+  const selectPlot = useCallback(
+    (plot: NormalizedPlot | null, shouldFocus = true) => {
+      setSelectedPlotId(plot ? plot.id : null);
+      setHoverPreview(null);
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        if (plot) {
+          url.searchParams.set('plot', plot.id);
+          setLiveAnnouncement(`Selected plot ${plot.id}, ${plot.status}, ${formatArea(plot, areaUnit)}`);
+        } else {
+          url.searchParams.delete('plot');
+          setLiveAnnouncement('Plot selection cleared');
+        }
+        window.history.replaceState({}, '', url.toString());
+      }
+      if (plot && shouldFocus) {
+        focusPlot(plot);
+      }
+    },
+    [areaUnit, focusPlot],
+  );
+
+  const selectPlotRef = useRef(selectPlot);
+  selectPlotRef.current = selectPlot;
+  const plotByFeatureIdRef = useRef(plotByFeatureId);
+  plotByFeatureIdRef.current = plotByFeatureId;
+
+  const stepSelectedPlot = useCallback(
+    (direction: -1 | 1) => {
+      const list = matchingPlots.length > 0 ? matchingPlots : normalizedPlots;
+      if (list.length === 0) return;
+      const idx = selectedPlot ? list.findIndex((p) => p.id === selectedPlot.id) : -1;
+      const nextIdx = idx === -1 ? 0 : (idx + direction + list.length) % list.length;
+      selectPlot(list[nextIdx], true);
+    },
+    [matchingPlots, normalizedPlots, selectedPlot, selectPlot],
+  );
+
+  const selectNearbyPlace = (place: NearbyPlace) => {
+    setSelectedPlace(place);
+    mapRef.current?.flyTo({
+      center: place.coordinates,
+      zoom: 15.5,
+      duration: prefersReducedMotion ? 0 : 850,
+    });
   };
 
+  // Detect surrounding POIs
   useEffect(() => {
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 7000);
     setArea(createFallbackArea(nearbyFallback));
-    autoDetectArea(center, controller.signal, nearbyFallback).then((nextArea) => {
-      window.clearTimeout(timeoutId);
-      setArea(nextArea);
-    }, (error: unknown) => {
-      window.clearTimeout(timeoutId);
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        console.error('Could not load nearby map details.', error);
-      }
-    });
+    autoDetectArea(center, controller.signal, nearbyFallback).then(
+      (nextArea) => {
+        window.clearTimeout(timeoutId);
+        setArea(nextArea);
+      },
+      (error: unknown) => {
+        window.clearTimeout(timeoutId);
+        if (!(error instanceof Error && error.name === 'AbortError')) {
+          console.error('Could not load nearby map details.', error);
+        }
+      },
+    );
     return () => {
       window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [center, nearbyFallback]);
 
+  // Initialize MapLibre GL map instance
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return undefined;
-    const map = new MapLibreMap({ container: mapNode.current, style: mapStyle(plots, center, svgPlotData, cadPreview), center, zoom: cadPreview ? 16.2 : 14.8, pitch: cadPreview ? 35 : 55, bearing: -12, attributionControl: false, fadeDuration: 0 });
+    const map = new MapLibreMap({
+      container: mapNode.current,
+      style: buildMapStyle(normalizedPlots, areaUnit, colorMode),
+      center,
+      zoom: cadPreview ? 16.2 : 14.8,
+      pitch: cadPreview ? 32 : 52,
+      bearing: -12,
+      attributionControl: false,
+      fadeDuration: 0,
+    });
     mapRef.current = map;
     let disposed = false;
     let cadImage: HTMLImageElement | undefined;
+
+    const clearHover = () => {
+      if (hoveredFeatureIdRef.current !== null && map.getSource('plots')) {
+        map.setFeatureState({ source: 'plots', id: hoveredFeatureIdRef.current }, { hover: false });
+        hoveredFeatureIdRef.current = null;
+      }
+      map.getCanvas().style.cursor = measureModeRef.current ? 'crosshair' : '';
+      setHoverPreview(null);
+    };
+
     const onMove = () => updateMarkers();
+
+    const onMouseMove = (event: MapLayerMouseEvent) => {
+      if (measureModeRef.current) {
+        clearHover();
+        return;
+      }
+      const feature = event.features?.find((f) => {
+        const fid = Number(f.id ?? f.properties?.featureId);
+        return Number.isFinite(fid) && matchingFeatureIdsRef.current.has(fid);
+      });
+      if (!feature) {
+        clearHover();
+        return;
+      }
+      const fid = Number(feature.id ?? feature.properties?.featureId);
+      if (hoveredFeatureIdRef.current !== fid) {
+        if (hoveredFeatureIdRef.current !== null) {
+          map.setFeatureState({ source: 'plots', id: hoveredFeatureIdRef.current }, { hover: false });
+        }
+        hoveredFeatureIdRef.current = fid;
+        map.setFeatureState({ source: 'plots', id: fid }, { hover: true });
+      }
+      map.getCanvas().style.cursor = 'pointer';
+      const hovered = plotByFeatureIdRef.current.get(fid);
+      if (hovered && event.originalEvent instanceof MouseEvent) {
+        setHoverPreview({ plot: hovered, x: event.point.x, y: event.point.y });
+      }
+    };
+
     const onLoad = () => {
       if (cadPreview) {
         const corners = cadImageCoordinates(center, cadPreview);
-        map.fitBounds([corners[3], corners[1]], { padding: { top: 135, bottom: 185, left: 120, right: 120 }, maxZoom: 16.4, duration: 0 });
+        map.fitBounds([corners[3], corners[1]], {
+          padding: { top: 120, bottom: 165, left: 90, right: 90 },
+          maxZoom: 16.8,
+          duration: 0,
+        });
       }
       updateMarkers();
       addMapContext(map);
+
       if (cadPreview) {
         const image = new Image();
         cadImage = image;
@@ -223,30 +780,71 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
             return;
           }
           context.drawImage(image, 0, 0);
-          map.addSource('cad-layout', { type: 'canvas', canvas, coordinates: cadImageCoordinates(center, cadPreview), animate: false });
-          map.addLayer({ id: 'cad-layout', type: 'raster', source: 'cad-layout', layout: { visibility: showCadLayoutRef.current ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.88 } }, 'transportation');
+          map.addSource('cad-layout', {
+            type: 'canvas',
+            canvas,
+            coordinates: cadImageCoordinates(center, cadPreview),
+            animate: false,
+          });
+          map.addLayer(
+            {
+              id: 'cad-layout',
+              type: 'raster',
+              source: 'cad-layout',
+              layout: { visibility: showCadLayoutRef.current ? 'visible' : 'none' },
+              paint: { 'raster-opacity': 0.85 },
+            },
+            'transportation',
+          );
         };
         image.onerror = () => console.error(`Could not load CAD preview asset: ${cadPreview.asset}`);
         image.src = `${import.meta.env.BASE_URL}${cadPreview.asset}`;
       }
-    };
-    const onClick = (event: MapMouseEvent) => {
-      if (!measureModeRef.current) return;
-      const point: Coordinates = [event.lngLat.lng, event.lngLat.lat];
-      const next = [...measurePointsRef.current, point].slice(-2);
-      measurePointsRef.current = next;
-      setMeasurePoints(next);
-      if (next.length === 2) {
-        const [a, b] = next;
-        const lat = ((a[1] + b[1]) / 2) * Math.PI / 180;
-        const distance = Math.sqrt(((b[0] - a[0]) * 111320 * Math.cos(lat)) ** 2 + ((b[1] - a[1]) * 110540) ** 2);
-        setMeasureDistance(Math.round(distance));
+
+      // Apply initial URL plot focus if present
+      const initialPlotId = new URLSearchParams(window.location.search).get('plot');
+      if (initialPlotId) {
+        const match = Array.from(plotByFeatureIdRef.current.values()).find((p) => p.id === initialPlotId);
+        if (match) {
+          window.setTimeout(() => selectPlotRef.current(match, true), 120);
+        }
       }
     };
+
+    const onClick = (event: MapMouseEvent) => {
+      if (measureModeRef.current) {
+        const point: Coordinates = [event.lngLat.lng, event.lngLat.lat];
+        const next = [...measurePointsRef.current, point];
+        measurePointsRef.current = next;
+        setMeasurePoints(next);
+        return;
+      }
+
+      if (!map.getLayer('plots-fill')) return;
+      const features = map.queryRenderedFeatures(event.point, { layers: ['plots-fill'] });
+      const clickedFeature = features.find((f) => {
+        const fid = Number(f.id ?? f.properties?.featureId);
+        return Number.isFinite(fid) && matchingFeatureIdsRef.current.has(fid);
+      });
+
+      if (clickedFeature) {
+        const fid = Number(clickedFeature.id ?? clickedFeature.properties?.featureId);
+        const plot = plotByFeatureIdRef.current.get(fid);
+        if (plot) {
+          selectPlotRef.current(plot, true);
+          return;
+        }
+      }
+      selectPlotRef.current(null, false);
+    };
+
     map.on('load', onLoad);
     map.on('move', onMove);
     map.on('rotate', onMove);
+    map.on('mousemove', 'plots-fill', onMouseMove);
+    map.on('mouseleave', 'plots-fill', clearHover);
     map.on('click', onClick);
+
     return () => {
       disposed = true;
       if (cadImage) {
@@ -256,8 +854,9 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
       map.remove();
       mapRef.current = null;
     };
-  }, [center, plots, cadPreview, svgPlotData]);
+  }, [center, cadPreview, normalizedPlots, updateMarkers]);
 
+  // Sync CAD overlay visibility
   useEffect(() => {
     const map = mapRef.current;
     if (map?.getLayer('cad-layout')) {
@@ -265,53 +864,945 @@ export default function AestheticMapCanvas({ projectName = 'Swastik Greens', cen
     }
   }, [showCadLayout]);
 
+  // Sync nearby marker projections
   useEffect(() => {
     if (mapRef.current?.loaded()) updateMarkers();
-  }, [places]);
+  }, [places, updateMarkers]);
 
+  // Sync 3D extrusion, color mode, and focus-dimming backdrop
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    map.setPaintProperty('plots-fill', 'fill-extrusion-height', is3d ? 2.5 : 0);
-    map.setPaintProperty('plots-fill', 'fill-extrusion-color', (status ? statusColorExpression : zones ? zoneColorExpression : '#e7d5a8') as never);
-  }, [is3d, zones, status]);
+    const isDimmedFocus = Boolean(selectedPlot);
 
-  const toggleMeasure = () => { const next = !measureMode; setMeasureMode(next); measureModeRef.current = next; if (!next) { measurePointsRef.current = []; setMeasurePoints([]); setMeasureDistance(null); } };
+    map.setPaintProperty('plots-fill', 'fill-extrusion-color', buildFillColorExpression(colorMode) as never);
+    map.setPaintProperty(
+      'plots-fill',
+      'fill-extrusion-height',
+      is3d
+        ? [
+            'case',
+            ['boolean', ['feature-state', 'dimmed'], false],
+            0,
+            ['boolean', ['feature-state', 'selected'], false],
+            4.5,
+            ['boolean', ['feature-state', 'hover'], false],
+            3.4,
+            2.4,
+          ]
+        : 0,
+    );
+    map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', [
+      'case',
+      ['boolean', ['feature-state', 'dimmed'], false],
+      0.2,
+      ['boolean', ['feature-state', 'selected'], false],
+      0.95,
+      ['boolean', ['feature-state', 'hover'], false],
+      0.9,
+      isDimmedFocus ? 0.56 : 0.82,
+    ]);
+
+    if (backdropMode === 'architectural') {
+      map.setPaintProperty('satellite', 'raster-opacity', 0.24);
+      map.setPaintProperty('satellite', 'raster-saturation', -1);
+      map.setPaintProperty('satellite', 'raster-brightness-max', 0.55);
+    } else if (isDimmedFocus) {
+      map.setPaintProperty('satellite', 'raster-opacity', 0.68);
+      map.setPaintProperty('satellite', 'raster-saturation', -0.78);
+      map.setPaintProperty('satellite', 'raster-brightness-max', 0.66);
+    } else {
+      map.setPaintProperty('satellite', 'raster-opacity', 0.94);
+      map.setPaintProperty('satellite', 'raster-saturation', 0);
+      map.setPaintProperty('satellite', 'raster-brightness-max', 1);
+    }
+  }, [is3d, colorMode, backdropMode, selectedPlot]);
+
+  // Sync WebGL featureState for filtered (dimmed) and selected plots in O(N) without rebuilding geometry
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const applyStates = () => {
+      if (!map.getSource('plots')) return;
+      const hasCentroids = Boolean(map.getSource('plot-centroids'));
+      const nextSelectedId = selectedPlot?.featureId ?? null;
+      if (selectedFeatureIdRef.current !== null && selectedFeatureIdRef.current !== nextSelectedId) {
+        map.setFeatureState({ source: 'plots', id: selectedFeatureIdRef.current }, { selected: false });
+      }
+      normalizedPlots.forEach((plot) => {
+        const isDimmed = !matchingFeatureIds.has(plot.featureId);
+        const isSelected = plot.featureId === nextSelectedId;
+        map.setFeatureState({ source: 'plots', id: plot.featureId }, { dimmed: isDimmed, selected: isSelected });
+        if (hasCentroids) {
+          map.setFeatureState({ source: 'plot-centroids', id: plot.featureId }, { dimmed: isDimmed });
+        }
+      });
+      selectedFeatureIdRef.current = nextSelectedId;
+    };
+
+    if (map.isStyleLoaded()) {
+      applyStates();
+    } else {
+      map.once('idle', applyStates);
+    }
+  }, [normalizedPlots, matchingFeatureIds, selectedPlot]);
+
+  // Sync CAD outline, corner ticks, and upright edge dimension labels for the selected plot
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const overlay = buildSelectedCadOverlay(selectedPlot);
+    const applyOverlay = () => {
+      const lineSrc = map.getSource('selected-cad-lines') as { setData?: (d: unknown) => void } | undefined;
+      const labelSrc = map.getSource('selected-cad-labels') as { setData?: (d: unknown) => void } | undefined;
+      lineSrc?.setData?.(overlay.lines);
+      labelSrc?.setData?.(overlay.labels);
+    };
+    if (map.isStyleLoaded()) {
+      applyOverlay();
+    } else {
+      map.once('idle', applyOverlay);
+    }
+  }, [selectedPlot]);
+
+  // Sync multi-point measure GeoJSON
+  const measureGeo = useMemo(() => buildMeasureGeoJson(measurePoints), [measurePoints]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const applyMeasure = () => {
+      (map.getSource('measure-lines') as { setData?: (d: unknown) => void } | undefined)?.setData?.(measureGeo.lines);
+      (map.getSource('measure-points') as { setData?: (d: unknown) => void } | undefined)?.setData?.(measureGeo.points);
+      (map.getSource('measure-labels') as { setData?: (d: unknown) => void } | undefined)?.setData?.(measureGeo.labels);
+    };
+    if (map.isStyleLoaded()) {
+      applyMeasure();
+    } else {
+      map.once('idle', applyMeasure);
+    }
+  }, [measureGeo]);
+
+  // Sync body class when mobile sheet/panel is open so floating ContactActions FABs do not overlap
+  useEffect(() => {
+    const hasOpenSheet = Boolean(panel || selectedPlot);
+    document.body.classList.toggle('viewer-sheet-open', hasOpenSheet);
+    return () => {
+      document.body.classList.remove('viewer-sheet-open');
+    };
+  }, [panel, selectedPlot]);
+
+  // Keyboard shortcuts & Escape accessibility handling
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const inInput =
+        target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
+
+      if (event.key === 'Escape') {
+        if (panel) {
+          setPanel(null);
+        } else if (measureModeRef.current) {
+          setMeasureMode(false);
+          measureModeRef.current = false;
+          measurePointsRef.current = [];
+          setMeasurePoints([]);
+        } else if (selectedPlot) {
+          selectPlot(null, false);
+        } else if (selectedPlace) {
+          setSelectedPlace(null);
+        }
+        return;
+      }
+
+      if (inInput) return;
+
+      if (event.key === 'f' || event.key === 'F') {
+        setPanel((prev) => (prev === 'filters' ? null : 'filters'));
+      } else if (event.key === 'm' || event.key === 'M') {
+        setMeasureMode((prev) => {
+          const next = !prev;
+          measureModeRef.current = next;
+          if (!next) {
+            measurePointsRef.current = [];
+            setMeasurePoints([]);
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [panel, selectedPlot, selectedPlace, selectPlot]);
+
+  const toggleMeasure = () => {
+    const next = !measureMode;
+    setMeasureMode(next);
+    measureModeRef.current = next;
+    if (mapRef.current) {
+      mapRef.current.getCanvas().style.cursor = next ? 'crosshair' : '';
+    }
+    if (!next) {
+      measurePointsRef.current = [];
+      setMeasurePoints([]);
+    }
+  };
+
+  const undoMeasurePoint = () => {
+    const next = measurePointsRef.current.slice(0, -1);
+    measurePointsRef.current = next;
+    setMeasurePoints(next);
+  };
+
+  const clearMeasurePoints = () => {
+    measurePointsRef.current = [];
+    setMeasurePoints([]);
+  };
+
   const resetHome = () => {
     const map = mapRef.current;
     if (!map) return;
     if (cadPreview) {
       const corners = cadImageCoordinates(center, cadPreview);
-      map.fitBounds([corners[3], corners[1]], { padding: { top: 135, bottom: 185, left: 120, right: 120 }, maxZoom: 16.4, pitch: is3d ? 35 : 0, bearing: -12, duration: 1000 });
+      map.fitBounds([corners[3], corners[1]], {
+        padding: { top: 120, bottom: 165, left: 90, right: 90 },
+        maxZoom: 16.8,
+        pitch: is3d ? 32 : 0,
+        bearing: -12,
+        duration: prefersReducedMotion ? 0 : 850,
+      });
     } else {
-      map.flyTo({ center, zoom: 14.8, pitch: is3d ? 55 : 0, bearing: -12, duration: 1000 });
+      map.flyTo({
+        center,
+        zoom: 14.8,
+        pitch: is3d ? 52 : 0,
+        bearing: -12,
+        duration: prefersReducedMotion ? 0 : 850,
+      });
     }
   };
-  const toggleTilt = () => { const next = !is3d; setIs3d(next); mapRef.current?.easeTo({ pitch: next ? 55 : 0, duration: 700 }); };
-  const locate = () => { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(({ coords }) => { const next: Coordinates = [coords.longitude, coords.latitude]; setUserLocation(next); mapRef.current?.flyTo({ center: next, zoom: 16, duration: 1000 }); }); };
-  const share = () => navigator.clipboard?.writeText(window.location.href);
 
-  return <main className="cinematic-viewer">
-    <div ref={mapNode} className="maplibre-canvas" />
-    <div className="viewer-vignette" />
-    <section className="viewer-brand-hud"><img src={`${import.meta.env.BASE_URL}logo-full-hd.svg`} alt="Shreeji Estate by Swastik Enterprises" /><div><strong>{projectName}</strong><span>{locationLabel ?? area?.displayName ?? 'Detecting project area…'}</span><small>{cadPreview ? 'Indicative CAD overlay · nearby map' : area?.source === 'live' ? 'Live OpenStreetMap context' : 'Project context'}</small></div></section>
-    <div className="compass-rose" style={{ transform: `rotate(${-bearing}deg)` }}><Compass size={46} /><span>N</span></div>
-    <section className="viewer-brand-badge"><span>SE</span><small>ESTATE</small></section>
-    <nav className="viewer-action-stack" aria-label="Map actions"><button className={measureMode ? 'active' : ''} onClick={toggleMeasure} title="Measure distance"><Ruler /></button><button onClick={toggleTilt} title="Toggle 3D and 2D tilt"><Gauge /></button><button onClick={resetHome} title="Reset home view"><Maximize2 /></button><button className={panel === 'layers' ? 'active' : ''} onClick={() => setPanel(panel === 'layers' ? null : 'layers')} title="Layer filter"><SlidersHorizontal /></button><button onClick={share} title="Share link"><Share2 /></button></nav>
-    {measureMode && <div className="measure-hint"><Ruler size={14} /> Click two points to measure {measureDistance !== null && <strong>{formatDistance(measureDistance)} / {(measureDistance * 3.28084).toFixed(0)} ft</strong>}</div>}
-    {measurePoints.map((point, index) => { const projected = mapRef.current?.project(point); return projected ? <span key={`${point[0]}-${point[1]}`} className="measure-point" style={{ left: projected.x, top: projected.y }}>{index + 1}</span> : null; })}
-    {showNearby && markerPositions.map(({ place, left, top }) => <button key={place.id} className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''}`} style={{ left, top }} onClick={() => selectNearbyPlace(place)}><MapPin size={16} /><span><strong>{place.name}</strong><small>{place.category} · {formatDistance(place.distanceMeters)}</small></span></button>)}
-    {userPoint && <span className="user-location" style={{ left: userPoint.x, top: userPoint.y }}><LocateFixed size={18} /></span>}
-    <section className="bottom-pill-cluster">
-      <div className="pill-row"><button className={zones ? 'active' : ''} onClick={() => { setZones(!zones); setStatus(false); }}>Zones <span>{zones ? 'On' : 'Off'}</span></button><button className={status ? 'active' : ''} onClick={() => { setStatus(!status); setZones(false); }}>Status <span>{status ? 'On' : 'Off'}</span></button><a className="whatsapp-pill" href={whatsappUrl(`I want to inquire about ${projectName}.`)} target="_blank" rel="noreferrer"><MessageCircle size={15} /> WhatsApp — Inquire project</a></div>
-      <div className="pill-row"><button onClick={() => setPanel('gallery')}><Download size={14} /> Gallery</button><button onClick={() => setPanel(panel === 'search' ? null : 'search')}><Search size={14} /> Search</button><button onClick={locate}><LocateFixed size={14} /> GPS</button></div>
-      <div className="pill-row"><button onClick={() => setPanel(panel === 'documents' ? null : 'documents')}><FileText size={14} /> Project files</button><button onClick={() => setPanel(panel === 'info' ? null : 'info')}><MapPin size={14} /> {places.length > 0 ? `Nearby (${places.length})` : 'Info'}</button><a href={mapUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`} target="_blank" rel="noreferrer"><Crosshair size={14} /> Google Maps</a></div>
-    </section>
-    {panel === 'layers' && <aside className="glass-panel layers-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Map layers</strong><label><input type="checkbox" checked readOnly /> Satellite terrain</label><label><input type="checkbox" checked readOnly /> Roads and highways</label>{cadPreview && <label><input type="checkbox" checked={showCadLayout} onChange={() => setShowCadLayout(!showCadLayout)} /> CAD layout overlay</label>}<label><input type="checkbox" checked={showNearby} onChange={() => setShowNearby(!showNearby)} /> Nearby POIs</label></aside>}
-    {panel === 'search' && <aside className="glass-panel search-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Search plots</strong><input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Plot number" />{plotMatches.map((plot) => <button key={plot.id} onClick={() => { setSearch(plot.id); setPanel(null); mapRef.current?.flyTo({ center, zoom: 16 }); }}>{plot.id} · {plot.status}</button>)}</aside>}
-    {panel === 'info' && <aside className="glass-panel info-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>{projectName}</strong>{summary && <p>{summary}</p>}<small>{locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}</small>{cadPreview && <p className="cad-overlay-note">The CAD layout is an indicative visual overlay, not a surveyed or GPS-aligned boundary.</p>}{mapUrl && <a className="project-map-link" href={mapUrl} target="_blank" rel="noreferrer">Open the supplied map pin <ExternalLink size={12} /></a>}{highlights.length > 0 && <div className="project-highlights">{highlights.map((highlight) => <span key={highlight}>{highlight}</span>)}</div>}<strong className="nearby-panel-title">Nearby places</strong><div className="info-list">{places.slice(0, 8).map((place) => <button key={place.id} onClick={() => { selectNearbyPlace(place); setPanel(null); }}><span className="nearby-place-label"><strong>{place.name}</strong><small>{place.category}</small></span><span>{formatDistance(place.distanceMeters)}</span></button>)}</div></aside>}
-    {panel === 'documents' && <aside className="glass-panel documents-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Project files</strong><p>Client-supplied documents are listed below. Downloads are not available until public hosting is approved.</p>{documents.length > 0 ? <div className="document-list">{documents.map((document) => <div key={document.id}><FileText size={15} /><span><strong>{document.title}</strong><small>{document.format} · {document.fileName}</small></span><small>Not published</small></div>)}</div> : <p>No project documents are available for this viewer.</p>}<small className="document-note">CAD drawings are provided as original DWG files and need compatible CAD software to view.</small></aside>}
-    {panel === 'gallery' && <aside className="glass-panel gallery-panel"><button className="close-panel" onClick={() => setPanel(null)}><X /></button><strong>Project gallery</strong><div><span>Satellite context</span><span>Plot layout</span><span>Road network</span></div></aside>}
-    {selectedPlace && <aside className="glass-panel poi-panel"><button className="close-panel" onClick={() => setSelectedPlace(null)}><X /></button><span className="poi-kicker">Nearby {selectedPlace.category}</span><strong>{selectedPlace.name}</strong><p>{formatDistance(selectedPlace.distanceMeters)} from {projectName}</p><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedPlace.name)}`} target="_blank" rel="noreferrer">Open turn-by-turn directions</a></aside>}
-  </main>;
+  const resetNorth = () => {
+    mapRef.current?.easeTo({ bearing: 0, duration: prefersReducedMotion ? 0 : 450 });
+  };
+
+  const toggleTilt = () => {
+    const next = !is3d;
+    setIs3d(next);
+    mapRef.current?.easeTo({
+      pitch: next ? (selectedPlot ? 38 : 52) : 0,
+      duration: prefersReducedMotion ? 0 : 600,
+    });
+  };
+
+  const locate = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const next: Coordinates = [coords.longitude, coords.latitude];
+      setUserLocation(next);
+      mapRef.current?.flyTo({ center: next, zoom: 16, duration: prefersReducedMotion ? 0 : 900 });
+    });
+  };
+
+  const share = () => {
+    navigator.clipboard?.writeText(window.location.href);
+    setShareCopied(true);
+    window.setTimeout(() => setShareCopied(false), 1800);
+  };
+
+  const toggleStatusFilter = (statusKey: PlotStatus) => {
+    setSelectedStatuses((prev) =>
+      prev.includes(statusKey) ? prev.filter((item) => item !== statusKey) : [...prev, statusKey],
+    );
+  };
+
+  const toggleZoneFilter = (zone: string) => {
+    setSelectedZones((prev) =>
+      prev.includes(zone) ? prev.filter((item) => item !== zone) : [...prev, zone],
+    );
+  };
+
+  const resetAllFilters = () => {
+    setSelectedStatuses([]);
+    setSelectedZones([]);
+    setAreaRange([minAreaBound, maxAreaBound]);
+  };
+
+  const userPoint = userLocation && mapRef.current ? mapRef.current.project(userLocation) : null;
+  const availableCount = statusCounts.Available;
+  const ctaMessage = selectedPlot
+    ? `Hi, I am interested in Plot ${selectedPlot.id} (${selectedPlot.status}, ${formatArea(selectedPlot, areaUnit)}) at ${projectName}.`
+    : `I want to inquire about ${projectName}.`;
+
+  return (
+    <main className="cinematic-viewer">
+      <div
+        ref={mapNode}
+        className="maplibre-canvas"
+        role="application"
+        aria-label={`${projectName} interactive plot map`}
+      />
+      <div className="viewer-vignette" aria-hidden="true" />
+      <div className="sr-only" aria-live="polite">
+        {liveAnnouncement}
+      </div>
+
+      {/* Top-Left Brand HUD */}
+      <section className="viewer-brand-hud" aria-label="Project overview">
+        <img
+          src={`${import.meta.env.BASE_URL}logo-full-hd.svg`}
+          alt="Shreeji Estate by Swastik Enterprises"
+        />
+        <div>
+          <strong>{projectName}</strong>
+          <span>{locationLabel ?? area?.displayName ?? 'Detecting project area…'}</span>
+          <small>
+            {normalizedPlots.length > 0
+              ? `${normalizedPlots.length} parcels · ${availableCount} available`
+              : cadPreview
+                ? 'Indicative CAD overlay · commercial layout'
+                : 'Interactive site context'}
+          </small>
+        </div>
+      </section>
+
+      {/* Interactive Compass North Reset */}
+      <button
+        type="button"
+        className="compass-rose"
+        style={{ transform: `rotate(${-bearing}deg)` }}
+        onClick={resetNorth}
+        aria-label="Reset map orientation to North"
+        title="Reset to North"
+      >
+        <Compass size={42} aria-hidden="true" />
+        <span>N</span>
+      </button>
+
+      {/* Top-Right Brand Mark */}
+      <section className="viewer-brand-badge" aria-hidden="true">
+        <span>SE</span>
+        <small>ESTATE</small>
+      </section>
+
+      {/* Right-Edge Tool Stack */}
+      <nav className="viewer-action-stack" aria-label="Map actions">
+        <button
+          type="button"
+          className={measureMode ? 'active' : ''}
+          aria-pressed={measureMode}
+          onClick={toggleMeasure}
+          aria-label="Measure distance on map"
+          title="Measure distance (M)"
+        >
+          <Ruler aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={is3d ? 'active' : ''}
+          aria-pressed={is3d}
+          onClick={toggleTilt}
+          aria-label={is3d ? 'Switch to 2D top-down view' : 'Switch to 3D tilted view'}
+          title={is3d ? '2D view' : '3D view'}
+        >
+          <Gauge aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={resetHome}
+          aria-label="Reset camera to full project extent"
+          title="Reset view"
+        >
+          <Maximize2 aria-hidden="true" />
+        </button>
+        {normalizedPlots.length > 0 && (
+          <button
+            type="button"
+            className={panel === 'filters' ? 'active' : ''}
+            aria-expanded={panel === 'filters'}
+            onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
+            aria-label="Open plot filters"
+            title="Filter plots (F)"
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {hasActiveFilters && <span className="action-badge-dot" aria-hidden="true" />}
+          </button>
+        )}
+        <button
+          type="button"
+          className={panel === 'layers' ? 'active' : ''}
+          aria-expanded={panel === 'layers'}
+          onClick={() => setPanel(panel === 'layers' ? null : 'layers')}
+          aria-label="Toggle map layers and backdrop"
+          title="Map layers"
+        >
+          <Eye aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={shareCopied ? 'active' : ''}
+          onClick={share}
+          aria-label="Copy shareable viewer link"
+          title={shareCopied ? 'Link copied!' : 'Share link'}
+        >
+          <Share2 aria-hidden="true" />
+        </button>
+      </nav>
+
+      {/* Multi-Point CAD Ruler HUD */}
+      {measureMode && (
+        <div className="measure-hint" role="status">
+          <Ruler size={14} aria-hidden="true" />
+          <span>
+            {measurePoints.length === 0
+              ? 'Click map points to measure'
+              : measurePoints.length === 1
+                ? 'Click next point to measure segment'
+                : (
+                  <>
+                    Total{' '}
+                    <strong>
+                      {formatDistance(measureGeo.totalMeters)} /{' '}
+                      {Math.round(measureGeo.totalMeters * 3.28084)} ft
+                    </strong>
+                  </>
+                )}
+          </span>
+          {measurePoints.length > 0 && (
+            <button type="button" className="measure-chip-btn" onClick={undoMeasurePoint}>
+              Undo
+            </button>
+          )}
+          {measurePoints.length > 0 && (
+            <button type="button" className="measure-chip-btn" onClick={clearMeasurePoints}>
+              <RotateCcw size={11} aria-hidden="true" /> Clear
+            </button>
+          )}
+          <button
+            type="button"
+            className="measure-chip-btn"
+            onClick={toggleMeasure}
+            aria-label="Exit measurement mode"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
+      {/* Nearby POIs */}
+      {showNearby &&
+        markerPositions.map(({ place, left, top }) => (
+          <button
+            type="button"
+            key={place.id}
+            className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''} ${selectedPlot ? 'muted-poi' : ''}`}
+            style={{ left, top }}
+            onClick={() => selectNearbyPlace(place)}
+            aria-label={`${place.name}, ${place.category}, ${formatDistance(place.distanceMeters)} away`}
+          >
+            <MapPin size={16} aria-hidden="true" />
+            <span>
+              <strong>{place.name}</strong>
+              <small>
+                {place.category} · {formatDistance(place.distanceMeters)}
+              </small>
+            </span>
+          </button>
+        ))}
+
+      {userPoint && (
+        <span className="user-location" style={{ left: userPoint.x, top: userPoint.y }} aria-label="Your GPS location">
+          <LocateFixed size={18} aria-hidden="true" />
+        </span>
+      )}
+
+      {/* Hover Micro-Tooltip (Desktop Pointer) */}
+      {hoverPreview && !measureMode && (
+        <div
+          className="plot-hover-tooltip"
+          style={{
+            left: Math.min(hoverPreview.x + 14, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 210),
+            top: Math.max(hoverPreview.y - 44, 16),
+          }}
+          role="tooltip"
+        >
+          <span
+            className="tooltip-dot"
+            style={{ background: STATUS_COLORS[hoverPreview.plot.status].fill }}
+            aria-hidden="true"
+          />
+          <div>
+            <strong>{hoverPreview.plot.id}</strong>
+            <small>
+              {hoverPreview.plot.status} · {formatArea(hoverPreview.plot, areaUnit)}
+            </small>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom-Left Compact Legend Dock (Positioned below ContactActions safe zone) */}
+      {normalizedPlots.length > 0 && showLegend && (
+        <section className="viewer-legend-dock" aria-label="Plot map legend">
+          <div className="legend-dock-head">
+            <span>
+              {colorMode === 'status'
+                ? 'Availability'
+                : colorMode === 'zones'
+                  ? 'Zones'
+                  : 'Layout view'}
+            </span>
+            {hasActiveFilters && (
+              <small className="legend-filter-badge">
+                {matchingPlots.length}/{normalizedPlots.length}
+              </small>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowLegend(false)}
+              aria-label="Hide legend"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          {colorMode === 'status' && (
+            <div className="legend-items">
+              {STATUS_ORDER.map((statusKey) => (
+                <button
+                  type="button"
+                  key={statusKey}
+                  className={`legend-item-btn ${selectedStatuses.includes(statusKey) ? 'active' : ''}`}
+                  aria-pressed={selectedStatuses.includes(statusKey)}
+                  onClick={() => toggleStatusFilter(statusKey)}
+                  title={`Filter by ${statusKey}`}
+                >
+                  <i style={{ background: STATUS_COLORS[statusKey].fill }} />
+                  <span>{statusKey}</span>
+                  <b>{statusCounts[statusKey]}</b>
+                </button>
+              ))}
+            </div>
+          )}
+          {colorMode === 'zones' && (
+            <div className="legend-items">
+              {availableZones.map((zone) => (
+                <button
+                  type="button"
+                  key={zone}
+                  className={`legend-item-btn ${selectedZones.includes(zone) ? 'active' : ''}`}
+                  aria-pressed={selectedZones.includes(zone)}
+                  onClick={() => toggleZoneFilter(zone)}
+                >
+                  <i style={{ background: ZONE_PALETTE[zone] ?? '#d8a46c' }} />
+                  <span>{zone}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {colorMode === 'layout' && (
+            <p className="legend-clean-note">Clean architectural fill · click any parcel for CAD specs</p>
+          )}
+        </section>
+      )}
+
+      {/* Selected Plot Architectural Inspector Card */}
+      {selectedPlot && (
+        <PlotInspectorCard
+          projectName={projectName}
+          plot={selectedPlot}
+          areaUnit={areaUnit}
+          onChangeAreaUnit={setAreaUnit}
+          onClose={() => selectPlot(null, false)}
+          onFocusPlot={focusPlot}
+          onStepPlot={stepSelectedPlot}
+          hasMultiplePlots={normalizedPlots.length > 1}
+          isCadIndicative={Boolean(cadPreview)}
+        />
+      )}
+
+      {/* Bottom-Right Modular Pill Control Cluster */}
+      <section className="bottom-pill-cluster" aria-label="Viewer controls">
+        <div className="pill-row">
+          {normalizedPlots.length > 0 && (
+            <div className="mode-segmented" role="group" aria-label="Plot coloring mode">
+              {(['status', 'zones', 'layout'] as ColorMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={colorMode === mode ? 'active' : ''}
+                  aria-pressed={colorMode === mode}
+                  onClick={() => {
+                    setColorMode(mode);
+                    setShowLegend(true);
+                  }}
+                >
+                  {mode === 'status' ? 'Status' : mode === 'zones' ? 'Zones' : 'Clean'}
+                </button>
+              ))}
+            </div>
+          )}
+          {normalizedPlots.length > 0 && !showLegend && (
+            <button type="button" onClick={() => setShowLegend(true)}>
+              Legend
+            </button>
+          )}
+          <a
+            className="whatsapp-pill"
+            href={whatsappUrl(ctaMessage)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={15} aria-hidden="true" />
+            <span>{selectedPlot ? `Inquire plot ${selectedPlot.id}` : 'WhatsApp — Inquire'}</span>
+          </a>
+        </div>
+        <div className="pill-row">
+          {normalizedPlots.length > 0 && (
+            <button
+              type="button"
+              className={panel === 'search' ? 'active' : ''}
+              aria-expanded={panel === 'search'}
+              onClick={() => setPanel(panel === 'search' ? null : 'search')}
+            >
+              <Search size={14} aria-hidden="true" /> Search{' '}
+              <span>{hasActiveFilters ? `${matchingPlots.length}/${normalizedPlots.length}` : normalizedPlots.length}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={panel === 'gallery' ? 'active' : ''}
+            aria-expanded={panel === 'gallery'}
+            onClick={() => setPanel(panel === 'gallery' ? null : 'gallery')}
+          >
+            <Download size={14} aria-hidden="true" /> Gallery
+          </button>
+          <button
+            type="button"
+            className={panel === 'documents' ? 'active' : ''}
+            aria-expanded={panel === 'documents'}
+            onClick={() => setPanel(panel === 'documents' ? null : 'documents')}
+          >
+            <FileText size={14} aria-hidden="true" /> Files
+          </button>
+          <button
+            type="button"
+            className={panel === 'info' ? 'active' : ''}
+            aria-expanded={panel === 'info'}
+            onClick={() => setPanel(panel === 'info' ? null : 'info')}
+          >
+            <MapPin size={14} aria-hidden="true" /> {places.length > 0 ? `Nearby (${places.length})` : 'Info'}
+          </button>
+          <button type="button" onClick={locate} title="Center on my GPS location">
+            <LocateFixed size={14} aria-hidden="true" /> GPS
+          </button>
+          <a
+            href={
+              mapUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Crosshair size={14} aria-hidden="true" /> Maps
+          </a>
+        </div>
+      </section>
+
+      {/* Filter Studio Panel */}
+      {panel === 'filters' && normalizedPlots.length > 0 && (
+        <PlotFilterSheet
+          totalCount={normalizedPlots.length}
+          matchCount={matchingPlots.length}
+          unit={areaUnit}
+          onChangeUnit={setAreaUnit}
+          minBound={minAreaBound}
+          maxBound={maxAreaBound}
+          areaRange={areaRange}
+          onChangeAreaRange={setAreaRange}
+          histogram={areaHistogram}
+          selectedStatuses={selectedStatuses}
+          onToggleStatus={toggleStatusFilter}
+          statusCounts={statusCounts}
+          availableZones={availableZones}
+          selectedZones={selectedZones}
+          onToggleZone={toggleZoneFilter}
+          hasActiveFilters={hasActiveFilters}
+          onReset={resetAllFilters}
+          onClose={() => setPanel(null)}
+        />
+      )}
+
+      {/* Layers & Backdrop Panel */}
+      {panel === 'layers' && (
+        <aside className="glass-panel layers-panel" role="dialog" aria-label="Map layers">
+          <div className="sheet-grip" aria-hidden="true" />
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setPanel(null)}
+            aria-label="Close layers panel"
+          >
+            <X size={16} />
+          </button>
+          <strong>Map layers &amp; backdrop</strong>
+          <div className="backdrop-switch" role="group" aria-label="Backdrop style">
+            <button
+              type="button"
+              className={backdropMode === 'satellite' ? 'active' : ''}
+              aria-pressed={backdropMode === 'satellite'}
+              onClick={() => setBackdropMode('satellite')}
+            >
+              Satellite terrain
+            </button>
+            <button
+              type="button"
+              className={backdropMode === 'architectural' ? 'active' : ''}
+              aria-pressed={backdropMode === 'architectural'}
+              onClick={() => setBackdropMode('architectural')}
+            >
+              Architectural dark
+            </button>
+          </div>
+          {cadPreview && (
+            <label>
+              <input
+                type="checkbox"
+                checked={showCadLayout}
+                onChange={() => setShowCadLayout(!showCadLayout)}
+              />
+              CAD layout overlay
+            </label>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={showNearby}
+              onChange={() => setShowNearby(!showNearby)}
+            />
+            Nearby POIs ({places.length})
+          </label>
+          {normalizedPlots.length > 0 && (
+            <label>
+              <input
+                type="checkbox"
+                checked={showLegend}
+                onChange={() => setShowLegend(!showLegend)}
+              />
+              Show color legend
+            </label>
+          )}
+        </aside>
+      )}
+
+      {/* Live Autocomplete Search Panel */}
+      {panel === 'search' && (
+        <aside className="glass-panel search-panel" role="dialog" aria-label="Search plots">
+          <div className="sheet-grip" aria-hidden="true" />
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setPanel(null)}
+            aria-label="Close search panel"
+          >
+            <X size={16} />
+          </button>
+          <strong>Search parcels</strong>
+          <label htmlFor="plot-search-input" className="sr-only">
+            Search by plot number, zone, or status
+          </label>
+          <input
+            id="plot-search-input"
+            name="plot-search"
+            autoFocus
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setSearchActiveIndex((prev) => Math.min(prev + 1, Math.max(0, searchMatches.length - 1)));
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setSearchActiveIndex((prev) => Math.max(prev - 1, 0));
+              } else if (event.key === 'Enter' && searchMatches[searchActiveIndex]) {
+                event.preventDefault();
+                selectPlot(searchMatches[searchActiveIndex], true);
+                setPanel(null);
+              }
+            }}
+            placeholder="Plot ID, zone, or status (e.g. RI-004)"
+          />
+          <div className="search-results-list" role="listbox" aria-label="Matching plots">
+            {searchMatches.length === 0 ? (
+              <p className="search-empty">No parcels match &ldquo;{search}&rdquo;.</p>
+            ) : (
+              searchMatches.map((plot, index) => (
+                <button
+                  type="button"
+                  key={plot.id}
+                  role="option"
+                  aria-selected={selectedPlot?.id === plot.id}
+                  className={`search-result-item ${index === searchActiveIndex ? 'kbd-active' : ''} ${
+                    selectedPlot?.id === plot.id ? 'is-selected' : ''
+                  }`}
+                  onClick={() => {
+                    selectPlot(plot, true);
+                    setPanel(null);
+                  }}
+                >
+                  <i style={{ background: STATUS_COLORS[plot.status].fill }} aria-hidden="true" />
+                  <span>
+                    <strong>{plot.id}</strong>
+                    <small>
+                      {plot.zone} · {plot.status}
+                    </small>
+                  </span>
+                  <b>{formatArea(plot, areaUnit)}</b>
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Project Info & Nearby Places Panel */}
+      {panel === 'info' && (
+        <aside className="glass-panel info-panel" role="dialog" aria-label="Project information">
+          <div className="sheet-grip" aria-hidden="true" />
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setPanel(null)}
+            aria-label="Close info panel"
+          >
+            <X size={16} />
+          </button>
+          <strong>{projectName}</strong>
+          {summary && <p>{summary}</p>}
+          <small>{locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}</small>
+          {cadPreview && (
+            <p className="cad-overlay-note">
+              The CAD layout is an indicative visual overlay, not a surveyed or GPS-aligned boundary.
+            </p>
+          )}
+          {mapUrl && (
+            <a className="project-map-link" href={mapUrl} target="_blank" rel="noreferrer">
+              Open the supplied map pin <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          )}
+          {highlights.length > 0 && (
+            <div className="project-highlights">
+              {highlights.map((highlight) => (
+                <span key={highlight}>{highlight}</span>
+              ))}
+            </div>
+          )}
+          <strong className="nearby-panel-title">Nearby places</strong>
+          <div className="info-list">
+            {places.slice(0, 8).map((place) => (
+              <button
+                type="button"
+                key={place.id}
+                onClick={() => {
+                  selectNearbyPlace(place);
+                  setPanel(null);
+                }}
+              >
+                <span className="nearby-place-label">
+                  <strong>{place.name}</strong>
+                  <small>{place.category}</small>
+                </span>
+                <span>{formatDistance(place.distanceMeters)}</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+
+      {/* Documents Panel */}
+      {panel === 'documents' && (
+        <aside className="glass-panel documents-panel" role="dialog" aria-label="Project files">
+          <div className="sheet-grip" aria-hidden="true" />
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setPanel(null)}
+            aria-label="Close documents panel"
+          >
+            <X size={16} />
+          </button>
+          <strong>Project files</strong>
+          <p>
+            Client-supplied documents are listed below. Downloads are not available until public
+            hosting is approved.
+          </p>
+          {documents.length > 0 ? (
+            <div className="document-list">
+              {documents.map((document) => (
+                <div key={document.id}>
+                  <FileText size={15} aria-hidden="true" />
+                  <span>
+                    <strong>{document.title}</strong>
+                    <small>
+                      {document.format} · {document.fileName}
+                    </small>
+                  </span>
+                  <small>Not published</small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>No project documents are available for this viewer.</p>
+          )}
+          <small className="document-note">
+            CAD drawings are provided as original DWG files and need compatible CAD software to view.
+          </small>
+        </aside>
+      )}
+
+      {/* Gallery Panel */}
+      {panel === 'gallery' && (
+        <aside className="glass-panel gallery-panel" role="dialog" aria-label="Project gallery">
+          <div className="sheet-grip" aria-hidden="true" />
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setPanel(null)}
+            aria-label="Close gallery panel"
+          >
+            <X size={16} />
+          </button>
+          <strong>Project gallery</strong>
+          <div>
+            <span>Satellite context</span>
+            <span>Plot layout</span>
+            <span>Road network</span>
+          </div>
+        </aside>
+      )}
+
+      {/* Selected Nearby POI Detail */}
+      {selectedPlace && (
+        <aside className="glass-panel poi-panel" role="region" aria-label={selectedPlace.name}>
+          <button
+            type="button"
+            className="close-panel"
+            onClick={() => setSelectedPlace(null)}
+            aria-label="Close nearby place detail"
+          >
+            <X size={16} />
+          </button>
+          <span className="poi-kicker">Nearby {selectedPlace.category}</span>
+          <strong>{selectedPlace.name}</strong>
+          <p>
+            {formatDistance(selectedPlace.distanceMeters)} from {projectName}
+          </p>
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedPlace.name)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open turn-by-turn directions
+          </a>
+        </aside>
+      )}
+    </main>
+  );
 }

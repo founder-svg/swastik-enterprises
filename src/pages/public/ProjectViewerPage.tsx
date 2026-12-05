@@ -23,12 +23,12 @@ export default function ProjectViewerPage() {
     ? [...documentsForProject(project.slug), ...clientDocuments.filter((document) => !document.projectSlug)]
     : [];
   const center: Coordinates | undefined = project?.center;
-  const svgPlotData = project ? plotData[project.slug] : undefined;
+  const svgPlotData = project ? plotData[project.slug] : plotData[slug];
   return (
     <AestheticMapCanvas
       projectName={projectName}
       center={center}
-      plots={project ? [] : projectPlots}
+      plots={project || svgPlotData ? [] : projectPlots}
       locationLabel={project?.location}
       mapUrl={project?.mapUrl}
       summary={project?.summary}
