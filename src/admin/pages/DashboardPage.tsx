@@ -142,8 +142,8 @@ export default function DashboardPage() {
                   return count > 0 ? <span key={s} style={{ width: `${(count / total) * 100}%`, background: statusColor(s) }} /> : null;
                 })}
               </div>
-              <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #222' }}>
-                <p style={{ margin: 0, fontSize: 12, color: '#9a9a9a', lineHeight: 1.7 }}>
+              <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #1c382c' }}>
+                <p style={{ margin: 0, fontSize: 12, color: '#9aafa2', lineHeight: 1.7 }}>
                   Tip: open a project to update plot statuses. Changes are saved locally and reflected in your admin view.
                 </p>
               </div>

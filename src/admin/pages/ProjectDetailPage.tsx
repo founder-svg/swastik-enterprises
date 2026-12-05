@@ -72,7 +72,7 @@ export default function ProjectDetailPage() {
           <div className="a-breadcrumb">
             <Link to="/admin/projects">Projects</Link>
             <span>/</span>
-            <span style={{ color: '#d6d6d6' }}>{project.name}</span>
+            <span style={{ color: '#d7e7dc' }}>{project.name}</span>
           </div>
         </div>
         <div className="a-topbar-right">
@@ -89,7 +89,7 @@ export default function ProjectDetailPage() {
       <div className="a-content">
         <div className="a-detail-head">
           <div>
-            <Link to="/admin/projects" className="a-arrow-link" style={{ marginBottom: 10, display: 'inline-flex', color: '#a8a8a8' }}>
+            <Link to="/admin/projects" className="a-arrow-link" style={{ marginBottom: 10, display: 'inline-flex', color: '#9fb3a7' }}>
               <ArrowLeft size={14} /> Back to projects
             </Link>
             <h1 className="a-detail-title">{project.name}</h1>
@@ -127,7 +127,7 @@ export default function ProjectDetailPage() {
               </div>
             </div>
 
-            <div style={{ padding: '14px 20px', borderBottom: '1px solid #232323' }}>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid #1c382c' }}>
               <div className="a-filter-tabs">
                 {filterOptions.map((opt) => (
                   <button key={opt.key} className={`a-filter-tab${filter === opt.key ? ' active' : ''}`} onClick={() => setFilter(opt.key)}>
@@ -178,8 +178,8 @@ export default function ProjectDetailPage() {
                   <button className="a-btn a-btn-primary" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy link'}</button>
                   <a className="a-btn" href={publicPath} target="_blank" rel="noreferrer">Open viewer <ArrowUpRight size={15} /></a>
                 </div>
-                <div style={{ marginTop: 20, padding: 14, background: '#141414', border: '1px solid #2a2a2a', borderRadius: 10 }}>
-                  <p style={{ margin: 0, fontSize: 12, color: '#9a9a9a', lineHeight: 1.7 }}>
+                <div style={{ marginTop: 20, padding: 14, background: '#0f211a', border: '1px solid #234434', borderRadius: 10 }}>
+                  <p style={{ margin: 0, fontSize: 12, color: '#9aafa2', lineHeight: 1.7 }}>
                     This is the customer-facing project link. Share it on WhatsApp or your website. Plot availability is managed from the Inventory tab.
                   </p>
                 </div>
@@ -204,7 +204,7 @@ export default function ProjectDetailPage() {
                     })}
                   </div>
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-                    {statusOrder.map((s) => <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#bdbdbd' }}><span style={{ width: 7, height: 7, borderRadius: 99, background: statusColor(s) }} />{formatStatus(s)} ({counts[s]})</span>)}
+                    {statusOrder.map((s) => <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#b7cdc0' }}><span style={{ width: 7, height: 7, borderRadius: 99, background: statusColor(s) }} />{formatStatus(s)} ({counts[s]})</span>)}
                   </div>
                 </div>
               </div>

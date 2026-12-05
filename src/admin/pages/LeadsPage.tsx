@@ -46,7 +46,7 @@ export default function LeadsPage() {
           <div className="a-panel-head">
             <div><h2 className="a-panel-title">Recent Enquiries</h2><p className="a-panel-sub">Track buyer interest from your project links and WhatsApp.</p></div>
           </div>
-          <div style={{ padding: '14px 20px', borderBottom: '1px solid #232323' }}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid #1c382c' }}>
             <div className="a-filter-tabs">
               {(['all', 'new', 'contacted', 'visit', 'closed'] as const).map((k) => (
                 <button key={k} className={`a-filter-tab${filter === k ? ' active' : ''}`} onClick={() => setFilter(k)}>
@@ -62,7 +62,7 @@ export default function LeadsPage() {
               <tbody>
                 {filtered.map((l) => (
                   <tr key={l.id}>
-                    <td><div className="a-plot-name">{l.name}</div><div style={{ fontSize: 11, color: '#8e8e8e', marginTop: 4 }}>{l.note}</div></td>
+                    <td><div className="a-plot-name">{l.name}</div><div style={{ fontSize: 11, color: '#8aa497', marginTop: 4 }}>{l.note}</div></td>
                     <td className="a-muted">{l.phone}</td>
                     <td>{l.project}</td>
                     <td className="a-muted">{l.plot}</td>

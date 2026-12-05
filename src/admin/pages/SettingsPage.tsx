@@ -34,7 +34,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="a-field">
                   <label htmlFor="email">Email</label>
-                  <div className="a-input-wrap"><span style={{ color: '#7f7f7f', fontSize: 13 }}>@</span><input id="email" value={email} readOnly /></div>
+                  <div className="a-input-wrap"><span style={{ color: '#7e9689', fontSize: 13 }}>@</span><input id="email" value={email} readOnly /></div>
                 </div>
                 <div className="a-field">
                   <label>Role</label>
@@ -54,13 +54,13 @@ export default function SettingsPage() {
             </div>
             <div className="a-panel-body">
               <div className="a-summary-list">
-                <div className="a-summary-row"><span className="a-summary-label"><Link2 size={15} style={{ color: '#a7a7a7' }} /> Public website</span><span className="a-summary-value" style={{ fontSize: 12, color: '#bdbdbd' }}>swastiklands.online</span></div>
-                <div className="a-summary-row"><span className="a-summary-label">Default map link</span><span className="a-summary-value" style={{ fontSize: 12, color: '#bdbdbd' }}>/viewer/:project</span></div>
+                <div className="a-summary-row"><span className="a-summary-label"><Link2 size={15} style={{ color: '#a7a7a7' }} /> Public website</span><span className="a-summary-value" style={{ fontSize: 12, color: '#b7cdc0' }}>swastiklands.online</span></div>
+                <div className="a-summary-row"><span className="a-summary-label">Default map link</span><span className="a-summary-value" style={{ fontSize: 12, color: '#b7cdc0' }}>/viewer/:project</span></div>
                 <div className="a-summary-row"><span className="a-summary-label">Inventory mode</span><span className="a-summary-value">Local workspace</span></div>
-                <div className="a-summary-row"><span className="a-summary-label">Status options</span><span className="a-summary-value" style={{ fontSize: 12, color: '#bdbdbd' }}>Available, On Hold, Reserved, Sold</span></div>
+                <div className="a-summary-row"><span className="a-summary-label">Status options</span><span className="a-summary-value" style={{ fontSize: 12, color: '#b7cdc0' }}>Available, On Hold, Reserved, Sold</span></div>
               </div>
-              <div style={{ marginTop: 18, padding: 14, background: '#141414', border: '1px solid #2a2a2a', borderRadius: 10 }}>
-                <p style={{ margin: 0, fontSize: 12, color: '#9a9a9a', lineHeight: 1.7 }}>
+              <div style={{ marginTop: 18, padding: 14, background: '#0f211a', border: '1px solid #234434', borderRadius: 10 }}>
+                <p style={{ margin: 0, fontSize: 12, color: '#9aafa2', lineHeight: 1.7 }}>
                   This admin panel is ready for Supabase integration. Connect your <code style={{ color: '#d0d0d0' }}>VITE_SUPABASE_URL</code> and <code style={{ color: '#d0d0d0' }}>VITE_SUPABASE_ANON_KEY</code> to enable live multi-user inventory and enquiries.
                 </p>
               </div>
