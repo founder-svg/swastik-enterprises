@@ -1,10 +1,12 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, LogOut, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, LogOut, ExternalLink, Users, Settings } from 'lucide-react';
 import { getUser, logout } from '../store';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/projects', label: 'Projects', icon: FolderKanban, end: false },
+  { to: '/admin/leads', label: 'Leads', icon: Users, end: false },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
 export default function AdminLayout() {
