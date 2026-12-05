@@ -1,0 +1,68 @@
+import { FormEvent, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, Mail } from 'lucide-react';
+import { isAuthed, login } from '../store';
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from || '/admin';
+  const [email, setEmail] = useState('admin@swastiklands.online');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  if (isAuthed()) return <Navigate to="/admin" replace />;
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const res = login(email, password);
+    if (!res.ok) {
+      setError(res.error || 'Unable to sign in.');
+      return;
+    }
+    navigate(from, { replace: true });
+  };
+
+  return (
+    <div className="a-login">
+      <div className="a-login-card">
+        <div className="a-login-brand">
+          <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+          <div>
+            <strong>SWASTIK</strong>
+            <span>Interactive land experiences</span>
+          </div>
+        </div>
+
+        <h1>Welcome back</h1>
+        <p>Sign in to manage your projects, plot inventory, and customer enquiries.</p>
+
+        <form onSubmit={onSubmit}>
+          <div className="a-field">
+            <label htmlFor="email">Email address</label>
+            <div className="a-input-wrap">
+              <Mail size={16} />
+              <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="username" />
+            </div>
+          </div>
+
+          <div className="a-field">
+            <label htmlFor="password">Password</label>
+            <div className="a-input-wrap">
+              <Lock size={16} />
+              <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" />
+            </div>
+          </div>
+
+          {error && <div className="a-login-error">{error}</div>}
+
+          <button type="submit" className="a-login-submit">Sign in</button>
+        </form>
+
+        <div className="a-login-note">
+          Demo access: use email <code>admin@swastiklands.online</code> and password <code>swastik@123</code>.
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,35 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { isAuthed } from './store';
+import AdminLayout from './pages/AdminLayout';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import ProjectsPage from './pages/ProjectsPage';
+import ProjectDetailPage from './pages/ProjectDetailPage';
+import './admin.css';
+
+function RequireAuth({ children }: { children: JSX.Element }) {
+  const location = useLocation();
+  if (!isAuthed()) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  return children;
+}
+
+export default function AdminApp() {
+  return (
+    <Routes>
+      <Route path="login" element={<LoginPage />} />
+      <Route
+        path="/*"
+        element={
+          <RequireAuth>
+            <AdminLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route path="projects" element={<ProjectsPage />} />
+        <Route path="projects/:slug" element={<ProjectDetailPage />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Route>
+    </Routes>
+  );
+}

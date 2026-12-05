@@ -8,6 +8,7 @@ import './pricing.css';
 import './client-projects.css';
 
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
+const AdminApp = lazy(() => import('./admin/AdminApp'));
 const MAP_URL = clientProjects[0].mapUrl;
 const spacerUrl = 'https://spacer.land/SpDemo?status=IChCP';
 const plots = [
@@ -171,7 +172,11 @@ function ViewerWithNearby() {
   </div>;
 }
 
-function Admin() { const [tab, setTab] = useState('Overview'); const [notice, setNotice] = useState(''); return <div className="app-shell"><SiteHeader /><main className="admin-page"><div className="admin-heading"><div><span className="kicker">Private workspace</span><h1>Project<br /><em>operations.</em></h1></div><button className="primary-button" onClick={() => setNotice('New project form is ready for the project data.')}>+ New project</button></div><div className="admin-tabs">{['Overview', 'Projects', 'Inventory', 'Team'].map(item => <button className={tab === item ? 'active' : ''} onClick={() => setTab(item)} key={item}>{item}</button>)}</div>{notice && <div className="admin-notice">{notice}<button onClick={() => setNotice('')}><X size={14} /></button></div>}<div className="admin-grid"><section className="admin-panel"><span className="kicker">{tab}</span><h2>{tab === 'Overview' ? 'Your project control centre.' : `${tab} management`}</h2><p>Connect live projects, plots, enquiries, and team activity from a single controlled workspace.</p><div className="admin-metrics"><div><strong>3</strong><small>Projects</small></div><div><strong>304</strong><small>Mapped plots</small></div><div><strong>148</strong><small>Available</small></div></div><Link className="primary-button" to="/viewer/swastik-greens">Open live viewer <ArrowRight size={15} /></Link></section><section className="admin-panel admin-list"><div className="panel-top"><h3>Quick actions</h3><SlidersHorizontal size={16} /></div>{[['Import a layout', 'DXF, GeoJSON, or PDF geometry'], ['Update inventory', 'Available, hold, reserved, sold'], ['Manage team', 'Owner, employee, customer access'], ['Share a project', 'Public and internal link modes']].map(([title, text]) => <button onClick={() => setNotice(`${title} module selected.`)} key={title}><span className="action-icon"><Layers3 size={15} /></span><span><strong>{title}</strong><small>{text}</small></span><ArrowRight size={15} /></button>)}</section></div></main></div>; }
+function AdminRoute() {
+  return <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0d0d0d', color: '#c7e86a' }}>Loading workspace…</div>}>
+    <AdminApp />
+  </Suspense>;
+}
 function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><a href="/#projects">Projects</a><Link to="/plans">Customer plans</Link><a href="/#features">Capabilities</a><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
 
 function ProjectMapRoute() {
@@ -181,7 +186,10 @@ function ProjectMapRoute() {
 }
 
 function ContactActions() {
-  const isViewer = useLocation().pathname.startsWith('/viewer');
+  const path = useLocation().pathname;
+  const isViewer = path.startsWith('/viewer');
+  const isAdmin = path.startsWith('/admin');
+  if (isAdmin) return null;
   return <div className={`contact-actions${isViewer ? ' contact-actions-viewer' : ''}`}>
     <a className="whatsapp-fab" href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
       <MessageCircle size={20} />
@@ -194,4 +202,4 @@ function ContactActions() {
   </div>;
 }
 
-export default function AppV2() { return <><Routes><Route path="/" element={<HomeV2 />} /><Route path="/plans" element={<PlansPage />} /><Route path="/viewer" element={<ProjectMapRoute />} /><Route path="/viewer/:slug" element={<ProjectMapRoute />} /><Route path="/admin" element={<Admin />} /><Route path="*" element={<HomeV2 />} /></Routes><ContactActions /></>; }
+export default function AppV2() { return <><Routes><Route path="/" element={<HomeV2 />} /><Route path="/plans" element={<PlansPage />} /><Route path="/viewer" element={<ProjectMapRoute />} /><Route path="/viewer/:slug" element={<ProjectMapRoute />} /><Route path="/admin/*" element={<AdminRoute />} /><Route path="*" element={<HomeV2 />} /></Routes><ContactActions /></>; }
