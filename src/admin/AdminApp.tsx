@@ -5,6 +5,8 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
+import LeadsPage from './pages/LeadsPage';
+import SettingsPage from './pages/SettingsPage';
 import './admin.css';
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -28,6 +30,8 @@ export default function AdminApp() {
         <Route index element={<DashboardPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:slug" element={<ProjectDetailPage />} />
+        <Route path="leads" element={<LeadsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
     </Routes>

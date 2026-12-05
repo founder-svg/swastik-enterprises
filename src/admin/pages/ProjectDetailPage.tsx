@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Link2, Info } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
@@ -20,6 +20,7 @@ export default function ProjectDetailPage() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | PlotStatus>('all');
   const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'inventory' | 'share'>('inventory');
 
   const project = initial;
 
@@ -43,17 +44,11 @@ export default function ProjectDetailPage() {
     setPlots((prev) => prev.map((p) => (p.id === plotId ? { ...p, status } : p)));
   };
 
+  const publicUrl = `${window.location.origin}${import.meta.env.BASE_URL}viewer/${slug}`;
   const copyLink = async () => {
-    const url = `${window.location.origin}${import.meta.env.BASE_URL}viewer/${slug}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = url;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
+    try { await navigator.clipboard.writeText(publicUrl); }
+    catch {
+      const ta = document.createElement('textarea'); ta.value = publicUrl; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
@@ -62,17 +57,13 @@ export default function ProjectDetailPage() {
   if (!project) {
     return (
       <>
-        <header className="a-topbar">
-          <div className="a-topbar-left"><h1 className="a-page-title">Project not found</h1></div>
-        </header>
-        <div className="a-content">
-          <div className="a-panel"><div className="a-empty">This project does not exist. <Link className="a-arrow-link" to="/admin/projects">Go to projects</Link></div></div>
-        </div>
+        <header className="a-topbar"><div className="a-topbar-left"><h1 className="a-page-title">Project not found</h1></div></header>
+        <div className="a-content"><div className="a-panel"><div className="a-empty">This project does not exist. <Link className="a-arrow-link" to="/admin/projects">Go to projects</Link></div></div></div>
       </>
     );
   }
 
-  const publicUrl = `${import.meta.env.BASE_URL}viewer/${project.slug}`;
+  const publicPath = `${import.meta.env.BASE_URL}viewer/${project.slug}`;
 
   return (
     <>
@@ -89,7 +80,7 @@ export default function ProjectDetailPage() {
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy link'}
           </button>
-          <a className="a-btn a-btn-primary a-btn-sm" href={publicUrl} target="_blank" rel="noreferrer">
+          <a className="a-btn a-btn-primary a-btn-sm" href={publicPath} target="_blank" rel="noreferrer">
             Open map <ArrowUpRight size={14} />
           </a>
         </div>
@@ -105,114 +96,121 @@ export default function ProjectDetailPage() {
             <div className="a-detail-loc"><MapPin size={14} /> {project.location}</div>
           </div>
           <div className="a-detail-actions">
-            <a className="a-btn" href={project.mapUrl} target="_blank" rel="noreferrer">
-              Google Maps <ExternalLink size={14} />
-            </a>
+            <a className="a-btn" href={project.mapUrl} target="_blank" rel="noreferrer">Google Maps <ExternalLink size={14} /></a>
           </div>
         </div>
 
         <section className="a-stats">
-          <div className="a-stat">
-            <div className="a-stat-top"><span className="a-stat-label">Total Plots</span><div className="a-stat-icon blue"><MapPin size={18} /></div></div>
-            <div className="a-stat-value">{counts.all}</div>
-            <div className="a-stat-meta">In this project</div>
-          </div>
-          <div className="a-stat">
-            <div className="a-stat-top"><span className="a-stat-label">Available</span><div className="a-stat-icon green"><span style={{ width: 10, height: 10, borderRadius: 99, background: '#7dd97a' }} /></div></div>
-            <div className="a-stat-value">{counts.available}</div>
-            <div className="a-stat-meta"><span className="up">{counts.all ? Math.round((counts.available / counts.all) * 100) : 0}%</span> open for sale</div>
-          </div>
-          <div className="a-stat">
-            <div className="a-stat-top"><span className="a-stat-label">On Hold / Reserved</span><div className="a-stat-icon amber"><span style={{ width: 10, height: 10, borderRadius: 99, background: '#f2b86e' }} /></div></div>
-            <div className="a-stat-value">{counts.hold + counts.reserved}</div>
-            <div className="a-stat-meta">{counts.hold} hold, {counts.reserved} reserved</div>
-          </div>
-          <div className="a-stat">
-            <div className="a-stat-top"><span className="a-stat-label">Sold</span><div className="a-stat-icon" style={{ background: 'rgba(239,122,122,0.1)', color: '#ef7a7a', borderColor: 'rgba(239,122,122,0.18)' }}><span style={{ width: 10, height: 10, borderRadius: 99, background: '#ef7a7a' }} /></div></div>
-            <div className="a-stat-value">{counts.sold}</div>
-            <div className="a-stat-meta">Closed plots</div>
-          </div>
+          <div className="a-stat"><div className="a-stat-top"><span className="a-stat-label">Total Plots</span><div className="a-stat-icon blue"><MapPin size={18} /></div></div><div className="a-stat-value">{counts.all}</div><div className="a-stat-meta">In this project</div></div>
+          <div className="a-stat"><div className="a-stat-top"><span className="a-stat-label">Available</span><div className="a-stat-icon green"><span style={{ width: 10, height: 10, borderRadius: 99, background: '#7dd97a' }} /></div></div><div className="a-stat-value">{counts.available}</div><div className="a-stat-meta"><span className="up">{counts.all ? Math.round((counts.available / counts.all) * 100) : 0}%</span> open for sale</div></div>
+          <div className="a-stat"><div className="a-stat-top"><span className="a-stat-label">On Hold / Reserved</span><div className="a-stat-icon amber"><span style={{ width: 10, height: 10, borderRadius: 99, background: '#f2b86e' }} /></div></div><div className="a-stat-value">{counts.hold + counts.reserved}</div><div className="a-stat-meta">{counts.hold} hold, {counts.reserved} reserved</div></div>
+          <div className="a-stat"><div className="a-stat-top"><span className="a-stat-label">Sold</span><div className="a-stat-icon" style={{ background: 'rgba(239,122,122,0.1)', color: '#ef7a7a', borderColor: 'rgba(239,122,122,0.18)' }}><span style={{ width: 10, height: 10, borderRadius: 99, background: '#ef7a7a' }} /></div></div><div className="a-stat-value">{counts.sold}</div><div className="a-stat-meta">Closed plots</div></div>
         </section>
 
-        <section className="a-panel">
-          <div className="a-panel-head">
-            <div>
-              <h2 className="a-panel-title">Plot Inventory</h2>
-              <p className="a-panel-sub">Update plot status. Changes are saved for this admin workspace.</p>
-            </div>
-            <div className="a-toolbar-right">
-              <div className="a-search" style={{ minWidth: 240 }}>
-                <Search size={16} />
-                <input placeholder="Search plot number..." value={q} onChange={(e) => setQ(e.target.value)} />
+        <div style={{ display: 'flex', gap: 8, marginBottom: -8 }}>
+          <button className={`a-filter-tab${tab === 'inventory' ? ' active' : ''}`} onClick={() => setTab('inventory')}>Plot Inventory</button>
+          <button className={`a-filter-tab${tab === 'share' ? ' active' : ''}`} onClick={() => setTab('share')}>Share & Info</button>
+        </div>
+
+        {tab === 'inventory' && (
+          <section className="a-panel">
+            <div className="a-panel-head">
+              <div>
+                <h2 className="a-panel-title">Plot Inventory</h2>
+                <p className="a-panel-sub">Update plot status. Changes are saved for this admin workspace.</p>
+              </div>
+              <div className="a-toolbar-right">
+                <div className="a-search" style={{ minWidth: 240 }}>
+                  <Search size={16} />
+                  <input placeholder="Search plot number..." value={q} onChange={(e) => setQ(e.target.value)} />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div style={{ padding: '14px 20px', borderBottom: '1px solid #232323' }}>
-            <div className="a-filter-tabs">
-              {filterOptions.map((opt) => (
-                <button
-                  key={opt.key}
-                  className={`a-filter-tab${filter === opt.key ? ' active' : ''}`}
-                  onClick={() => setFilter(opt.key)}
-                >
-                  {opt.label}
-                  <span className="count">{counts[opt.key] ?? 0}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="a-table-wrap">
-            <table className="a-table">
-              <thead>
-                <tr>
-                  <th>Plot No.</th>
-                  <th>Zone</th>
-                  <th>Area (sq ft)</th>
-                  <th>Dimensions</th>
-                  <th>Status</th>
-                  <th>Update Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((plot) => (
-                  <tr key={plot.id}>
-                    <td><span className="a-plot-name">{plot.plotNumber}</span></td>
-                    <td className="a-muted">{plot.zone}</td>
-                    <td>{plot.areaSqft.toLocaleString('en-IN')}</td>
-                    <td className="a-muted">{plot.width} × {plot.height} m</td>
-                    <td>
-                      <span className={`a-status ${plot.status}`}>
-                        <span className="dot" />
-                        {formatStatus(plot.status)}
-                      </span>
-                    </td>
-                    <td>
-                      <select
-                        className="a-select"
-                        value={plot.status}
-                        onChange={(e) => onStatusChange(plot.id, e.target.value as PlotStatus)}
-                        aria-label={`Update status for ${plot.plotNumber}`}
-                      >
-                        {statusOrder.map((s) => (
-                          <option key={s} value={s}>{formatStatus(s)}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid #232323' }}>
+              <div className="a-filter-tabs">
+                {filterOptions.map((opt) => (
+                  <button key={opt.key} className={`a-filter-tab${filter === opt.key ? ' active' : ''}`} onClick={() => setFilter(opt.key)}>
+                    {opt.label}<span className="count">{counts[opt.key] ?? 0}</span>
+                  </button>
                 ))}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6}>
-                      <div className="a-empty">No plots found for this filter.</div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+              </div>
+            </div>
+
+            <div className="a-table-wrap">
+              <table className="a-table">
+                <thead><tr><th>Plot No.</th><th>Zone</th><th>Area (sq ft)</th><th>Dimensions</th><th>Status</th><th>Update Status</th></tr></thead>
+                <tbody>
+                  {filtered.map((plot) => (
+                    <tr key={plot.id}>
+                      <td><span className="a-plot-name">{plot.plotNumber}</span></td>
+                      <td className="a-muted">{plot.zone}</td>
+                      <td>{plot.areaSqft.toLocaleString('en-IN')}</td>
+                      <td className="a-muted">{plot.width} × {plot.height} m</td>
+                      <td><span className={`a-status ${plot.status}`}><span className="dot" />{formatStatus(plot.status)}</span></td>
+                      <td>
+                        <select className="a-select" value={plot.status} onChange={(e) => onStatusChange(plot.id, e.target.value as PlotStatus)} aria-label={`Update status for ${plot.plotNumber}`}>
+                          {statusOrder.map((s) => <option key={s} value={s}>{formatStatus(s)}</option>)}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                  {filtered.length === 0 && <tr><td colSpan={6}><div className="a-empty">No plots found for this filter.</div></td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {tab === 'share' && (
+          <div className="a-split">
+            <section className="a-panel">
+              <div className="a-panel-head"><div><h2 className="a-panel-title">Share Project</h2><p className="a-panel-sub">Send this link to buyers to show the live project map.</p></div></div>
+              <div className="a-panel-body">
+                <div className="a-field" style={{ marginTop: 0 }}>
+                  <label>Public viewer link</label>
+                  <div className="a-input-wrap" style={{ height: 'auto', minHeight: 46, padding: '10px 14px' }}>
+                    <Link2 size={16} style={{ flex: '0 0 auto' }} />
+                    <input value={publicUrl} readOnly style={{ fontSize: 12 }} />
+                  </div>
+                </div>
+                <div style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button className="a-btn a-btn-primary" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy link'}</button>
+                  <a className="a-btn" href={publicPath} target="_blank" rel="noreferrer">Open viewer <ArrowUpRight size={15} /></a>
+                </div>
+                <div style={{ marginTop: 20, padding: 14, background: '#141414', border: '1px solid #2a2a2a', borderRadius: 10 }}>
+                  <p style={{ margin: 0, fontSize: 12, color: '#9a9a9a', lineHeight: 1.7 }}>
+                    This is the customer-facing project link. Share it on WhatsApp or your website. Plot availability is managed from the Inventory tab.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section className="a-panel">
+              <div className="a-panel-head"><div><h2 className="a-panel-title">Project Info</h2><p className="a-panel-sub">Basic project details.</p></div></div>
+              <div className="a-panel-body">
+                <div className="a-summary-list">
+                  <div className="a-summary-row"><span className="a-summary-label"><Info size={15} style={{ color: '#a7a7a7' }} /> Project name</span><span className="a-summary-value">{project.name}</span></div>
+                  <div className="a-summary-row"><span className="a-summary-label">Category</span><span className="a-summary-value">{project.category}</span></div>
+                  <div className="a-summary-row"><span className="a-summary-label">Location</span><span className="a-summary-value" style={{ textAlign: 'right', maxWidth: 220 }}>{project.location}</span></div>
+                  <div className="a-summary-row"><span className="a-summary-label">Total plots</span><span className="a-summary-value">{project.plotCount}</span></div>
+                  <div className="a-summary-row"><span className="a-summary-label">Map source</span><a className="a-arrow-link" href={project.mapUrl} target="_blank" rel="noreferrer">Google Maps <ExternalLink size={12} /></a></div>
+                </div>
+                <div style={{ marginTop: 16 }}>
+                  <div className="a-summary-bar" aria-hidden="true">
+                    {statusOrder.map((s) => {
+                      const count = counts[s];
+                      return count > 0 ? <span key={s} style={{ width: `${(count / Math.max(counts.all, 1)) * 100}%`, background: statusColor(s) }} /> : null;
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+                    {statusOrder.map((s) => <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#bdbdbd' }}><span style={{ width: 7, height: 7, borderRadius: 99, background: statusColor(s) }} />{formatStatus(s)} ({counts[s]})</span>)}
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
-        </section>
+        )}
       </div>
     </>
   );
