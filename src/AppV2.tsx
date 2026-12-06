@@ -1,8 +1,8 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Filter, Home, Instagram, Layers3, MapPin, MapPinned, Menu, MessageCircle, Navigation, Search, Share2, ShieldCheck, SlidersHorizontal, Sparkles, UserRound, X } from 'lucide-react';
-import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, UserRound, X } from 'lucide-react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
-import { clientDocuments, clientProjects } from './lib/clientProjects';
+import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findClientProject } from './lib/clientProjects';
 import { formatDistance } from './lib/autoDetectArea';
 import './pricing.css';
 import './client-projects.css';
@@ -11,20 +11,7 @@ const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'))
 const AdminApp = lazy(() => import('./admin/AdminApp'));
 const MAP_URL = clientProjects[0].mapUrl;
 const spacerUrl = 'https://spacer.land/SpDemo?status=IChCP';
-const plots = [
-  { id: 'A-12', area: '1,080 sq ft', status: 'Available', zone: 'Garden edge', color: '#a9dc9e' },
-  { id: 'B-07', area: '1,250 sq ft', status: 'Featured', zone: 'Main boulevard', color: '#f4bd77' },
-  { id: 'C-21', area: '980 sq ft', status: 'Reserved', zone: 'Corner plot', color: '#a9a1dd' },
-  { id: 'D-03', area: '1,440 sq ft', status: 'Available', zone: 'East sector', color: '#a9dc9e' },
-  { id: 'E-16', area: '1,120 sq ft', status: 'On hold', zone: 'Park facing', color: '#f0a875' },
-  { id: 'F-04', area: '1,560 sq ft', status: 'Available', zone: 'Clubhouse side', color: '#a9dc9e' },
-];
-const nearbyPlaces = [
-  { id: 'airport', name: 'Kandla Airport', category: 'Transport', distance: '18 min', detail: 'Regional airport access via Gandhidham highway', position: 'nearby-marker-1' },
-  { id: 'school', name: 'Delhi Public School', category: 'Education', distance: '9 min', detail: 'School and everyday family amenities nearby', position: 'nearby-marker-2' },
-  { id: 'hospital', name: 'GK General Hospital', category: 'Healthcare', distance: '12 min', detail: 'Multi-speciality hospital and emergency care', position: 'nearby-marker-3' },
-  { id: 'market', name: 'Gandhidham Market', category: 'Retail', distance: '14 min', detail: 'Shopping, food, banking, and daily essentials', position: 'nearby-marker-4' },
-];
+const DEFAULT_VIEWER_PATH = `/viewer/${DEFAULT_PROJECT_SLUG}`;
 const customerPlans = [
   { years: 1, price: 5000 },
   { years: 2, price: 10000 },
@@ -34,11 +21,11 @@ const customerPlans = [
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
-function SiteHeader() { const [menu, setMenu] = useState(false); return <header className="app-header"><div className="app-header-inner"><Logo /><nav className={menu ? 'app-nav mobile-open' : 'app-nav'}><a href="/#projects" onClick={() => setMenu(false)}>Projects</a><Link to="/plans" onClick={() => setMenu(false)}>Pricing</Link><a href="/#features" onClick={() => setMenu(false)}>Capabilities</a><a href="/#requirements" onClick={() => setMenu(false)}>Requirements</a><Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link></nav><div className="header-tools"><Link to="/admin" className="header-login"><UserRound size={14} /> Team login</Link><Link to="/viewer/swastik-greens" className="header-button">Open viewer <ArrowRight size={14} /></Link></div><button className="menu-toggle" aria-label="Open menu" onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div></header>; }
+function SiteHeader() { const [menu, setMenu] = useState(false); return <header className="app-header"><div className="app-header-inner"><Logo /><nav className={menu ? 'app-nav mobile-open' : 'app-nav'}><a href="/#projects" onClick={() => setMenu(false)}>Projects</a><Link to="/plans" onClick={() => setMenu(false)}>Pricing</Link><a href="/#features" onClick={() => setMenu(false)}>Capabilities</a><a href="/#requirements" onClick={() => setMenu(false)}>Requirements</a><Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link></nav><div className="header-tools"><Link to="/admin" className="header-login"><UserRound size={14} /> Team login</Link><Link to={DEFAULT_VIEWER_PATH} className="header-button">Open viewer <ArrowRight size={14} /></Link></div><button className="menu-toggle" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div></header>; }
 
 function HomeV2() {
   return <div className="app-shell"><SiteHeader /><main className="home-main">
-    <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions"><Link className="primary-button" to="/viewer/swastik-greens"><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link><a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a></div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>SWASTIK GREENS</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
+    <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions"><Link className="primary-button" to={DEFAULT_VIEWER_PATH}><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link><a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a></div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>SWASTIK GREENS</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
     <section className="trust-row"><span>Inspired by the best plot-viewing experiences</span><div /><span>Built for Indian real-estate teams</span><div /><span>Mobile · Desktop · WhatsApp</span></section>
     <section className="home-section" id="projects">
       <div className="section-lead">
@@ -126,52 +113,6 @@ function PlansPage() {
 
 function Faq() { const [open, setOpen] = useState(0); const items = [['What do we need to start?', 'An approved CAD or vector layout, GPS location, and your brand assets.'], ['Can public links hide sold or held plots?', 'Yes. Public and internal links use separate visibility modes.'], ['Does it support irregular plots?', 'Yes. The geometry workflow supports regular, corner, curved, and irregular boundaries.'], ['Will it work on mobile?', 'Yes. The viewer is designed for WhatsApp, mobile, tablet, and desktop.']]; return <div className="faq-items">{items.map(([q, a], i) => <div className="faq-row" key={q}><button onClick={() => setOpen(open === i ? -1 : i)}><span>{q}</span><ChevronDown size={17} /></button>{open === i && <p>{a}</p>}</div>)}</div>; }
 
-function Viewer() { const { slug = 'swastik-greens' } = useParams(); const [query, setQuery] = useState(''); const [filter, setFilter] = useState('All'); const [selected, setSelected] = useState(plots[0]); const [showExternal, setShowExternal] = useState(false); const [mode3d, setMode3d] = useState(true); const navigate = useNavigate(); const visiblePlots = useMemo(() => plots.filter(plot => (filter === 'All' || plot.status === filter) && plot.id.toLowerCase().includes(query.toLowerCase())), [filter, query]); return <div className="viewer-app"><header className="viewer-header"><button className="back-button" onClick={() => navigate('/')}><ArrowLeft size={16} /> Home</button><div className="viewer-title"><span>SWASTIK ENTERPRISES</span><strong>{slug.replaceAll('-', ' ')}</strong></div><div className="viewer-header-actions"><button onClick={() => setMode3d(!mode3d)}><Box size={15} /> {mode3d ? '3D view' : '2D view'}</button><button onClick={() => navigator.clipboard?.writeText(window.location.href)}><Share2 size={15} /> Share</button></div></header><div className="viewer-body"><aside className="plot-sidebar"><div className="sidebar-heading"><div><span className="kicker">Interactive inventory</span><h1>Find your<br /><em>plot.</em></h1></div><button aria-label="Close sidebar" onClick={() => navigate('/')}><X size={16} /></button></div><div className="search-box"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search plot number" /></div><div className="filter-row">{['All', 'Available', 'Reserved', 'On hold'].map(item => <button className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} key={item}>{item}</button>)}</div><div className="plot-results">{visiblePlots.map(plot => <button className={`plot-result ${selected.id === plot.id ? 'selected' : ''}`} onClick={() => setSelected(plot)} key={plot.id}><span className="plot-swatch" style={{ background: plot.color }} /><span><strong>{plot.id}</strong><small>{plot.zone}</small></span><b>{plot.area}</b></button>)}{visiblePlots.length === 0 && <p className="empty-state">No plots match this search.</p>}</div><a className="regal-link" href={MAP_URL} target="_blank" rel="noreferrer"><Navigation size={15} /> Open Regal Farms 3D layout <ExternalLink size={13} /></a></aside><section className={`viewer-canvas ${mode3d ? 'is-3d' : 'is-2d'}`}><div className="canvas-grid" /><div className="canvas-roads road-a" /><div className="canvas-roads road-b" /><div className="viewer-plots">{plots.map((plot, index) => <button key={plot.id} className={`canvas-plot canvas-plot-${index + 1} ${selected.id === plot.id ? 'is-selected' : ''}`} onClick={() => setSelected(plot)} style={{ background: `${plot.color}b8` }}>{plot.id}</button>)}</div><div className="viewer-canvas-tools"><button onClick={() => setShowExternal(true)}><Navigation size={15} /> Open live map</button><button onClick={() => alert('Map reset to project centre.') }><Home size={15} /> Reset view</button></div><div className="viewer-legend"><span><i className="available" /> Available</span><span><i className="reserved" /> Reserved</span><span><i className="hold" /> On hold</span></div>{showExternal && <div className="map-modal"><div className="map-modal-head"><strong>Regal Farms 3D Plot Layout</strong><button onClick={() => setShowExternal(false)}><X size={17} /></button></div><iframe title="Regal Farms 3D Plot Layout" src={MAP_URL} /><a className="primary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open in a new tab <ExternalLink size={15} /></a></div>}</section><aside className="plot-inspector"><span className="kicker">Selected plot</span><div className="inspector-id"><h2>{selected.id}</h2><span className="status-badge">{selected.status}</span></div><p className="inspector-zone"><MapPin size={14} /> {selected.zone} · Swastik Greens</p><div className="inspector-stats"><div><small>Published area</small><strong>{selected.area}</strong></div><div><small>Facing</small><strong>East</strong></div></div><div className="inspector-actions"><button className="primary-button" onClick={() => alert(`Hold request started for ${selected.id}.`)}>Request a hold <ArrowRight size={15} /></button><a className="secondary-button" href={`https://www.google.com/maps/search/?api=1&query=23.254746,69.634778`} target="_blank" rel="noreferrer"><Navigation size={15} /> Directions</a><a className="whatsapp-button" href={`https://wa.me/?text=I%20am%20interested%20in%20plot%20${selected.id}%20at%20Swastik%20Greens`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Ask on WhatsApp</a></div><div className="inspector-note"><ShieldCheck size={15} /><span>Public viewer mode hides internal pricing and customer details.</span></div></aside></div></div>; }
-
-function ViewerWithNearby() {
-  const { slug = 'swastik-greens' } = useParams();
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('All');
-  const [selected, setSelected] = useState(plots[0]);
-  const [selectedNearby, setSelectedNearby] = useState<typeof nearbyPlaces[number] | null>(null);
-  const [nearbyFilter, setNearbyFilter] = useState('All');
-  const [showNearby, setShowNearby] = useState(true);
-  const [showExternal, setShowExternal] = useState(false);
-  const [mode3d, setMode3d] = useState(true);
-  const navigate = useNavigate();
-  const visiblePlots = useMemo(() => plots.filter(plot => (filter === 'All' || plot.status === filter) && plot.id.toLowerCase().includes(query.toLowerCase())), [filter, query]);
-  const visibleNearby = useMemo(() => nearbyPlaces.filter(place => nearbyFilter === 'All' || place.category === nearbyFilter), [nearbyFilter]);
-
-  return <div className="viewer-app">
-    <header className="viewer-header">
-      <button className="back-button" onClick={() => navigate('/')}><ArrowLeft size={16} /> Home</button>
-      <div className="viewer-title"><span>SWASTIK ENTERPRISES</span><strong>{slug.replaceAll('-', ' ')}</strong></div>
-      <div className="viewer-header-actions"><button onClick={() => setMode3d(!mode3d)}><Box size={15} /> {mode3d ? '3D view' : '2D view'}</button><button onClick={() => navigator.clipboard?.writeText(window.location.href)}><Share2 size={15} /> Share</button></div>
-    </header>
-    <div className="viewer-body">
-      <aside className="plot-sidebar">
-        <div className="sidebar-heading"><div><span className="kicker">Interactive inventory</span><h1>Find your<br /><em>plot.</em></h1></div><button aria-label="Close sidebar" onClick={() => navigate('/')}><X size={16} /></button></div>
-        <div className="search-box"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search plot number" /></div>
-        <div className="filter-row">{['All', 'Available', 'Reserved', 'On hold'].map(item => <button className={filter === item ? 'active' : ''} onClick={() => setFilter(item)} key={item}>{item}</button>)}</div>
-        <div className="plot-results">{visiblePlots.map(plot => <button className={`plot-result ${selected.id === plot.id ? 'selected' : ''}`} onClick={() => setSelected(plot)} key={plot.id}><span className="plot-swatch" style={{ background: plot.color }} /><span><strong>{plot.id}</strong><small>{plot.zone}</small></span><b>{plot.area}</b></button>)}{visiblePlots.length === 0 && <p className="empty-state">No plots match this search.</p>}</div>
-        <div className="nearby-sidebar-section"><div className="nearby-sidebar-heading"><span><MapPinned size={15} /> Nearby surroundings</span><button className={showNearby ? 'active' : ''} onClick={() => setShowNearby(!showNearby)}>{showNearby ? 'Shown' : 'Hidden'}</button></div>{showNearby && <><div className="filter-row nearby-filters">{['All', 'Education', 'Healthcare', 'Retail', 'Transport'].map(item => <button className={nearbyFilter === item ? 'active' : ''} onClick={() => setNearbyFilter(item)} key={item}>{item}</button>)}</div><div className="nearby-list">{visibleNearby.map(place => <button className={selectedNearby?.id === place.id ? 'selected' : ''} onClick={() => setSelectedNearby(place)} key={place.id}><span className="nearby-icon"><MapPin size={14} /></span><span><strong>{place.name}</strong><small>{place.category} · {place.distance}</small></span><ArrowRight size={14} /></button>)}</div></>}</div>
-        <a className="regal-link" href={MAP_URL} target="_blank" rel="noreferrer"><Navigation size={15} /> Open Regal Farms 3D layout <ExternalLink size={13} /></a>
-      </aside>
-      <section className={`viewer-canvas ${mode3d ? 'is-3d' : 'is-2d'}`}>
-        <div className="canvas-grid" /><div className="canvas-roads road-a" /><div className="canvas-roads road-b" />
-        <div className="viewer-plots">{plots.map((plot, index) => <button key={plot.id} className={`canvas-plot canvas-plot-${index + 1} ${selected.id === plot.id ? 'is-selected' : ''}`} onClick={() => setSelected(plot)} style={{ background: `${plot.color}b8` }}>{plot.id}</button>)}</div>
-        {showNearby && <div className="nearby-markers">{nearbyPlaces.map(place => <button key={place.id} className={`nearby-marker ${place.position} ${selectedNearby?.id === place.id ? 'is-selected' : ''}`} onClick={() => setSelectedNearby(place)} title={`View ${place.name}`}><MapPin size={16} /><span>{place.name}</span></button>)}</div>}
-        <div className="map-context-label"><MapPinned size={14} /> Nearby context <small>Tap a marker to explore</small></div>
-        <div className="viewer-canvas-tools"><button onClick={() => setShowExternal(true)}><Navigation size={15} /> Open live map</button><button onClick={() => { setSelectedNearby(null); setNearbyFilter('All'); }}><Home size={15} /> Reset view</button></div>
-        <div className="viewer-legend"><span><i className="available" /> Available</span><span><i className="reserved" /> Reserved</span><span><i className="hold" /> On hold</span><span><i className="nearby-dot" /> Nearby</span></div>
-        {selectedNearby && <div className="nearby-detail-card"><button aria-label="Close nearby detail" onClick={() => setSelectedNearby(null)}><X size={15} /></button><span className="kicker">Nearby detail</span><h3>{selectedNearby.name}</h3><p>{selectedNearby.detail}</p><strong><MapPin size={14} /> {selectedNearby.distance} from project</strong><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedNearby.name + ' Gujarat')}`} target="_blank" rel="noreferrer">Open directions <ExternalLink size={13} /></a></div>}
-        {showExternal && <div className="map-modal"><div className="map-modal-head"><strong>Regal Farms 3D Plot Layout</strong><button onClick={() => setShowExternal(false)}><X size={17} /></button></div><iframe title="Regal Farms 3D Plot Layout" src={MAP_URL} /><a className="primary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open in a new tab <ExternalLink size={15} /></a></div>}
-      </section>
-      <aside className="plot-inspector"><span className="kicker">Selected plot</span><div className="inspector-id"><h2>{selected.id}</h2><span className="status-badge">{selected.status}</span></div><p className="inspector-zone"><MapPin size={14} /> {selected.zone} · Swastik Greens</p><div className="inspector-stats"><div><small>Published area</small><strong>{selected.area}</strong></div><div><small>Facing</small><strong>East</strong></div></div><div className="inspector-actions"><button className="primary-button" onClick={() => alert(`Hold request started for ${selected.id}.`)}>Request a hold <ArrowRight size={15} /></button><a className="secondary-button" href="https://www.google.com/maps/search/?api=1&query=23.254746,69.634778" target="_blank" rel="noreferrer"><Navigation size={15} /> Directions</a><a className="whatsapp-button" href={`https://wa.me/?text=I%20am%20interested%20in%20plot%20${selected.id}%20at%20Swastik%20Greens`} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Ask on WhatsApp</a></div><div className="inspector-note"><ShieldCheck size={15} /><span>Public viewer mode hides internal pricing and customer details.</span></div></aside>
-    </div>
-  </div>;
-}
-
 function AdminRoute() {
   return <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0d0d0d', color: '#c7e86a' }}>Loading workspace…</div>}>
     <AdminApp />
@@ -202,4 +143,55 @@ function ContactActions() {
   </div>;
 }
 
-export default function AppV2() { return <><Routes><Route path="/" element={<HomeV2 />} /><Route path="/plans" element={<PlansPage />} /><Route path="/viewer" element={<ProjectMapRoute />} /><Route path="/viewer/:slug" element={<ProjectMapRoute />} /><Route path="/admin/*" element={<AdminRoute />} /><Route path="*" element={<HomeV2 />} /></Routes><ContactActions /></>; }
+function RouteMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    let title = 'Swastik Enterprises — Interactive Plot Experiences';
+    if (pathname === '/plans') title = 'Customer Plans — Swastik Enterprises';
+    else if (pathname.startsWith('/admin')) title = 'Estate Workspace — Swastik Enterprises';
+    else if (pathname.startsWith('/viewer')) {
+      const project = findClientProject(pathname.split('/')[2]);
+      title = project ? `${project.name} — Swastik Enterprises` : 'Project Map — Swastik Enterprises';
+    }
+    document.title = title;
+  }, [pathname]);
+  return null;
+}
+
+function NotFoundPage() {
+  return <div className="app-shell">
+    <SiteHeader />
+    <main className="not-found-page">
+      <span className="kicker">Page not found</span>
+      <h1>This address has<br /><em>moved or closed.</em></h1>
+      <p>The page you opened is not part of the current Swastik experience. Jump back to the website or open one of the live project maps.</p>
+      <div className="not-found-actions">
+        <Link className="primary-button" to="/">Back to website <ArrowRight size={15} /></Link>
+        <Link className="secondary-button" to={DEFAULT_VIEWER_PATH}>Open live viewer</Link>
+      </div>
+      <div className="not-found-projects">
+        {clientProjects.map((project) => <Link key={project.slug} to={`/viewer/${project.slug}`}>
+          <span>{project.category}</span>
+          <strong>{project.name}</strong>
+          <MapPin size={12} /> {project.location}
+        </Link>)}
+      </div>
+    </main>
+    <AppFooter />
+  </div>;
+}
+
+export default function AppV2() {
+  return <>
+    <RouteMeta />
+    <Routes>
+      <Route path="/" element={<HomeV2 />} />
+      <Route path="/plans" element={<PlansPage />} />
+      <Route path="/viewer" element={<Navigate to={DEFAULT_VIEWER_PATH} replace />} />
+      <Route path="/viewer/:slug" element={<ProjectMapRoute />} />
+      <Route path="/admin/*" element={<AdminRoute />} />
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+    <ContactActions />
+  </>;
+}

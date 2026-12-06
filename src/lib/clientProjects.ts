@@ -119,3 +119,9 @@ export const clientDocuments: ClientDocument[] = [
 
 export const documentsForProject = (slug: string) =>
   clientDocuments.filter((document) => document.projectSlug === slug);
+
+/** Flagship project used whenever a viewer link does not include a slug. */
+export const DEFAULT_PROJECT_SLUG = 'riva-residency';
+
+export const findClientProject = (slug?: string) =>
+  clientProjects.find((project) => project.slug === slug);

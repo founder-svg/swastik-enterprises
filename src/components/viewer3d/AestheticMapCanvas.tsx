@@ -14,6 +14,7 @@ import {
   Eye,
   FileText,
   Gauge,
+  Home,
   LocateFixed,
   MapPin,
   Maximize2,
@@ -433,6 +434,68 @@ const addMapContext = (map: MapLibreMap) => {
   );
 };
 
+type FitProjectOptions = {
+  center: Coordinates;
+  cadPreview?: CadPreview;
+  plots: NormalizedPlot[];
+  is3d: boolean;
+  animate: boolean;
+  reducedMotion: boolean;
+};
+
+const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
+  const { center, cadPreview, plots, is3d, animate, reducedMotion } = options;
+  const compact = window.innerWidth <= 720;
+  const duration = animate && !reducedMotion ? 750 : 0;
+  const padding = compact
+    ? { top: 96, bottom: 214, left: 18, right: 18 }
+    : { top: 118, bottom: 150, left: 104, right: 104 };
+
+  if (cadPreview) {
+    const corners = cadImageCoordinates(center, cadPreview);
+    // Long, narrow farm layouts read better when their long axis is horizontal.
+    const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
+    map.fitBounds([corners[3], corners[1]], {
+      padding,
+      maxZoom: 17.2,
+      pitch: is3d && !rotateForWidth ? 24 : 0,
+      bearing: rotateForWidth ? 90 : 0,
+      duration,
+    });
+    return;
+  }
+
+  if (plots.length > 0) {
+    let west = Infinity;
+    let south = Infinity;
+    let east = -Infinity;
+    let north = -Infinity;
+    for (const plot of plots) {
+      const [[plotWest, plotSouth], [plotEast, plotNorth]] = plot.bounds;
+      west = Math.min(west, plotWest);
+      south = Math.min(south, plotSouth);
+      east = Math.max(east, plotEast);
+      north = Math.max(north, plotNorth);
+    }
+    map.fitBounds([[west, south], [east, north]], {
+      padding,
+      maxZoom: 18,
+      pitch: is3d ? 30 : 0,
+      bearing: 0,
+      duration,
+    });
+    return;
+  }
+
+  map.flyTo({
+    center,
+    zoom: 14.8,
+    pitch: is3d ? 42 : 0,
+    bearing: 0,
+    duration,
+  });
+};
+
 export default function AestheticMapCanvas({
   projectName = 'Swastik Greens',
   center = DEFAULT_CENTER,
@@ -755,14 +818,14 @@ export default function AestheticMapCanvas({
     };
 
     const onLoad = () => {
-      if (cadPreview) {
-        const corners = cadImageCoordinates(center, cadPreview);
-        map.fitBounds([corners[3], corners[1]], {
-          padding: { top: 120, bottom: 165, left: 90, right: 90 },
-          maxZoom: 16.8,
-          duration: 0,
-        });
-      }
+      fitProjectExtent(map, {
+        center,
+        cadPreview,
+        plots: normalizedPlots,
+        is3d,
+        animate: false,
+        reducedMotion: prefersReducedMotion,
+      });
       updateMarkers();
       addMapContext(map);
 
@@ -1062,24 +1125,14 @@ export default function AestheticMapCanvas({
   const resetHome = () => {
     const map = mapRef.current;
     if (!map) return;
-    if (cadPreview) {
-      const corners = cadImageCoordinates(center, cadPreview);
-      map.fitBounds([corners[3], corners[1]], {
-        padding: { top: 120, bottom: 165, left: 90, right: 90 },
-        maxZoom: 16.8,
-        pitch: is3d ? 32 : 0,
-        bearing: -12,
-        duration: prefersReducedMotion ? 0 : 850,
-      });
-    } else {
-      map.flyTo({
-        center,
-        zoom: 14.8,
-        pitch: is3d ? 52 : 0,
-        bearing: -12,
-        duration: prefersReducedMotion ? 0 : 850,
-      });
-    }
+    fitProjectExtent(map, {
+      center,
+      cadPreview,
+      plots: normalizedPlots,
+      is3d,
+      animate: true,
+      reducedMotion: prefersReducedMotion,
+    });
   };
 
   const resetNorth = () => {
@@ -1187,6 +1240,13 @@ export default function AestheticMapCanvas({
 
       {/* Right-Edge Tool Stack */}
       <nav className="viewer-action-stack" aria-label="Map actions">
+        <a
+          href={`${import.meta.env.BASE_URL}`}
+          aria-label="Back to Swastik Enterprises website"
+          title="Back to website"
+        >
+          <Home aria-hidden="true" />
+        </a>
         <button
           type="button"
           className={measureMode ? 'active' : ''}

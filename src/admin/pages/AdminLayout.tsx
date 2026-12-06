@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   ExternalLink,
@@ -7,9 +8,11 @@ import {
   LayoutDashboard,
   LogOut,
   Map,
+  Menu,
   MessageCircle,
   Settings,
   Users,
+  X,
 } from 'lucide-react';
 import { getUser, logout } from '../store';
 import { AdminToaster } from '../ui';
@@ -46,6 +49,7 @@ const groups = [
 export default function AdminLayout() {
   const navigate = useNavigate();
   const user = getUser();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const onLogout = () => {
     logout();
@@ -54,7 +58,28 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-root">
-      <aside className="a-sidebar">
+      <div className="a-mobile-bar">
+        <div className="a-mobile-brand">
+          <span className="a-brand-mark"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik" /></span>
+          <div>
+            <strong>SWASTIK</strong>
+            <span>Estate workspace</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`a-mobile-toggle${menuOpen ? ' is-open' : ''}`}
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="admin-navigation"
+          aria-label={menuOpen ? 'Close workspace menu' : 'Open workspace menu'}
+        >
+          {menuOpen ? <X size={19} /> : <Menu size={19} />}
+          <span>{menuOpen ? 'Close' : 'Menu'}</span>
+        </button>
+      </div>
+
+      <aside id="admin-navigation" className={`a-sidebar${menuOpen ? ' is-open' : ''}`}>
         <div className="a-brand">
           <div className="a-brand-mark">
             <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik" />
@@ -76,6 +101,7 @@ export default function AdminLayout() {
                     key={item.to}
                     to={item.to}
                     end={item.end}
+                    onClick={() => setMenuOpen(false)}
                     className={({ isActive }) => `a-nav-item${isActive ? ' active' : ''}`}
                   >
                     <Icon className="a-nav-icon" size={18} />
