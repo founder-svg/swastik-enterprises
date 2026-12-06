@@ -4,8 +4,13 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findClientProject } from './lib/clientProjects';
 import { formatDistance } from './lib/autoDetectArea';
+import plotDataJson from './lib/plotData.json';
 import './pricing.css';
 import './client-projects.css';
+
+const plotCountsBySlug: Record<string, number> = Object.fromEntries(
+  Object.entries(plotDataJson as Record<string, { plotCount?: number }>).map(([slug, data]) => [slug, data.plotCount ?? 0]),
+);
 
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -21,7 +26,47 @@ const customerPlans = [
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
-function SiteHeader() { const [menu, setMenu] = useState(false); return <header className="app-header"><div className="app-header-inner"><Logo /><nav className={menu ? 'app-nav mobile-open' : 'app-nav'}><a href="/#projects" onClick={() => setMenu(false)}>Projects</a><Link to="/plans" onClick={() => setMenu(false)}>Pricing</Link><a href="/#features" onClick={() => setMenu(false)}>Capabilities</a><a href="/#requirements" onClick={() => setMenu(false)}>Requirements</a><Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link></nav><div className="header-tools"><Link to="/admin" className="header-login"><UserRound size={14} /> Team login</Link><Link to={DEFAULT_VIEWER_PATH} className="header-button">Open viewer <ArrowRight size={14} /></Link></div><button className="menu-toggle" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X /> : <Menu />}</button></div></header>; }
+function SiteHeader() {
+  const [menu, setMenu] = useState(false);
+  const { pathname, hash } = useLocation();
+  const authed = typeof window !== 'undefined' && localStorage.getItem('swastik_admin_auth_v1') === '1';
+
+  useEffect(() => {
+    setMenu(false);
+  }, [pathname, hash]);
+
+  return (
+    <header className="app-header">
+      <div className="app-header-inner">
+        <Logo />
+        <nav className={menu ? 'app-nav mobile-open' : 'app-nav'} aria-label="Primary navigation">
+          <Link to="/#projects" className={hash === '#projects' ? 'is-active' : ''} onClick={() => setMenu(false)}>Projects</Link>
+          <Link to="/plans" className={pathname === '/plans' ? 'is-active' : ''} onClick={() => setMenu(false)}>Pricing</Link>
+          <Link to="/#features" className={hash === '#features' ? 'is-active' : ''} onClick={() => setMenu(false)}>Capabilities</Link>
+          <Link to="/#requirements" className={hash === '#requirements' ? 'is-active' : ''} onClick={() => setMenu(false)}>Requirements</Link>
+          <Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link>
+          <div className="mobile-nav-actions">
+            <Link to={authed ? '/admin' : '/admin/login'} className="secondary-button" onClick={() => setMenu(false)}>
+              <UserRound size={14} /> {authed ? 'Open workspace' : 'Team login'}
+            </Link>
+            <Link to={DEFAULT_VIEWER_PATH} className="primary-button" onClick={() => setMenu(false)}>
+              Open 3D viewer <ArrowRight size={14} />
+            </Link>
+          </div>
+        </nav>
+        <div className="header-tools">
+          <Link to={authed ? '/admin' : '/admin/login'} className="header-login">
+            <UserRound size={14} /> {authed ? 'Workspace' : 'Team login'}
+          </Link>
+          <Link to={DEFAULT_VIEWER_PATH} className="header-button">Open viewer <ArrowRight size={14} /></Link>
+        </div>
+        <button className="menu-toggle" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          {menu ? <X /> : <Menu />}
+        </button>
+      </div>
+    </header>
+  );
+}
 
 function HomeV2() {
   return <div className="app-shell"><SiteHeader /><main className="home-main">
@@ -33,27 +78,32 @@ function HomeV2() {
         <p>Each preview shows the project layout and its nearby surroundings. Open a map for detailed context.</p>
       </div>
       <div className="project-list">
-        {clientProjects.map((project, index) => <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
-          <div className="tile-art">
-            {project.cadPreview && <img className="tile-cad-preview" src={`${import.meta.env.BASE_URL}${project.cadPreview.asset}`} alt={`${project.name} AutoCAD layout preview`} />}
-            <span className="tile-live"><i /> CAD layout preview</span>
-            <span className="tile-cad-caption">Indicative placement · open map</span>
-            <span className="tile-plot tile-plot-a">{project.category}</span>
-            <span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? 'Nearby map'}</span>
-          </div>
-          <div className="tile-copy">
-            <span>{project.category}</span>
-            <h3>{project.name}</h3>
-            <p><MapPin size={13} /> {project.location}</p>
-            {project.nearbyFallback.length > 0 && <div className="tile-surroundings">
-              <span className="tile-surroundings-label">Nearby</span>
-              <div>{project.nearbyFallback.slice(0, 2).map((place) => <p key={place.id}>
-                <MapPin size={11} /><span>{place.name}</span><small>{place.category} · ~{formatDistance(place.distanceMeters)}</small>
-              </p>)}</div>
-            </div>}
-            <strong>Explore project map <ArrowRight size={14} /></strong>
-          </div>
-        </Link>)}
+        {clientProjects.map((project, index) => {
+          const plotCount = plotCountsBySlug[project.slug] ?? 0;
+          return (
+            <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
+              <div className="tile-art">
+                {project.cadPreview && <img className="tile-cad-preview" src={`${import.meta.env.BASE_URL}${project.cadPreview.asset}`} alt={`${project.name} AutoCAD layout preview`} />}
+                <span className="tile-live"><i /> {plotCount > 0 ? `${plotCount} plots · 3D map` : 'CAD layout preview'}</span>
+                <span className="tile-cad-caption">Indicative placement · open map</span>
+                <span className="tile-plot tile-plot-a">{project.category}</span>
+                <span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? (plotCount > 0 ? 'Interactive parcels' : 'Nearby map')}</span>
+              </div>
+              <div className="tile-copy">
+                <span>{project.category}</span>
+                <h3>{project.name}</h3>
+                <p><MapPin size={13} /> {project.location}</p>
+                {project.nearbyFallback.length > 0 && <div className="tile-surroundings">
+                  <span className="tile-surroundings-label">Nearby</span>
+                  <div>{project.nearbyFallback.slice(0, 2).map((place) => <p key={place.id}>
+                    <MapPin size={11} /><span>{place.name}</span><small>{place.category} · ~{formatDistance(place.distanceMeters)}</small>
+                  </p>)}</div>
+                </div>}
+                <strong>Explore project map <ArrowRight size={14} /></strong>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </section>
     <section className="home-section home-pricing-section" id="pricing">
@@ -64,8 +114,11 @@ function HomeV2() {
       <div className="home-pricing-grid">
         {customerPlans.map(({ years, price }) => {
           const gst = Math.round(price * 0.18);
-          return <article className="home-pricing-card" key={years}>
-            <span>{years} {years === 1 ? 'year' : 'years'}</span>
+          return <article className={`home-pricing-card${years === 4 ? ' is-featured' : ''}`} key={years}>
+            <div className="pricing-card-top">
+              <span>{years} {years === 1 ? 'year' : 'years'}</span>
+              {years === 4 && <em className="pricing-badge">Best value</em>}
+            </div>
             <strong>{formatCurrency(price)}</strong>
             <small>+ {formatCurrency(gst)} GST</small>
             <b>Total {formatCurrency(price + gst)}</b>
@@ -96,8 +149,11 @@ function PlansPage() {
           const gst = Math.round(price * 0.18);
           const total = price + gst;
           const message = `Hi, I am interested in the ${years}-year customer plan: ${formatCurrency(price)} + 18% GST (${formatCurrency(gst)}), total ${formatCurrency(total)}.`;
-          return <article className="plan-card" key={years}>
-            <span className="plan-term">{years} {years === 1 ? 'year' : 'years'}</span>
+          return <article className={`plan-card${years === 4 ? ' is-featured' : ''}`} key={years}>
+            <div className="pricing-card-top">
+              <span className="plan-term">{years} {years === 1 ? 'year' : 'years'}</span>
+              {years === 4 && <em className="pricing-badge">Best value</em>}
+            </div>
             <h2>{formatCurrency(price)}</h2>
             <p className="plan-gst">+ {formatCurrency(gst)} GST (18%)</p>
             <p className="plan-total">Total with GST <strong>{formatCurrency(total)}</strong></p>
@@ -118,7 +174,26 @@ function AdminRoute() {
     <AdminApp />
   </Suspense>;
 }
-function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><a href="/#projects">Projects</a><Link to="/plans">Customer plans</Link><a href="/#features">Capabilities</a><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
+function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><Link to="/#projects">Projects</Link><Link to="/plans">Customer plans</Link><Link to="/#features">Capabilities</Link><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
+
+function ScrollManager() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const targetId = hash.slice(1);
+      const scrollToEl = () => {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      scrollToEl();
+      const timer = window.setTimeout(scrollToEl, 80);
+      return () => window.clearTimeout(timer);
+    }
+    window.scrollTo(0, 0);
+    return undefined;
+  }, [pathname, hash]);
+  return null;
+}
 
 function ProjectMapRoute() {
   return <Suspense fallback={<div role="status" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#111827', color: '#fed7aa' }}>Loading project map…</div>}>
@@ -130,8 +205,8 @@ function ContactActions() {
   const path = useLocation().pathname;
   const isViewer = path.startsWith('/viewer');
   const isAdmin = path.startsWith('/admin');
-  if (isAdmin) return null;
-  return <div className={`contact-actions${isViewer ? ' contact-actions-viewer' : ''}`}>
+  if (isAdmin || isViewer) return null;
+  return <div className="contact-actions">
     <a className="whatsapp-fab" href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
       <MessageCircle size={20} />
       <span>WhatsApp</span>
@@ -183,6 +258,7 @@ function NotFoundPage() {
 
 export default function AppV2() {
   return <>
+    <ScrollManager />
     <RouteMeta />
     <Routes>
       <Route path="/" element={<HomeV2 />} />

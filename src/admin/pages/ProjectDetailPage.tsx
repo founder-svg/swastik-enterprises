@@ -67,8 +67,6 @@ export default function ProjectDetailPage() {
     );
   }
 
-  const publicPath = `${import.meta.env.BASE_URL}viewer/${project.slug}`;
-
   return (
     <>
       <header className="a-topbar">
@@ -86,9 +84,9 @@ export default function ProjectDetailPage() {
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy link'}
           </button>
-          <a className="a-btn a-btn-primary a-btn-sm" href={publicPath} target="_blank" rel="noreferrer">
+          <Link className="a-btn a-btn-primary a-btn-sm" to={`/viewer/${project.slug}`}>
             Open map <ArrowUpRight size={14} />
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -182,7 +180,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <div style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   <button className="a-btn a-btn-primary" onClick={copyLink}>{copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copied' : 'Copy link'}</button>
-                  <a className="a-btn" href={publicPath} target="_blank" rel="noreferrer">Open viewer <ArrowUpRight size={15} /></a>
+                  <Link className="a-btn" to={`/viewer/${project.slug}`}>Open viewer <ArrowUpRight size={15} /></Link>
                 </div>
                 <div style={{ marginTop: 20, padding: 14, background: '#0f211a', border: '1px solid #234434', borderRadius: 10 }}>
                   <p style={{ margin: 0, fontSize: 12, color: '#9aafa2', lineHeight: 1.7 }}>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
   ExternalLink,
   FolderKanban,
   Home,
@@ -79,6 +80,14 @@ export default function AdminLayout() {
         </button>
       </div>
 
+      {menuOpen && (
+        <div
+          className="a-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
       <aside id="admin-navigation" className={`a-sidebar${menuOpen ? ' is-open' : ''}`}>
         <div className="a-brand">
           <div className="a-brand-mark">
@@ -119,6 +128,7 @@ export default function AdminLayout() {
         <nav className="a-nav">
           <NavLink
             to="/admin/settings"
+            onClick={() => setMenuOpen(false)}
             className={({ isActive }) => `a-nav-item${isActive ? ' active' : ''}`}
           >
             <Settings className="a-nav-icon" size={18} />
@@ -127,10 +137,15 @@ export default function AdminLayout() {
         </nav>
 
         <div className="a-sidebar-card">
-          <p>Open the buyer-facing map or share a project link with your customer.</p>
-          <a className="a-link-btn" href={`${import.meta.env.BASE_URL}`} target="_blank" rel="noreferrer">
-            Open website <ExternalLink size={13} />
-          </a>
+          <p>Switch to the buyer-facing website or launch the interactive 3D plot map.</p>
+          <div className="a-sidebar-card-links">
+            <Link className="a-link-btn" to="/" onClick={() => setMenuOpen(false)}>
+              <ArrowLeft size={13} /> Main website
+            </Link>
+            <Link className="a-link-btn" to="/viewer/riva-residency" onClick={() => setMenuOpen(false)}>
+              Open 3D map <ExternalLink size={13} />
+            </Link>
+          </div>
         </div>
 
         <div className="a-user">

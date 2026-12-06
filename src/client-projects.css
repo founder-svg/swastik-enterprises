@@ -195,10 +195,8 @@
 }
 
 .documents-panel {
-  top: auto;
-  bottom: 150px;
-  max-height: min(60vh, 500px);
-  overflow: auto;
+  max-height: min(65vh, 500px);
+  overflow-y: auto;
 }
 
 .documents-panel > p {
@@ -266,17 +264,5 @@
 @media (max-width: 680px) {
   .client-files-grid {
     grid-template-columns: 1fr;
-  }
-
-  .documents-panel {
-    top: 120px;
-    bottom: 185px;
-    max-height: none;
-  }
-
-  .info-panel {
-    top: 120px;
-    bottom: 185px;
-    max-height: none;
   }
 }

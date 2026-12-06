@@ -15,7 +15,9 @@ import './admin.css';
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const location = useLocation();
-  if (!isAuthed()) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  if (!isAuthed()) {
+    return <Navigate to="/admin/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  }
   return children;
 }
 

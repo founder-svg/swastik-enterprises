@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Map as MapLibreMap,
   MapLayerMouseEvent,
@@ -35,6 +36,7 @@ import {
   NearbyPlace,
 } from '../../lib/autoDetectArea';
 import { whatsappUrl } from '../../lib/contact';
+import { clientProjects } from '../../lib/clientProjects';
 import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
 import PlotFilterSheet from './PlotFilterSheet';
 import PlotInspectorCard from './PlotInspectorCard';
@@ -448,22 +450,8 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
   const compact = window.innerWidth <= 720;
   const duration = animate && !reducedMotion ? 750 : 0;
   const padding = compact
-    ? { top: 96, bottom: 214, left: 18, right: 18 }
-    : { top: 118, bottom: 150, left: 104, right: 104 };
-
-  if (cadPreview) {
-    const corners = cadImageCoordinates(center, cadPreview);
-    // Long, narrow farm layouts read better when their long axis is horizontal.
-    const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
-    map.fitBounds([corners[3], corners[1]], {
-      padding,
-      maxZoom: 17.2,
-      pitch: is3d && !rotateForWidth ? 24 : 0,
-      bearing: rotateForWidth ? 90 : 0,
-      duration,
-    });
-    return;
-  }
+    ? { top: 88, bottom: 146, left: 56, right: 56 }
+    : { top: 108, bottom: 152, left: 104, right: 104 };
 
   if (plots.length > 0) {
     let west = Infinity;
@@ -477,11 +465,26 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
       east = Math.max(east, plotEast);
       north = Math.max(north, plotNorth);
     }
+    const rotateForWidth = cadPreview ? cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1 : false;
     map.fitBounds([[west, south], [east, north]], {
       padding,
       maxZoom: 18,
-      pitch: is3d ? 30 : 0,
-      bearing: 0,
+      pitch: is3d && !rotateForWidth ? 28 : 0,
+      bearing: rotateForWidth ? 90 : 0,
+      duration,
+    });
+    return;
+  }
+
+  if (cadPreview) {
+    const corners = cadImageCoordinates(center, cadPreview);
+    // Long, narrow farm layouts read better when their long axis is horizontal.
+    const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
+    map.fitBounds([corners[3], corners[1]], {
+      padding,
+      maxZoom: 17.2,
+      pitch: is3d && !rotateForWidth ? 24 : 0,
+      bearing: rotateForWidth ? 90 : 0,
       duration,
     });
     return;
@@ -908,8 +911,19 @@ export default function AestheticMapCanvas({
     map.on('mouseleave', 'plots-fill', clearHover);
     map.on('click', onClick);
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' && mapNode.current
+        ? new ResizeObserver(() => {
+            if (!disposed) map.resize();
+          })
+        : null;
+    if (resizeObserver && mapNode.current) {
+      resizeObserver.observe(mapNode.current);
+    }
+
     return () => {
       disposed = true;
+      resizeObserver?.disconnect();
       if (cadImage) {
         cadImage.onload = null;
         cadImage.onerror = null;
@@ -1240,13 +1254,13 @@ export default function AestheticMapCanvas({
 
       {/* Right-Edge Tool Stack */}
       <nav className="viewer-action-stack" aria-label="Map actions">
-        <a
-          href={`${import.meta.env.BASE_URL}`}
+        <Link
+          to="/"
           aria-label="Back to Swastik Enterprises website"
           title="Back to website"
         >
           <Home aria-hidden="true" />
-        </a>
+        </Link>
         <button
           type="button"
           className={measureMode ? 'active' : ''}
@@ -1754,6 +1768,24 @@ export default function AestheticMapCanvas({
               ))}
             </div>
           )}
+          <strong className="nearby-panel-title">Switch project</strong>
+          <div className="viewer-project-switcher">
+            {clientProjects.map((item) => (
+              <Link
+                key={item.slug}
+                to={`/viewer/${item.slug}`}
+                className={item.name === projectName ? 'is-current' : ''}
+                onClick={() => setPanel(null)}
+              >
+                <span>{item.name}</span>
+                <small>{item.category}</small>
+              </Link>
+            ))}
+          </div>
+          <div className="viewer-panel-footer-links">
+            <Link to="/" onClick={() => setPanel(null)}>Main website</Link>
+            <Link to="/admin" onClick={() => setPanel(null)}>Admin workspace</Link>
+          </div>
           <strong className="nearby-panel-title">Nearby places</strong>
           <div className="info-list">
             {places.slice(0, 8).map((place) => (

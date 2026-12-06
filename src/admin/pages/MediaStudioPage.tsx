@@ -68,7 +68,7 @@ export default function MediaStudioPage() {
       if (typeFilter !== 'all' && item.mediaType !== typeFilter) return false;
       if (
         term &&
-        [item.title, item.description, projectDisplayName(item.projectSlug)]
+        ![item.title, item.description, projectDisplayName(item.projectSlug)]
           .join(' ')
           .toLowerCase()
           .includes(term)

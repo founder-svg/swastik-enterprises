@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, Mail } from 'lucide-react';
+import { ArrowLeft, Lock, Mail } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { isAuthed, login } from '../store';
 
 export default function LoginPage() {
@@ -11,7 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  if (isAuthed()) return <Navigate to="/admin" replace />;
+  if (isAuthed()) return <Navigate to={from} replace />;
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -62,6 +62,10 @@ export default function LoginPage() {
         <div className="a-login-note">
           Demo access: use email <code>admin@swastiklands.online</code> and password <code>swastik@123</code>.
         </div>
+
+        <Link className="a-login-back" to="/">
+          <ArrowLeft size={14} /> Back to main website
+        </Link>
       </div>
     </div>
   );

@@ -142,9 +142,9 @@ export default function MapStudioPage() {
         <div className="a-topbar-right">
           <Link className="a-btn a-btn-sm" to="/admin/inventory"><Layers3 size={14} /> Open inventory</Link>
           {selectedProject && (
-            <a className="a-btn a-btn-primary a-btn-sm" href={`${import.meta.env.BASE_URL}viewer/${selectedProject.slug}`} target="_blank" rel="noreferrer">
+            <Link className="a-btn a-btn-primary a-btn-sm" to={`/viewer/${selectedProject.slug}`}>
               Open live map <ArrowUpRight size={14} />
-            </a>
+            </Link>
           )}
         </div>
       </header>
