@@ -1,12 +1,46 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, LogOut, ExternalLink, Users, Settings } from 'lucide-react';
+import {
+  ExternalLink,
+  FolderKanban,
+  Home,
+  Images,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  MessageCircle,
+  Settings,
+  Users,
+} from 'lucide-react';
 import { getUser, logout } from '../store';
+import { AdminToaster } from '../ui';
 
-const nav = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/projects', label: 'Projects', icon: FolderKanban, end: false },
-  { to: '/admin/leads', label: 'Leads', icon: Users, end: false },
-  { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
+const groups = [
+  {
+    label: 'Overview',
+    items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+  },
+  {
+    label: 'Customer',
+    items: [{ to: '/admin/inventory', label: 'Customer Panel', icon: Home, end: false }],
+  },
+  {
+    label: 'Sales & leads',
+    items: [
+      { to: '/admin/leads', label: 'Leads & Enquiries', icon: Users, end: false },
+      { to: '/admin/whatsapp', label: 'WhatsApp Dispatches', icon: MessageCircle, end: false },
+    ],
+  },
+  {
+    label: 'Inventory',
+    items: [{ to: '/admin/projects', label: 'Projects', icon: FolderKanban, end: false }],
+  },
+  {
+    label: 'Content studio',
+    items: [
+      { to: '/admin/layouts', label: 'Map & Layout', icon: Map, end: false },
+      { to: '/admin/media', label: 'Photos & Video', icon: Images, end: false },
+    ],
+  },
 ];
 
 export default function AdminLayout() {
@@ -27,32 +61,47 @@ export default function AdminLayout() {
           </div>
           <div className="a-brand-name">
             <strong>SWASTIK</strong>
-            <span>Customer Admin Panel</span>
+            <span>Estate workspace</span>
           </div>
         </div>
 
-        <div className="a-nav-label">Workspace</div>
-        <nav className="a-nav">
-          {nav.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `a-nav-item${isActive ? ' active' : ''}`}
-              >
-                <Icon className="a-nav-icon" size={18} />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
-        </nav>
+        {groups.map((group) => (
+          <div key={group.label}>
+            <div className="a-nav-label">{group.label}</div>
+            <nav className="a-nav">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => `a-nav-item${isActive ? ' active' : ''}`}
+                  >
+                    <Icon className="a-nav-icon" size={18} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
 
         <div className="a-sidebar-spacer" />
 
+        <div className="a-nav-label">Account</div>
+        <nav className="a-nav">
+          <NavLink
+            to="/admin/settings"
+            className={({ isActive }) => `a-nav-item${isActive ? ' active' : ''}`}
+          >
+            <Settings className="a-nav-icon" size={18} />
+            <span>Settings</span>
+          </NavLink>
+        </nav>
+
         <div className="a-sidebar-card">
-          <p>View your live project map the way buyers see it.</p>
+          <p>Open the buyer-facing map or share a project link with your customer.</p>
           <a className="a-link-btn" href={`${import.meta.env.BASE_URL}`} target="_blank" rel="noreferrer">
             Open website <ExternalLink size={13} />
           </a>
@@ -72,6 +121,7 @@ export default function AdminLayout() {
 
       <div className="a-main">
         <Outlet />
+        <AdminToaster />
       </div>
     </div>
   );

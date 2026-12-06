@@ -1,7 +1,9 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import AestheticMapCanvas, { ViewerPlot, SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
 import { clientProjects, clientDocuments, documentsForProject } from '../../lib/clientProjects';
 import type { Coordinates } from '../../lib/autoDetectArea';
+import { applyPlotStatusOverrides, subscribeToInventoryChanges } from '../../lib/plotStatusOverrides';
 import plotDataJson from '../../lib/plotData.json';
 
 const projectPlots: ViewerPlot[] = [
@@ -17,13 +19,26 @@ const plotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
 
 export default function ProjectViewerPage() {
   const { slug = 'swastik-greens' } = useParams();
+  const [inventoryVersion, setInventoryVersion] = useState(0);
+
+  useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((version) => version + 1)), []);
+
   const project = clientProjects.find((item) => item.slug === slug);
   const projectName = project?.name ?? slug.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   const documents = project
     ? [...documentsForProject(project.slug), ...clientDocuments.filter((document) => !document.projectSlug)]
     : [];
   const center: Coordinates | undefined = project?.center;
-  const svgPlotData = project ? plotData[project.slug] : plotData[slug];
+
+  const svgPlotData = useMemo(() => {
+    const source = project ? plotData[project.slug] : plotData[slug];
+    if (!source) return undefined;
+    return {
+      ...source,
+      plots: applyPlotStatusOverrides(slug, source.plots),
+    };
+  }, [project, slug, inventoryVersion]);
+
   return (
     <AestheticMapCanvas
       projectName={projectName}

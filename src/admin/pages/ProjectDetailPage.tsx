@@ -1,8 +1,10 @@
-import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Link2, Info } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Link2, Info, Images, Map } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
 import type { PlotStatus, AdminPlot } from '../store';
+import { getLayoutMeta } from '../workspace';
+import { notify } from '../ui';
 
 const statusOrder: PlotStatus[] = ['available', 'hold', 'reserved', 'sold'];
 const filterOptions: Array<{ key: 'all' | PlotStatus; label: string }> = [
@@ -23,6 +25,7 @@ export default function ProjectDetailPage() {
   const [tab, setTab] = useState<'inventory' | 'share'>('inventory');
 
   const project = initial;
+  const layoutMeta = getLayoutMeta(slug);
 
   const counts = useMemo(() => {
     const c = { all: plots.length, available: 0, hold: 0, reserved: 0, sold: 0 } as Record<string, number>;
@@ -42,6 +45,7 @@ export default function ProjectDetailPage() {
   const onStatusChange = (plotId: string, status: PlotStatus) => {
     setPlotStatus(slug, plotId, status);
     setPlots((prev) => prev.map((p) => (p.id === plotId ? { ...p, status } : p)));
+    notify(`Plot ${plotId} set to ${formatStatus(status)}. The buyer viewer is updated.`);
   };
 
   const publicUrl = `${window.location.origin}${import.meta.env.BASE_URL}viewer/${slug}`;
@@ -76,6 +80,8 @@ export default function ProjectDetailPage() {
           </div>
         </div>
         <div className="a-topbar-right">
+          <Link className="a-btn a-btn-sm" to="/admin/layouts"><Map size={14} /> Layout studio</Link>
+          <Link className="a-btn a-btn-sm" to="/admin/media"><Images size={14} /> Media</Link>
           <button className="a-btn a-btn-sm" onClick={copyLink}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy link'}
@@ -117,7 +123,7 @@ export default function ProjectDetailPage() {
             <div className="a-panel-head">
               <div>
                 <h2 className="a-panel-title">Plot Inventory</h2>
-                <p className="a-panel-sub">Update plot status. Changes are saved for this admin workspace.</p>
+                <p className="a-panel-sub">Update plot status — changes publish to the buyer-facing viewer instantly.</p>
               </div>
               <div className="a-toolbar-right">
                 <div className="a-search" style={{ minWidth: 240 }}>
@@ -180,7 +186,8 @@ export default function ProjectDetailPage() {
                 </div>
                 <div style={{ marginTop: 20, padding: 14, background: '#0f211a', border: '1px solid #234434', borderRadius: 10 }}>
                   <p style={{ margin: 0, fontSize: 12, color: '#9aafa2', lineHeight: 1.7 }}>
-                    This is the customer-facing project link. Share it on WhatsApp or your website. Plot availability is managed from the Inventory tab.
+                    This is the customer-facing project link. Share it on WhatsApp or your website. Plot availability is
+                    managed from the Inventory tab and is reflected on the live map as soon as you save a change.
                   </p>
                 </div>
               </div>
@@ -194,6 +201,18 @@ export default function ProjectDetailPage() {
                   <div className="a-summary-row"><span className="a-summary-label">Category</span><span className="a-summary-value">{project.category}</span></div>
                   <div className="a-summary-row"><span className="a-summary-label">Location</span><span className="a-summary-value" style={{ textAlign: 'right', maxWidth: 220 }}>{project.location}</span></div>
                   <div className="a-summary-row"><span className="a-summary-label">Total plots</span><span className="a-summary-value">{project.plotCount}</span></div>
+                  <div className="a-summary-row">
+                    <span className="a-summary-label">Layout source</span>
+                    <span className="a-summary-value" style={{ fontSize: 12, color: '#b7cdc0', textAlign: 'right', maxWidth: 220 }}>
+                      {layoutMeta?.fileName ?? project.cadPreview?.asset.split('/').pop() ?? 'Not attached'}
+                    </span>
+                  </div>
+                  <div className="a-summary-row">
+                    <span className="a-summary-label">Title notes</span>
+                    <span className="a-summary-value" style={{ fontSize: 12, color: '#b7cdc0', textAlign: 'right', maxWidth: 220 }}>
+                      {layoutMeta?.rera || '—'}
+                    </span>
+                  </div>
                   <div className="a-summary-row"><span className="a-summary-label">Map source</span><a className="a-arrow-link" href={project.mapUrl} target="_blank" rel="noreferrer">Google Maps <ExternalLink size={12} /></a></div>
                 </div>
                 <div style={{ marginTop: 16 }}>

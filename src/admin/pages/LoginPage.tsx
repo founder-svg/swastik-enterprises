@@ -30,12 +30,12 @@ export default function LoginPage() {
           <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
           <div>
             <strong>SWASTIK</strong>
-            <span>Interactive land experiences</span>
+            <span>Customer estate workspace</span>
           </div>
         </div>
 
-        <h1>Welcome back</h1>
-        <p>Sign in to manage your projects, plot inventory, and customer enquiries.</p>
+        <h1>Welcome to your estate</h1>
+        <p>Sign in to view your plots, upload documents, and manage your estate business profile.</p>
 
         <form onSubmit={onSubmit}>
           <div className="a-field">

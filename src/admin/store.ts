@@ -1,5 +1,13 @@
 import plotDataJson from '../lib/plotData.json';
 import { clientProjects } from '../lib/clientProjects';
+import type { CadPreview, ClientProject } from '../lib/clientProjects';
+import {
+  loadPlotStatusOverrides,
+  plotOverrideKey,
+  setPlotStatusOverride,
+  setPlotStatusOverrides,
+} from '../lib/plotStatusOverrides';
+import { logActivity, projectDisplayName } from './workspace';
 
 export type PlotStatus = 'available' | 'hold' | 'reserved' | 'sold';
 
@@ -19,15 +27,17 @@ export type AdminProject = {
   location: string;
   category: string;
   mapUrl: string;
+  summary: string;
   plotCount: number;
   plots: AdminPlot[];
+  cadPreview?: CadPreview;
+  center: ClientProject['center'];
 };
 
 type RawPlot = { id: string; status: string; bbox: { width: number; height: number }; points: [number, number][] };
 type RawProject = { projectName: string; plotCount: number; plots: RawPlot[] };
 const raw = plotDataJson as unknown as Record<string, RawProject>;
 
-const STATUS_KEY = 'swastik_admin_plot_status_v1';
 const AUTH_KEY = 'swastik_admin_auth_v1';
 
 function normalizeStatus(s: string): PlotStatus {
@@ -52,37 +62,31 @@ function polygonAreaSqft(points: [number, number][], bboxW: number, bboxH: numbe
   return Math.round(sqm * 10.7639);
 }
 
-function loadStatusOverrides(): Record<string, PlotStatus> {
-  try { return JSON.parse(localStorage.getItem(STATUS_KEY) || '{}'); } catch { return {}; }
-}
-function saveStatusOverrides(map: Record<string, PlotStatus>) {
-  localStorage.setItem(STATUS_KEY, JSON.stringify(map));
-}
-
 function buildProjects(): AdminProject[] {
-  return clientProjects.map((p) => {
-    const rawProject = raw[p.slug];
-    const plots: AdminPlot[] = (rawProject?.plots || []).map((pl, idx) => {
-      const key = `${p.slug}::${pl.id}`;
-      const overrides = loadStatusOverrides();
-      return {
-        id: pl.id,
-        plotNumber: pl.id,
-        status: overrides[key] || normalizeStatus(pl.status),
-        areaSqft: polygonAreaSqft(pl.points, pl.bbox.width, pl.bbox.height),
-        width: Math.round(pl.bbox.width * 100) / 100,
-        height: Math.round(pl.bbox.height * 100) / 100,
-        zone: `Zone ${String.fromCharCode(65 + (idx % 4))}`,
-      };
-    });
+  const overrides = loadPlotStatusOverrides();
+
+  return clientProjects.map((project) => {
+    const rawProject = raw[project.slug];
+    const plots: AdminPlot[] = (rawProject?.plots || []).map((rawPlot, index) => ({
+      id: rawPlot.id,
+      plotNumber: rawPlot.id,
+      status: overrides[plotOverrideKey(project.slug, rawPlot.id)] || normalizeStatus(rawPlot.status),
+      areaSqft: polygonAreaSqft(rawPlot.points, rawPlot.bbox.width, rawPlot.bbox.height),
+      width: Math.round(rawPlot.bbox.width * 100) / 100,
+      height: Math.round(rawPlot.bbox.height * 100) / 100,
+      zone: `Zone ${String.fromCharCode(65 + (index % 4))}`,
+    }));
     return {
-      slug: p.slug,
-      name: p.name,
-      location: p.location,
-      category: p.category,
-      mapUrl: p.mapUrl,
+      slug: project.slug,
+      name: project.name,
+      location: project.location,
+      category: project.category,
+      mapUrl: project.mapUrl,
+      summary: project.summary,
       plotCount: plots.length,
       plots,
+      cadPreview: project.cadPreview,
+      center: project.center,
     };
   });
 }
@@ -92,19 +96,20 @@ export function getProjects(): AdminProject[] {
 }
 
 export function getProject(slug: string): AdminProject | undefined {
-  return buildProjects().find((p) => p.slug === slug);
+  return buildProjects().find((project) => project.slug === slug);
 }
 
 export function setPlotStatus(projectSlug: string, plotId: string, status: PlotStatus) {
-  const overrides = loadStatusOverrides();
-  overrides[`${projectSlug}::${plotId}`] = status;
-  saveStatusOverrides(overrides);
+  setPlotStatusOverride(projectSlug, plotId, status);
+  logActivity('plot', `Plot ${plotId} set to ${formatStatus(status)} in ${projectDisplayName(projectSlug)}.`);
 }
 
 export function bulkSetPlotStatus(projectSlug: string, plotIds: string[], status: PlotStatus) {
-  const overrides = loadStatusOverrides();
-  for (const id of plotIds) overrides[`${projectSlug}::${id}`] = status;
-  saveStatusOverrides(overrides);
+  setPlotStatusOverrides(plotIds.map((plotId) => ({ projectSlug, plotId, status })));
+  logActivity(
+    'plot',
+    `${plotIds.length} plot${plotIds.length === 1 ? '' : 's'} set to ${formatStatus(status)} in ${projectDisplayName(projectSlug)}.`,
+  );
 }
 
 export function getStats() {
