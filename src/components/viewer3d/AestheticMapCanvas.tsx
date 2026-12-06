@@ -240,7 +240,7 @@ const buildMapStyle = (
           2,
           ['boolean', ['feature-state', 'dimmed'], false],
           0.5,
-          1,
+          1.25,
         ],
         'line-opacity': [
           'case',
@@ -278,14 +278,14 @@ const buildMapStyle = (
       layout: {
         'text-field': ['get', 'id'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9, 17.5, 11.5, 20, 14],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9.5, 17, 11.5, 19.5, 14],
         'text-allow-overlap': false,
-        'text-padding': 4,
+        'text-padding': 3,
       },
       paint: {
         'text-color': '#ffffff',
         'text-halo-color': '#0f172a',
-        'text-halo-width': 1.6,
+        'text-halo-width': 1.8,
         'text-opacity': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
@@ -478,9 +478,19 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
 
   if (cadPreview) {
     const corners = cadImageCoordinates(center, cadPreview);
+    let west = Infinity;
+    let south = Infinity;
+    let east = -Infinity;
+    let north = -Infinity;
+    for (const [lng, lat] of corners) {
+      west = Math.min(west, lng);
+      south = Math.min(south, lat);
+      east = Math.max(east, lng);
+      north = Math.max(north, lat);
+    }
     // Long, narrow farm layouts read better when their long axis is horizontal.
     const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
-    map.fitBounds([corners[3], corners[1]], {
+    map.fitBounds([[west, south], [east, north]], {
       padding,
       maxZoom: 17.2,
       pitch: is3d && !rotateForWidth ? 24 : 0,
@@ -858,7 +868,7 @@ export default function AestheticMapCanvas({
               type: 'raster',
               source: 'cad-layout',
               layout: { visibility: showCadLayoutRef.current ? 'visible' : 'none' },
-              paint: { 'raster-opacity': 0.85 },
+              paint: { 'raster-opacity': 0.92 },
             },
             'transportation',
           );

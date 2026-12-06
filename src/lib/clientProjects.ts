@@ -12,6 +12,8 @@ export type CadPreview = {
   asset: string;
   widthMeters: number;
   heightMeters: number;
+  /** Clockwise rotation in degrees relative to true North. */
+  rotationDeg?: number;
 };
 
 export type ClientProject = {
@@ -36,7 +38,7 @@ export const clientProjects: ClientProject[] = [
     center: [70.1418956, 23.0670268],
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
     summary: 'Explore the site location and nearby amenities around this commercial plot.',
-    cadPreview: { asset: 'cad-previews/regal-commercial.svg', widthMeters: 154.8, heightMeters: 135.5 },
+    cadPreview: { asset: 'cad-previews/regal-commercial.svg', widthMeters: 218, heightMeters: 136, rotationDeg: 0 },
     nearbyFallback: [
       { id: 'regal-modern-school', name: 'Modern Preprimary School', category: 'School', coordinates: [70.1367429, 23.0679475], distanceMeters: 537 },
       { id: 'regal-sanjeevani-hospital', name: "Sanjeevani Women's Hospital", category: 'Hospital', coordinates: [70.1346584, 23.0664326], distanceMeters: 743 },
@@ -49,10 +51,10 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Residency',
     category: 'Residential project',
     location: 'Shinay · Gujarat 370205',
-    center: [70.062616, 23.0330575],
+    center: [70.06238, 23.03368],
     mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
     summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
-    cadPreview: { asset: 'cad-previews/riva-residency.svg', widthMeters: 80.2, heightMeters: 166.2 },
+    cadPreview: { asset: 'cad-previews/riva-residency.svg', widthMeters: 82, heightMeters: 168, rotationDeg: -22 },
     nearbyFallback: [
       { id: 'residency-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0626903, 23.0329594], distanceMeters: 13 },
       { id: 'residency-podar-school', name: 'Podar International School Gandhidham', category: 'School', coordinates: [70.0613125, 23.0372392], distanceMeters: 484 },
@@ -64,11 +66,11 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Farms',
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
-    center: [70.0350941, 22.9991995],
+    center: [70.03548, 22.99792],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
-    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 52.8, heightMeters: 614.6 },
+    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -22 },
     nearbyFallback: [
       { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 111 },
       { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4718 },

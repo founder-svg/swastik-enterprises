@@ -93,17 +93,23 @@ export const cadImageCoordinates = (
   preview: CadPreview,
 ): [Coordinates, Coordinates, Coordinates, Coordinates] => {
   const lngMeters = metersPerLng(center[1]);
-  const halfWidth = preview.widthMeters / (2 * lngMeters);
-  const halfHeight = preview.heightMeters / (2 * METERS_PER_LAT);
-  const west = center[0] - halfWidth;
-  const east = center[0] + halfWidth;
-  const north = center[1] + halfHeight;
-  const south = center[1] - halfHeight;
+  const halfWidth = preview.widthMeters / 2;
+  const halfHeight = preview.heightMeters / 2;
+  const rad = ((preview.rotationDeg ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const rotateOffset = (mx: number, my: number): Coordinates => {
+    const rx = mx * cos + my * sin;
+    const ry = -mx * sin + my * cos;
+    return [center[0] + rx / lngMeters, center[1] + ry / METERS_PER_LAT];
+  };
+
   return [
-    [west, north],
-    [east, north],
-    [east, south],
-    [west, south],
+    rotateOffset(-halfWidth, halfHeight),  // Top-Left
+    rotateOffset(halfWidth, halfHeight),   // Top-Right
+    rotateOffset(halfWidth, -halfHeight),  // Bottom-Right
+    rotateOffset(-halfWidth, -halfHeight), // Bottom-Left
   ];
 };
 
@@ -112,13 +118,20 @@ export const svgToGeo = (
   svgY: number,
   viewBox: { x: number; y: number; w: number; h: number },
   corners: [Coordinates, Coordinates, Coordinates, Coordinates],
+  invertY = true,
 ): Coordinates => {
-  const [[west, north], [east], , [, south]] = corners;
-  const imageX = (svgX - viewBox.x) / viewBox.w;
-  const imageY = (-svgY - viewBox.y) / viewBox.h;
-  const lng = west + imageX * (east - west);
-  const lat = north + imageY * (south - north);
-  return [lng, lat];
+  const [tl, tr, br, bl] = corners;
+  const u = (svgX - viewBox.x) / viewBox.w;
+  const rawY = invertY ? -svgY : svgY;
+  const v = (rawY - viewBox.y) / viewBox.h;
+  const topLng = tl[0] + u * (tr[0] - tl[0]);
+  const topLat = tl[1] + u * (tr[1] - tl[1]);
+  const botLng = bl[0] + u * (br[0] - bl[0]);
+  const botLat = bl[1] + u * (br[1] - bl[1]);
+  return [
+    topLng + v * (botLng - topLng),
+    topLat + v * (botLat - topLat),
+  ];
 };
 
 export const distanceMetersBetween = (a: Coordinates, b: Coordinates): number => {
@@ -296,10 +309,17 @@ export const buildNormalizedPlots = (
     };
     const corners = cadImageCoordinates(center, effectivePreview);
     const { viewBox } = svgPlotData;
+    const sampleY = svgPlotData.plots[0]?.points[0]?.[1];
+    const invertY =
+      sampleY !== undefined
+        ? !(sampleY >= viewBox.y - 1 && sampleY <= viewBox.y + viewBox.h + 1) &&
+          -sampleY >= viewBox.y - 1 &&
+          -sampleY <= viewBox.y + viewBox.h + 1
+        : true;
     const normalized: NormalizedPlot[] = [];
     svgPlotData.plots.forEach((plot) => {
       if (plot.points.length < 3) return;
-      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners));
+      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners, invertY));
       ring.push(ring[0]);
       const { areaSqMeters, center: centroid } = polygonMetrics(ring);
       if (areaSqMeters < 0.25) return; // filter degenerate zero-area CAD artifacts
