@@ -37,7 +37,8 @@ export const clientProjects: ClientProject[] = [
     location: 'Gandhidham · Kachchh · Gujarat',
     center: [70.1418956, 23.0670268],
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
-    summary: 'Explore the site location and nearby amenities around this commercial plot.',
+    summary: 'Commercial plots on a 12 m internal road — tap any parcel for its size and availability. Green is available, amber is on hold, blue is reserved and red is sold.',
+    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site'],
     cadPreview: { asset: 'cad-previews/regal-commercial.svg', widthMeters: 218, heightMeters: 136, rotationDeg: 0 },
     nearbyFallback: [
       { id: 'regal-modern-school', name: 'Modern Preprimary School', category: 'School', coordinates: [70.1367429, 23.0679475], distanceMeters: 537 },

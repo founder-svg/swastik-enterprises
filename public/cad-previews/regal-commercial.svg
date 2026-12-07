@@ -1,9 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1962" height="1224" viewBox="0 0 218 136">
-<rect x="0" y="0" width="218" height="136" rx="2" fill="#0f172a" fill-opacity="0.32" stroke="#f8fafc" stroke-opacity="0.45" stroke-width="0.6"/>
-<rect x="4" y="63.2" width="212" height="12" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="6" y1="69.2" x2="214" y2="69.2" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="110" y="69.2" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle">12.00 MT INTERNAL ROAD</text>
-<rect x="115.6" y="10.6" width="13.1" height="52.5" rx="0.8" fill="#15803d" fill-opacity="0.72" stroke="#86efac" stroke-width="0.5"/>
-<text x="122.14999999999999" y="36.85" fill="#ffffff" font-family="sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" dominant-baseline="middle">COMMON PLOT</text>
-<rect x="212.3" y="5" width="5" height="50" rx="0.8" fill="#15803d" fill-opacity="0.72" stroke="#86efac" stroke-width="0.5"/>
+  <defs>
+    <pattern id="open-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="5" stroke="#e2e8f0" stroke-opacity="0.16" stroke-width="0.7"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="218" height="136" rx="2" fill="#0f172a" fill-opacity="0.18" stroke="#f8fafc" stroke-opacity="0.5" stroke-width="0.6"/>
+  <!-- South-west quadrant reserved as common/open space (no saleable plots in approved layout) -->
+  <rect x="4" y="75.2" width="110.5" height="56.8" fill="url(#open-hatch)" stroke="#e2e8f0" stroke-opacity="0.45" stroke-width="0.4" stroke-dasharray="3 2"/>
+  <text x="59.2" y="103.6" fill="#e2e8f0" fill-opacity="0.7" font-family="sans-serif" font-size="3.6" font-weight="600" letter-spacing="0.7" text-anchor="middle" dominant-baseline="middle">COMMON / OPEN SPACE</text>
+  <!-- 12 m internal road -->
+  <rect x="4" y="63.2" width="212" height="12" fill="#334155" fill-opacity="0.9" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.3"/>
+  <line x1="6" y1="69.2" x2="214" y2="69.2" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
+  <text x="62" y="69.2" fill="#e2e8f0" fill-opacity="0.9" font-family="sans-serif" font-size="2.6" font-weight="600" letter-spacing="0.4" text-anchor="middle" dominant-baseline="middle">12.00 MT INTERNAL ROAD</text>
+  <!-- Common plot between RC-005 and RC-006 -->
+  <rect x="115.6" y="10.6" width="13.1" height="52.5" fill="#15803d" fill-opacity="0.78" stroke="#86efac" stroke-width="0.5"/>
+  <text x="122.15" y="36.85" fill="#ffffff" font-family="sans-serif" font-size="3" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 122.15 36.85)">COMMON PLOT</text>
+  <!-- Green edge strip along east boundary -->
+  <rect x="212.3" y="5" width="5" height="50" fill="#15803d" fill-opacity="0.5"/>
+  <polygon points="6,4 55.6,7 55.6,29.6 8.5,29" fill="#f59e0b" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="31.4" y="17.4" fill="#ffffff" font-family="sans-serif" font-size="5" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-002</text>
+  <polygon points="8.5,29 55.6,29.6 55.6,62.9 12.5,62" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="33.1" y="45.9" fill="#ffffff" font-family="sans-serif" font-size="5" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-001</text>
+  <polygon points="55.6,7 75.6,8.2 75.6,63.5 55.6,62.9" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="65.6" y="35.4" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-003</text>
+  <polygon points="75.6,8.2 95.6,9.4 95.6,63.5 75.6,63.5" fill="#3b82f6" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="85.6" y="36.2" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-004</text>
+  <polygon points="95.6,9.4 115.6,10.6 115.6,63.5 95.6,63.5" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="105.6" y="36.8" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-005</text>
+  <polygon points="128.7,10.6 149.6,9.2 149.6,61.2 128.7,63.1" fill="#ef4444" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="139.2" y="36" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-006</text>
+  <polygon points="149.6,9.2 170.5,7.8 170.5,59.1 149.6,61.2" fill="#f59e0b" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="160.1" y="34.3" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-007</text>
+  <polygon points="170.5,7.8 191.4,6.4 191.4,57.1 170.5,59.1" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="181" y="32.6" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-008</text>
+  <polygon points="191.4,6.4 212.3,5 212.3,55.1 191.4,57.1" fill="#ef4444" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="201.9" y="30.9" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-009</text>
+  <polygon points="114.5,75.5 138.3,73.2 143.5,134 119.7,134" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="129" y="104.2" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-013</text>
+  <polygon points="138.3,73.2 162.1,70.9 167.3,134 143.5,134" fill="#f59e0b" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="152.8" y="103" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-012</text>
+  <polygon points="162.1,70.9 185.9,68.6 191.1,134 167.3,134" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="176.6" y="101.9" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-011</text>
+  <polygon points="185.9,68.6 209.7,66.3 218,134 191.1,134" fill="#22c55e" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.92" stroke-width="0.55"/>
+  <text x="201.2" y="100.7" fill="#ffffff" font-family="sans-serif" font-size="4.1" font-weight="700" text-anchor="middle" dominant-baseline="middle" stroke="#0f172a" stroke-width="0.9" paint-order="stroke">RC-010</text>
 </svg>

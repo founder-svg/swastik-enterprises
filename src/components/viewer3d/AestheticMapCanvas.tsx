@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Map as MapLibreMap,
@@ -20,11 +20,13 @@ import {
   MapPin,
   Maximize2,
   MessageCircle,
+  Play,
   RotateCcw,
   Ruler,
   Search,
   Share2,
   SlidersHorizontal,
+  Square,
   X,
 } from 'lucide-react';
 import {
@@ -194,15 +196,16 @@ const buildMapStyle = (
       source: 'plots',
       paint: {
         'fill-extrusion-color': buildFillColorExpression(colorMode) as never,
+        'fill-extrusion-vertical-gradient': true,
         'fill-extrusion-height': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
           0,
           ['boolean', ['feature-state', 'selected'], false],
-          4.5,
+          6,
           ['boolean', ['feature-state', 'hover'], false],
-          3.4,
-          2.4,
+          4.2,
+          3,
         ],
         'fill-extrusion-base': 0,
         'fill-extrusion-opacity': [
@@ -210,10 +213,10 @@ const buildMapStyle = (
           ['boolean', ['feature-state', 'dimmed'], false],
           0.22,
           ['boolean', ['feature-state', 'selected'], false],
-          0.94,
+          0.98,
           ['boolean', ['feature-state', 'hover'], false],
-          0.9,
-          0.8,
+          0.97,
+          0.96,
         ],
       },
     },
@@ -450,8 +453,27 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
   const compact = window.innerWidth <= 720;
   const duration = animate && !reducedMotion ? 750 : 0;
   const padding = compact
-    ? { top: 88, bottom: 146, left: 56, right: 56 }
-    : { top: 108, bottom: 152, left: 104, right: 104 };
+    ? { top: 96, bottom: 156, left: 44, right: 44 }
+    : { top: 108, bottom: 152, left: 96, right: 96 };
+
+  // Fit flat first (pitch distorts fitBounds and can crop edges, especially on
+  // portrait phones), then settle into the 3D tilt around the fitted centre.
+  // Zoom must go well past 18: a ~200 m site only fills a desktop screen near z20.
+  const settlePitch = (bearing: number) => {
+    if (!is3d) return;
+    let settled = false;
+    const applyPitch = () => {
+      if (settled) return;
+      settled = true;
+      map.easeTo({
+        pitch: 34,
+        bearing,
+        duration: reducedMotion ? 0 : 550,
+      });
+    };
+    map.once('moveend', applyPitch);
+    window.setTimeout(applyPitch, duration + 250);
+  };
 
   if (plots.length > 0) {
     let west = Infinity;
@@ -466,13 +488,15 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
       north = Math.max(north, plotNorth);
     }
     const rotateForWidth = cadPreview ? cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1 : false;
+    const bearing = rotateForWidth ? 90 : 0;
     map.fitBounds([[west, south], [east, north]], {
       padding,
-      maxZoom: 18,
-      pitch: is3d && !rotateForWidth ? 28 : 0,
-      bearing: rotateForWidth ? 90 : 0,
+      maxZoom: 20.5,
+      pitch: 0,
+      bearing,
       duration,
     });
+    settlePitch(bearing);
     return;
   }
 
@@ -490,13 +514,15 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
     }
     // Long, narrow farm layouts read better when their long axis is horizontal.
     const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
+    const bearing = rotateForWidth ? 90 : 0;
     map.fitBounds([[west, south], [east, north]], {
       padding,
-      maxZoom: 17.2,
-      pitch: is3d && !rotateForWidth ? 24 : 0,
-      bearing: rotateForWidth ? 90 : 0,
+      maxZoom: 20,
+      pitch: 0,
+      bearing,
       duration,
     });
+    settlePitch(bearing);
     return;
   }
 
@@ -539,7 +565,13 @@ export default function AestheticMapCanvas({
   const [is3d, setIs3d] = useState(true);
   const [colorMode, setColorMode] = useState<ColorMode>('status');
   const [backdropMode, setBackdropMode] = useState<BackdropMode>('satellite');
-  const [showLegend, setShowLegend] = useState(true);
+  const [showLegend, setShowLegend] = useState(() => typeof window === 'undefined' || window.innerWidth > 720);
+  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const presentingRef = useRef(false);
+  const presentIndexRef = useRef(0);
+  const presentAutoStartedRef = useRef(false);
   const [showNearby, setShowNearby] = useState(true);
   const [showCadLayout, setShowCadLayout] = useState(true);
   showCadLayoutRef.current = showCadLayout;
@@ -831,6 +863,7 @@ export default function AestheticMapCanvas({
     };
 
     const onLoad = () => {
+      setMapReady(true);
       fitProjectExtent(map, {
         center,
         cadPreview,
@@ -914,7 +947,12 @@ export default function AestheticMapCanvas({
       selectPlotRef.current(null, false);
     };
 
+    const onError = () => {
+      if (!map.loaded()) setMapError(true);
+    };
+
     map.on('load', onLoad);
+    map.on('error', onError);
     map.on('move', onMove);
     map.on('rotate', onMove);
     map.on('mousemove', 'plots-fill', onMouseMove);
@@ -972,10 +1010,10 @@ export default function AestheticMapCanvas({
             ['boolean', ['feature-state', 'dimmed'], false],
             0,
             ['boolean', ['feature-state', 'selected'], false],
-            4.5,
+            6,
             ['boolean', ['feature-state', 'hover'], false],
-            3.4,
-            2.4,
+            4.2,
+            3,
           ]
         : 0,
     );
@@ -984,10 +1022,10 @@ export default function AestheticMapCanvas({
       ['boolean', ['feature-state', 'dimmed'], false],
       0.2,
       ['boolean', ['feature-state', 'selected'], false],
-      0.95,
+      0.98,
       ['boolean', ['feature-state', 'hover'], false],
-      0.9,
-      isDimmedFocus ? 0.56 : 0.82,
+      0.97,
+      isDimmedFocus ? 0.62 : 0.96,
     ]);
 
     if (backdropMode === 'architectural') {
@@ -1087,6 +1125,11 @@ export default function AestheticMapCanvas({
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
 
       if (event.key === 'Escape') {
+        if (presentingRef.current) {
+          presentingRef.current = false;
+          setPresenting(false);
+          return;
+        }
         if (panel) {
           setPanel(null);
         } else if (measureModeRef.current) {
@@ -1159,6 +1202,77 @@ export default function AestheticMapCanvas({
     });
   };
 
+  // Guided demo tour ("Present") — walks the client through available plots.
+  const tourPlots = useMemo(() => {
+    const available = normalizedPlots.filter((plot) => plot.status === 'Available');
+    return available.length > 0 ? available : normalizedPlots;
+  }, [normalizedPlots]);
+
+  const stopPresenting = useCallback(() => {
+    presentingRef.current = false;
+    setPresenting(false);
+  }, []);
+
+  const presentStep = useCallback(
+    (index: number) => {
+      const map = mapRef.current;
+      if (!map || tourPlots.length === 0) return;
+      const plot = tourPlots[index % tourPlots.length];
+      presentIndexRef.current = index;
+      if (!prefersReducedMotion) {
+        map.easeTo({ bearing: -10 + (index % 5) * 5, pitch: is3d ? 34 : 0, duration: 700 });
+      }
+      selectPlot(plot, true);
+    },
+    [tourPlots, selectPlot, is3d, prefersReducedMotion],
+  );
+
+  const startPresenting = useCallback(() => {
+    if (tourPlots.length === 0 || !mapRef.current) return;
+    presentingRef.current = true;
+    setPresenting(true);
+    presentIndexRef.current = 0;
+    setPanel(null);
+    resetHome();
+  }, [tourPlots, resetHome]);
+
+  useEffect(() => {
+    if (!presenting) return undefined;
+    let alive = true;
+    let timer = 0;
+    const tick = (index: number, delay: number) => {
+      timer = window.setTimeout(() => {
+        if (!alive || !presentingRef.current) return;
+        presentStep(index);
+        tick(index + 1, 3400);
+      }, delay);
+    };
+    tick(0, prefersReducedMotion ? 600 : 1700);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [presenting, presentStep, prefersReducedMotion]);
+
+  // Deep-link a self-playing demo: /viewer/<slug>?present=1
+  useEffect(() => {
+    if (!mapReady || presenting || presentAutoStartedRef.current) return;
+    if (tourPlots.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('present') === '1' || params.has('present')) {
+      presentAutoStartedRef.current = true;
+      startPresenting();
+    }
+  }, [mapReady, presenting, tourPlots, startPresenting]);
+
+  const handleMapPointerDown = (event: ReactPointerEvent) => {
+    if (!presentingRef.current) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.maplibregl-canvas-container') || target === mapNode.current?.firstElementChild) {
+      stopPresenting();
+    }
+  };
+
   const resetNorth = () => {
     mapRef.current?.easeTo({ bearing: 0, duration: prefersReducedMotion ? 0 : 450 });
   };
@@ -1212,7 +1326,7 @@ export default function AestheticMapCanvas({
     : `I want to inquire about ${projectName}.`;
 
   return (
-    <main className="cinematic-viewer">
+    <main className="cinematic-viewer" onPointerDownCapture={handleMapPointerDown}>
       <div
         ref={mapNode}
         className="maplibre-canvas"
@@ -1223,6 +1337,27 @@ export default function AestheticMapCanvas({
       <div className="sr-only" aria-live="polite">
         {liveAnnouncement}
       </div>
+
+      {/* Loading / error overlay so the demo never opens on a blank map */}
+      {(!mapReady || mapError) && (
+        <div className="viewer-loader" role="status">
+          {mapError && !mapReady ? (
+            <>
+              <strong>The 3D map could not load</strong>
+              <small>Check your internet connection — satellite tiles need data.</small>
+              <button type="button" onClick={() => window.location.reload()}>
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="loader-ring" aria-hidden="true" />
+              <strong>{projectName}</strong>
+              <small>Loading satellite &amp; 3D plots…</small>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Top-Left Brand HUD */}
       <section className="viewer-brand-hud" aria-label="Project overview">
@@ -1291,6 +1426,18 @@ export default function AestheticMapCanvas({
         >
           <Gauge aria-hidden="true" />
         </button>
+        {normalizedPlots.length > 0 && (
+          <button
+            type="button"
+            className={presenting ? 'active' : ''}
+            aria-pressed={presenting}
+            onClick={() => (presenting ? stopPresenting() : startPresenting())}
+            aria-label={presenting ? 'Stop guided demo tour' : 'Play guided demo tour'}
+            title={presenting ? 'Stop demo' : 'Present demo tour'}
+          >
+            {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+          </button>
+        )}
         <button
           type="button"
           onClick={resetHome}
@@ -1369,6 +1516,35 @@ export default function AestheticMapCanvas({
             aria-label="Exit measurement mode"
           >
             Done
+          </button>
+        </div>
+      )}
+
+      {/* Guided demo caption */}
+      {presenting && selectedPlot && (
+        <div className="present-caption" role="status">
+          <span className="tooltip-dot" style={{ background: STATUS_COLORS[selectedPlot.status].fill }} aria-hidden="true" />
+          <span>
+            <strong>{selectedPlot.id}</strong>
+            <small>
+              {selectedPlot.status} · {formatArea(selectedPlot, areaUnit)} · {(presentIndexRef.current % tourPlots.length) + 1}/{tourPlots.length}
+            </small>
+          </span>
+          <button type="button" onClick={stopPresenting} aria-label="Stop demo tour">
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Intro caption before the first tour step lands */}
+      {presenting && !selectedPlot && (
+        <div className="present-caption" role="status">
+          <span>
+            <strong>{projectName}</strong>
+            <small>Guided tour · {tourPlots.length} plots</small>
+          </span>
+          <button type="button" onClick={stopPresenting} aria-label="Stop demo tour">
+            <X size={13} aria-hidden="true" />
           </button>
         </div>
       )}

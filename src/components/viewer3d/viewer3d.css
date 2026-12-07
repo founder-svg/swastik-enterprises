@@ -53,6 +53,106 @@
     linear-gradient(0deg, rgba(15, 23, 42, 0.58) 0%, transparent 28%);
 }
 
+/* Map loading / error overlay */
+.viewer-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(circle at 50% 42%, rgba(249, 115, 22, 0.12), transparent 55%), #0f172a;
+  color: #f8fafc;
+  text-align: center;
+  padding: 24px;
+}
+
+.viewer-loader strong {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.viewer-loader small {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.viewer-loader button {
+  margin-top: 8px;
+  padding: 9px 22px;
+  border: 1px solid #fb923c;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.18);
+  color: #ffedd5;
+  font: 600 12px Manrope, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.loader-ring {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid rgba(251, 146, 60, 0.25);
+  border-top-color: #fb923c;
+  animation: viewer-spin 0.9s linear infinite;
+}
+
+@keyframes viewer-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Guided demo ("Present") caption */
+.present-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 118px;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.88);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.present-caption strong,
+.present-caption small {
+  display: block;
+}
+
+.present-caption strong {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+.present-caption small {
+  color: #fdba74;
+  font-size: 9.5px;
+  font-family: 'DM Mono', monospace;
+}
+
+.present-caption button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
 /* Brand HUD & Compass */
 .viewer-brand-hud {
   position: absolute;
@@ -1514,7 +1614,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 135px;
+    max-width: 185px;
+  }
+
+  .present-caption {
+    bottom: 132px;
+    max-width: calc(100vw - 24px);
   }
 
   .viewer-brand-hud span,
@@ -1641,6 +1746,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .loader-ring {
+    animation: none;
+  }
+
   .compass-rose,
   .viewer-action-stack button,
   .pill-row button,
