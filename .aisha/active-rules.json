@@ -1,12 +1,16 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-07T19:01:19.650Z",
+  "updatedAt": "2026-12-07T19:45:07.287Z",
   "storyId": null,
   "direction": {
-    "activeRoles": [],
-    "activeFiles": [],
+    "activeRoles": [
+      "other"
+    ],
+    "activeFiles": [
+      ".git/COMMIT_EDITMSG"
+    ],
     "domain": "general",
-    "lastActivityAt": "2026-12-07T19:00:24.711Z"
+    "lastActivityAt": "2026-12-07T19:44:57.268Z"
   },
   "rules": {
     "code_quality": [
