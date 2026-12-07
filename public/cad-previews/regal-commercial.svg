@@ -1,13 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1962" height="1224" viewBox="0 0 218 136">
-  <defs>
-    <pattern id="open-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <line x1="0" y1="0" x2="0" y2="5" stroke="#e2e8f0" stroke-opacity="0.16" stroke-width="0.7"/>
-    </pattern>
-  </defs>
   <rect x="0" y="0" width="218" height="136" rx="2" fill="#0f172a" fill-opacity="0.18" stroke="#f8fafc" stroke-opacity="0.5" stroke-width="0.6"/>
-  <!-- South-west quadrant reserved as common/open space (no saleable plots in approved layout) -->
-  <rect x="4" y="75.2" width="110.5" height="56.8" fill="url(#open-hatch)" stroke="#e2e8f0" stroke-opacity="0.45" stroke-width="0.4" stroke-dasharray="3 2"/>
-  <text x="59.2" y="103.6" fill="#e2e8f0" fill-opacity="0.7" font-family="sans-serif" font-size="3.6" font-weight="600" letter-spacing="0.7" text-anchor="middle" dominant-baseline="middle">COMMON / OPEN SPACE</text>
+  <!-- South-west quadrant has no saleable plots in the approved layout (existing built-up area) -->
+  <rect x="4" y="75.2" width="110.5" height="56.8" fill="#0f172a" fill-opacity="0.35" stroke="#e2e8f0" stroke-opacity="0.35" stroke-width="0.4" stroke-dasharray="3 2"/>
   <!-- 12 m internal road -->
   <rect x="4" y="63.2" width="212" height="12" fill="#334155" fill-opacity="0.9" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.3"/>
   <line x1="6" y1="69.2" x2="214" y2="69.2" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>

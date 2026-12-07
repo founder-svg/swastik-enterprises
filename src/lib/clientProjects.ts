@@ -52,12 +52,13 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Residency',
     category: 'Residential project',
     location: 'Shinay · Gujarat 370205',
-    center: [70.06238, 23.03368],
+    // Centre/rotation calibrated against satellite boundary & Mathak-Shinay Road frontage.
+    center: [70.062175, 23.033689],
     mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
     summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
-    cadPreview: { asset: 'cad-previews/riva-residency.svg', widthMeters: 82, heightMeters: 168, rotationDeg: -22 },
+    cadPreview: { asset: 'cad-previews/riva-residency.svg', widthMeters: 82, heightMeters: 168, rotationDeg: -13 },
     nearbyFallback: [
-      { id: 'residency-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0626903, 23.0329594], distanceMeters: 13 },
+      { id: 'residency-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0626903, 23.0329594], distanceMeters: 97 },
       { id: 'residency-podar-school', name: 'Podar International School Gandhidham', category: 'School', coordinates: [70.0613125, 23.0372392], distanceMeters: 484 },
       { id: 'residency-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 607 },
     ],
@@ -67,14 +68,15 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Farms',
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
-    center: [70.03548, 22.99792],
+    // Centre/rotation calibrated against the graded internal road grid on satellite.
+    center: [70.035948, 22.997015],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
-    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -22 },
+    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -9 },
     nearbyFallback: [
-      { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 111 },
-      { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4718 },
+      { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 327 },
+      { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4827 },
     ],
   },
 ];
