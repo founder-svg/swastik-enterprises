@@ -68,15 +68,15 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Farms',
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
-    // Centre/rotation calibrated against the graded internal road grid on satellite.
-    center: [70.035948, 22.997015],
+    // Centre/rotation calibrated against the paved main road & graded road grid on satellite.
+    center: [70.036046, 22.997015],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
-    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -9 },
+    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -7.5 },
     nearbyFallback: [
-      { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 327 },
-      { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4827 },
+      { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 371 },
+      { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4817 },
     ],
   },
 ];
