@@ -908,6 +908,35 @@ export default function AestheticMapCanvas({
         image.src = `${import.meta.env.BASE_URL}${cadPreview.asset}`;
       }
 
+      // Site boundary outline (calibrated CAD extent) so the project parcel
+      // reads clearly against neighbouring schemes on satellite.
+      if (cadPreview && !map.getSource('site-boundary')) {
+        const corners = cadImageCoordinates(center, cadPreview);
+        const ring = [...corners, corners[0]];
+        map.addSource('site-boundary', {
+          type: 'geojson',
+          data: {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: ring },
+          } as never,
+        });
+        map.addLayer(
+          {
+            id: 'site-boundary',
+            type: 'line',
+            source: 'site-boundary',
+            paint: {
+              'line-color': '#ffffff',
+              'line-width': 2.2,
+              'line-opacity': 0.9,
+              'line-dasharray': [2.4, 1.6],
+            },
+          },
+          'plots-fill',
+        );
+      }
+
       // Apply initial URL plot focus if present
       const initialPlotId = new URLSearchParams(window.location.search).get('plot');
       if (initialPlotId) {
