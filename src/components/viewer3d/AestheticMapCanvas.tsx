@@ -90,6 +90,8 @@ type AestheticMapCanvasProps = {
   geoCorners?: GeoCorners;
   /** Admin-drawn coloured blocks (published from Admin → Map Studio), rendered as geo-referenced polygons. */
   blocks?: DrawnBlock[];
+  /** Tenant project logo (Builder Admin branding); falls back to the default Swastik logo. */
+  brandLogoUrl?: string;
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
@@ -641,6 +643,7 @@ export default function AestheticMapCanvas({
   svgPlotData,
   geoCorners,
   blocks = [],
+  brandLogoUrl,
 }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -1767,7 +1770,7 @@ export default function AestheticMapCanvas({
       {/* Top-Left Brand HUD */}
       <section className="viewer-brand-hud" aria-label="Project overview">
         <img
-          src={`${import.meta.env.BASE_URL}logo-full-hd.svg`}
+          src={brandLogoUrl || `${import.meta.env.BASE_URL}logo-full-hd.svg`}
           alt="Shreeji Estate by Swastik Enterprises"
         />
         <div>

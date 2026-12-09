@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
 import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findClientProject } from '../../lib/clientProjects';
@@ -16,11 +16,20 @@ import {
   type GeoCorners,
 } from '../../lib/geoCalibration';
 import plotDataJson from '../../lib/plotData.json';
+import {
+  fetchCloudTenant,
+  loadLocalTenant,
+  tenantCentroid,
+  type TenantProject,
+} from '../../lib/tenantStore';
+import { tenantPlotsToSvgData } from './OnboardingPage';
 
 const plotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
 
 export default function ProjectViewerPage() {
   const { slug = DEFAULT_PROJECT_SLUG } = useParams();
+  const location = useLocation();
+  const isTenantRoute = location.pathname.startsWith('/p/');
   const [inventoryVersion, setInventoryVersion] = useState(0);
 
   useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((version) => version + 1)), []);
@@ -72,6 +81,48 @@ export default function ProjectViewerPage() {
     };
   }, [slug]);
 
+  const [tenant, setTenant] = useState<TenantProject | null>(() => loadLocalTenant(slug) ?? null);
+  const [tenantChecked, setTenantChecked] = useState(false);
+
+  useEffect(() => {
+    if (!isTenantRoute) return undefined;
+    let alive = true;
+    const refreshLocal = () => {
+      const local = loadLocalTenant(slug);
+      if (local) setTenant(local);
+    };
+    refreshLocal();
+    const unsub = subscribeToGeoCalibrationChanges(refreshLocal);
+    fetchCloudTenant(slug)
+      .then((cloud) => {
+        if (!alive) return;
+        if (cloud) {
+          setTenant((prev) => {
+            if (!prev) return cloud;
+            return cloud.updatedAt >= prev.updatedAt ? { ...cloud, pin: prev.pin ?? cloud.pin } : prev;
+          });
+        }
+        setTenantChecked(true);
+      })
+      .catch(() => { if (alive) setTenantChecked(true); });
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [isTenantRoute, slug]);
+
+  const tenantCorners: GeoCorners | undefined = useMemo(() => {
+    if (tenant?.geoCorners && isValidCorners(tenant.geoCorners)) return tenant.geoCorners;
+    return geoCorners;
+  }, [tenant?.geoCorners, geoCorners]);
+
+  const tenantSvgData = useMemo<SvgProjectPlotData | undefined>(() => {
+    if (!tenant) return undefined;
+    const hidden = tenant.hiddenPlotIds?.length ? tenant.hiddenPlotIds : hiddenPlotIds;
+    const visiblePlots = tenant.plots.filter((p) => !hidden.includes(p.name));
+    return tenantPlotsToSvgData(tenant.project.name, visiblePlots);
+  }, [tenant, hiddenPlotIds]);
+
   const svgPlotData = useMemo(() => {
     const source = project ? plotData[project.slug] : plotData[slug];
     if (!source) return undefined;
@@ -83,6 +134,77 @@ export default function ProjectViewerPage() {
       plots: visible,
     };
   }, [project, slug, inventoryVersion, hiddenPlotIds]);
+
+  if (isTenantRoute) {
+    if (!tenant) {
+      return (
+        <main className="viewer-missing">
+          <div className="viewer-missing-card">
+            <span className="viewer-missing-kicker">Builder project</span>
+            <h1>{tenantChecked ? 'This project link is not live yet.' : 'Loading project…'}</h1>
+            <p>
+              {tenantChecked
+                ? 'This builder project may have been renamed or unpublished. Explore the live Swastik projects below, or create your own 3D viewer in minutes.'
+                : 'Finding the builder’s 3D map…'}
+            </p>
+            <div className="viewer-missing-links">
+              {clientProjects.map((item) => (
+                <Link key={item.slug} to={`/viewer/${item.slug}`}>
+                  <span>{item.category}</span>
+                  <strong>{item.name}</strong>
+                  <small><MapPin size={12} /> {item.location}</small>
+                </Link>
+              ))}
+            </div>
+            <div className="viewer-missing-links">
+              <Link className="viewer-missing-back" to="/onboard">Create your own project <ArrowRight size={15} /></Link>
+              <Link className="viewer-missing-back" to="/">
+                <ArrowLeft size={15} /> Back to website
+              </Link>
+            </div>
+          </div>
+        </main>
+      );
+    }
+
+    if (tenant.active === false) {
+      return (
+        <main className="viewer-missing">
+          <div className="viewer-missing-card">
+            <span className="viewer-missing-kicker">Temporarily unavailable</span>
+            <h1>{tenant.project.name} is offline right now.</h1>
+            <p>The builder has temporarily paused this project viewer. Please check back shortly, or contact the builder on WhatsApp.</p>
+            <Link className="viewer-missing-back" to="/">
+              <ArrowLeft size={15} /> Back to website
+            </Link>
+          </div>
+        </main>
+      );
+    }
+
+    const effectiveBlocks = tenant.blocks && tenant.blocks.length > 0 ? tenant.blocks : blocks;
+    const centerPoint = tenantCentroid(tenantCorners) ?? ([70.062175, 23.033689] as Coordinates);
+    const brochureDocs = tenant.media.brochure
+      ? [{ id: 'tenant-brochure', title: 'Project Brochure', fileName: tenant.media.brochure.name, format: 'PDF' as const, projectSlug: tenant.slug }]
+      : [];
+    return (
+      <AestheticMapCanvas
+        projectName={tenant.project.name}
+        projectSlug={tenant.slug}
+        center={centerPoint}
+        plots={[]}
+        locationLabel={[tenant.project.tagline, tenant.project.city].filter(Boolean).join(' · ') || tenant.project.city}
+        summary={tenant.project.summary || tenant.project.tagline || ''}
+        highlights={[`${tenant.plots.length} plots`, tenant.project.city, tenant.payment.plan ? `${tenant.payment.plan} plan` : ''].filter(Boolean)}
+        nearbyFallback={[]}
+        documents={brochureDocs}
+        svgPlotData={tenantSvgData}
+        geoCorners={tenantCorners}
+        blocks={effectiveBlocks}
+        brandLogoUrl={tenant.project.logoUrl || undefined}
+      />
+    );
+  }
 
   if (!project) {
     return (

@@ -14,6 +14,9 @@ const plotCountsBySlug: Record<string, number> = Object.fromEntries(
 
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
 const AdminApp = lazy(() => import('./admin/AdminApp'));
+const OnboardingPage = lazy(() => import('./pages/public/OnboardingPage'));
+const BuilderAdminPage = lazy(() => import('./pages/public/BuilderAdminPage'));
+const SuperAdminPage = lazy(() => import('./pages/public/SuperAdminPage'));
 const MAP_URL = clientProjects[0].mapUrl;
 const spacerUrl = 'https://spacer.land/SpDemo?status=IChCP';
 const DEFAULT_VIEWER_PATH = `/viewer/${DEFAULT_PROJECT_SLUG}`;
@@ -44,6 +47,7 @@ function SiteHeader() {
           <Link to="/plans" className={pathname === '/plans' ? 'is-active' : ''} onClick={() => setMenu(false)}>Pricing</Link>
           <Link to="/#features" className={hash === '#features' ? 'is-active' : ''} onClick={() => setMenu(false)}>Capabilities</Link>
           <Link to="/#requirements" className={hash === '#requirements' ? 'is-active' : ''} onClick={() => setMenu(false)}>Requirements</Link>
+          <Link to="/onboard" className={pathname === '/onboard' || pathname === '/create' ? 'is-active' : ''} onClick={() => setMenu(false)}>Create your project</Link>
           <Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link>
           <div className="mobile-nav-actions">
             <Link to={authed ? '/admin' : '/admin/login'} className="secondary-button" onClick={() => setMenu(false)}>
@@ -174,7 +178,7 @@ function AdminRoute() {
     <AdminApp />
   </Suspense>;
 }
-function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><Link to="/#projects">Projects</Link><Link to="/plans">Customer plans</Link><Link to="/#features">Capabilities</Link><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
+function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><Link to="/#projects">Projects</Link><Link to="/plans">Customer plans</Link><Link to="/#features">Capabilities</Link><Link to="/onboard">Create your project</Link><Link to="/super-admin">Super Admin</Link><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -201,10 +205,17 @@ function ProjectMapRoute() {
   </Suspense>;
 }
 
+function TenantRoute({ page }: { page: 'onboard' | 'builder-admin' | 'super-admin' }) {
+  const Page = page === 'onboard' ? OnboardingPage : page === 'builder-admin' ? BuilderAdminPage : SuperAdminPage;
+  return <Suspense fallback={<div role="status" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0b1220', color: '#fbbf24' }}>Loading…</div>}>
+    <Page />
+  </Suspense>;
+}
+
 function ContactActions() {
   const path = useLocation().pathname;
-  const isViewer = path.startsWith('/viewer');
-  const isAdmin = path.startsWith('/admin');
+  const isViewer = path.startsWith('/viewer') || path.startsWith('/p/');
+  const isAdmin = path.startsWith('/admin') || path.startsWith('/super-admin');
   if (isAdmin || isViewer) return null;
   return <div className="contact-actions">
     <a className="whatsapp-fab" href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
@@ -265,6 +276,11 @@ export default function AppV2() {
       <Route path="/plans" element={<PlansPage />} />
       <Route path="/viewer" element={<Navigate to={DEFAULT_VIEWER_PATH} replace />} />
       <Route path="/viewer/:slug" element={<ProjectMapRoute />} />
+      <Route path="/onboard" element={<TenantRoute page="onboard" />} />
+      <Route path="/create" element={<Navigate to="/onboard" replace />} />
+      <Route path="/p/:slug" element={<ProjectMapRoute />} />
+      <Route path="/p/:slug/admin" element={<TenantRoute page="builder-admin" />} />
+      <Route path="/super-admin" element={<TenantRoute page="super-admin" />} />
       <Route path="/admin/*" element={<AdminRoute />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

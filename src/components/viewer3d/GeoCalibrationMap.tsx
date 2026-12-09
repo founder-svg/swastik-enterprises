@@ -61,6 +61,14 @@ type GeoCalibrationMapProps = {
   cadPreview?: CadPreview;
   svgPlotData?: SvgProjectPlotData;
   onSaved?: (message: string) => void;
+  /** Starting quad (e.g. a tenant project's saved geoCorners) — used when no geo-store record exists yet. */
+  initialCorners?: GeoCorners;
+  /** Starting drawn blocks when no geo-store record exists yet. */
+  initialBlocks?: DrawnBlock[];
+  /** Live corner updates (wizard preview / tenant portal draft state). */
+  onCornersChange?: (corners: GeoCorners) => void;
+  /** Live block updates (tenant portal draft state). */
+  onBlocksChange?: (blocks: DrawnBlock[]) => void;
 };
 
 const fmtDeg = (v: number) => v.toFixed(6);
@@ -72,6 +80,10 @@ export default function GeoCalibrationMap({
   cadPreview,
   svgPlotData,
   onSaved,
+  initialCorners,
+  initialBlocks,
+  onCornersChange,
+  onBlocksChange,
 }: GeoCalibrationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -87,6 +99,7 @@ export default function GeoCalibrationMap({
   const defaultCorners = useMemo<GeoCorners>(() => {
     const saved = loadGeoCalibration(projectSlug);
     if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) return saved.corners;
+    if (initialCorners && isValidCorners(initialCorners)) return initialCorners;
     if (cadPreview?.geoCorners && isValidCorners(cadPreview.geoCorners)) return cadPreview.geoCorners;
     if (cadPreview) return cadImageCoordinates(center, cadPreview);
     return [
@@ -100,7 +113,8 @@ export default function GeoCalibrationMap({
   const [corners, setCorners] = useState<GeoCorners>(defaultCorners);
   const [blocks, setBlocks] = useState<DrawnBlock[]>(() => {
     const saved = loadGeoCalibration(projectSlug);
-    return saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
+    if (saved && isValidBlocks(saved.blocks)) return saved.blocks;
+    return initialBlocks && isValidBlocks(initialBlocks) ? initialBlocks : [];
   });
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [hiddenPlotIds, setHiddenPlotIds] = useState<string[]>(() => {
@@ -126,6 +140,16 @@ export default function GeoCalibrationMap({
 
   cornersRef.current = corners;
   rotationDegRef.current = rotationDeg;
+
+  useEffect(() => {
+    onCornersChange?.(corners);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [corners]);
+
+  useEffect(() => {
+    onBlocksChange?.(blocks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks]);
 
   const centroidOf = (cs: GeoCorners): Coordinates => [
     cs.reduce((s, c) => s + c[0], 0) / 4,
