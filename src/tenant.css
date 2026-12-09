@@ -98,3 +98,14 @@
 .tenant-badge.off { background: rgba(244,63,94,0.15); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); }
 .tenant-badge.draft { background: rgba(234,179,8,0.15); color: #fde68a; border: 1px solid rgba(234,179,8,0.45); }
 @media (max-width: 640px) { .tenant-steps li small { display: none; } .tenant-steps li { justify-content: center; } }
+
+/* --- Mobile pass: tap targets + no iOS zoom-on-focus --- */
+@media (max-width: 900px) {
+  .tenant-topbar { flex-wrap: wrap; gap: 10px; }
+  .tenant-formgrid input, .tenant-formgrid select, .tenant-field input, .tenant-field select, .tenant-field textarea,
+  .tenant-search input, .tenant-coord input, .tenant-table input, .tenant-table select { font-size: 16px; }
+  .tenant-shell .a-btn { min-height: 44px; }
+  .tenant-main { padding: 18px 14px 44px; }
+  .tenant-actions .a-btn { flex: 1 1 auto; justify-content: center; }
+  .tenant-linkcard { flex-wrap: wrap; }
+}
