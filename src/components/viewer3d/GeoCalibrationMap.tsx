@@ -444,6 +444,19 @@ export default function GeoCalibrationMap({
   }, [blocksGeoJson, blockLabelsGeoJson, draftGeoJson, mapReady]);
 
   // Drawing interactions + block picking on the demo map.
+  // Modes: (a) hold LEFT-click and drag = freehand stroke (release finishes the block);
+  //        (b) click-click points + double-click to finish (still supported);
+  //        (c) RIGHT-click removes the last draft point while drawing, cancels a bad
+  //            stroke, or deletes the drawn block under the cursor.
+  const strokeRef = useRef<{
+    active: boolean;
+    points: Coordinates[];
+    lastPx: { x: number; y: number };
+    startPx: { x: number; y: number };
+    movedPx: number;
+  }>({ active: false, points: [], lastPx: { x: 0, y: 0 }, startPx: { x: 0, y: 0 }, movedPx: 0 });
+  const suppressNextClickRef = useRef(false);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return undefined;
@@ -454,7 +467,92 @@ export default function GeoCalibrationMap({
       map.doubleClickZoom.enable();
       map.getCanvas().style.cursor = '';
     }
+
+    type Pt = { x: number; y: number };
+    const onMouseDown = (e: { point: Pt; originalEvent: MouseEvent }) => {
+      if (!drawMode || e.originalEvent.button !== 0) return;
+      strokeRef.current = {
+        active: true,
+        points: [],
+        lastPx: { x: e.point.x, y: e.point.y },
+        startPx: { x: e.point.x, y: e.point.y },
+        movedPx: 0,
+      };
+      map.dragPan.disable(); // hold-and-drag must draw, not pan the camera
+    };
+    const onMouseMove = (e: { point: Pt }) => {
+      const stroke = strokeRef.current;
+      if (!drawMode || !stroke.active) return;
+      const fromStart = Math.hypot(e.point.x - stroke.startPx.x, e.point.y - stroke.startPx.y);
+      stroke.movedPx = Math.max(stroke.movedPx, fromStart);
+      const fromLast = Math.hypot(e.point.x - stroke.lastPx.x, e.point.y - stroke.lastPx.y);
+      if (fromLast < 5) return;
+      stroke.lastPx = { x: e.point.x, y: e.point.y };
+      if (stroke.points.length === 0) {
+        const startLl = map.unproject(stroke.startPx as never);
+        stroke.points.push([startLl.lng, startLl.lat] as Coordinates);
+      }
+      const ll = map.unproject(e.point as never);
+      stroke.points.push([ll.lng, ll.lat] as Coordinates);
+      setDraftPoints([...stroke.points]);
+    };
+    const onMouseUp = (e: { point: Pt }) => {
+      const stroke = strokeRef.current;
+      if (!drawMode || !stroke.active) return;
+      stroke.active = false;
+      map.dragPan.enable();
+      if (stroke.movedPx > 14) {
+        // It was a freehand stroke, not a click: finish from the stroke points
+        // (or discard if too small) and swallow the following click event.
+        suppressNextClickRef.current = true;
+        const pts = stroke.points;
+        stroke.points = [];
+        if (pts.length >= 3) {
+          finishBlock(pts);
+        } else {
+          setDraftPoints([]);
+          setStatus('That stroke was too small to form a block — drag a bigger outline, or click point-by-point.');
+        }
+        void e;
+      }
+    };
+    const onContextMenu = (e: { point: Pt; originalEvent: MouseEvent }) => {
+      e.originalEvent.preventDefault();
+      if (drawMode) {
+        const stroke = strokeRef.current;
+        if (stroke.active) {
+          // Cancel the bad stroke in progress.
+          stroke.active = false;
+          stroke.points = [];
+          map.dragPan.enable();
+          suppressNextClickRef.current = true;
+          setDraftPoints((prev) => prev.slice(0, -1));
+          setStatus('Stroke cancelled (right-click). Click points or drag again to draw.');
+          return;
+        }
+        // Remove the last clicked point; empty draft exits drawing on next right-click.
+        setDraftPoints((prev) => {
+          const next = prev.slice(0, -1);
+          setStatus(next.length === 0 ? 'Draft cleared by right-click.' : `Removed last point — ${next.length} point${next.length === 1 ? '' : 's'} left. Right-click again to delete more.`);
+          return next;
+        });
+        return;
+      }
+      // Not drawing: right-click deletes the drawn block under the cursor.
+      if (!map.getLayer('cal-blocks-fill')) return;
+      const feats = map.queryRenderedFeatures(e.point as never, { layers: ['cal-blocks-fill'] });
+      const hit = feats.find((f) => typeof f.properties?.id === 'string');
+      if (hit) {
+        suppressNextClickRef.current = true;
+        deleteBlock(String(hit.properties.id));
+      }
+    };
+
     const onMapClick = (e: { lngLat: { lng: number; lat: number }; point: { x: number; y: number } }) => {
+      if (suppressNextClickRef.current) {
+        suppressNextClickRef.current = false;
+        return;
+      }
       if (drawMode) {
         setDraftPoints((prev) => [...prev, [e.lngLat.lng, e.lngLat.lat] as Coordinates]);
         return;
@@ -494,11 +592,21 @@ export default function GeoCalibrationMap({
     const onMoveStart = () => setPopup(null);
     map.on('click', onMapClick);
     map.on('movestart', onMoveStart);
+    map.on('mousedown', onMouseDown as never);
+    map.on('mousemove', onMouseMove as never);
+    map.on('mouseup', onMouseUp as never);
+    map.on('contextmenu', onContextMenu as never);
     if (drawMode) map.on('dblclick', onDblClick);
     return () => {
       map.off('click', onMapClick);
       map.off('movestart', onMoveStart);
+      map.off('mousedown', onMouseDown as never);
+      map.off('mousemove', onMouseMove as never);
+      map.off('mouseup', onMouseUp as never);
+      map.off('contextmenu', onContextMenu as never);
       if (drawMode) map.off('dblclick', onDblClick);
+      strokeRef.current.active = false;
+      map.dragPan.enable();
       map.doubleClickZoom.enable();
       map.getCanvas().style.cursor = '';
     };
@@ -880,7 +988,7 @@ export default function GeoCalibrationMap({
         <div ref={containerRef} className="geo-cal-map" aria-label={`${projectName} geo calibration satellite map`} />
         <div className="geo-cal-map-hint">
           <Crosshair size={13} aria-hidden="true" />
-          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Click any coloured block/plot for Edit / Delete options. Roads &amp; plots warp live.</span>
+          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Click any coloured block/plot for Edit / Delete. In Draw mode: hold left-click &amp; drag to draw freehand, right-click removes last point / cancels stroke.</span>
         </div>
 
         {popup && popup.kind === 'block' && popupBlock && (
@@ -1069,7 +1177,7 @@ export default function GeoCalibrationMap({
                 onClick={() => {
                   setDrawMode(true);
                   setDraftPoints([]);
-                  setStatus('Drawing mode: click points on the satellite to outline a block, then double-click (or Finish Block).');
+                  setStatus('Drawing mode: HOLD left-click and drag on the map to draw a block freehand — release to finish. Or click point-by-point and double-click. RIGHT-click removes the last point (or cancels a bad stroke).');
                 }}
               >
                 <Plus size={14} aria-hidden="true" /> Draw New Block
@@ -1167,7 +1275,7 @@ export default function GeoCalibrationMap({
               ))}
             </div>
           ) : (
-            <p className="geo-cal-note">No blocks drawn yet. Press “Draw New Block”, click around any land parcel on the satellite, double-click to close it, pick its colour — then Save Alignment to publish it to the live website map.</p>
+            <p className="geo-cal-note">No blocks drawn yet. Press “Draw New Block”, then <strong>hold left-click and drag</strong> around any land parcel to draw it freehand (release to finish) — or click point-by-point and double-click. Wrong shape? <strong>Right-click</strong> removes the last point, and right-clicking a finished block deletes it. Pick its colour, then Save Alignment to publish it to the live website map.</p>
           )}
 
           {hiddenPlotIds.length > 0 && (
