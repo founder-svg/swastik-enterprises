@@ -55,6 +55,12 @@ export default function GeoCalibrationMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Array<Marker | null>>([]);
+  const moveMarkerRef = useRef<Marker | null>(null);
+  const rotateMarkerRef = useRef<Marker | null>(null);
+  const handleAngleRef = useRef(Math.PI / 2); // math angle (rad) of rotate handle around centroid; PI/2 = north
+  const prevMoveRef = useRef<{ lng: number; lat: number } | null>(null);
+  const draggingRotateRef = useRef(false);
+  const rotationDegRef = useRef(0);
   const cornersRef = useRef<GeoCorners | null>(null);
 
   const defaultCorners = useMemo<GeoCorners>(() => {
@@ -78,6 +84,12 @@ export default function GeoCalibrationMap({
   const [mapReady, setMapReady] = useState(false);
 
   cornersRef.current = corners;
+  rotationDegRef.current = rotationDeg;
+
+  const centroidOf = (cs: GeoCorners): Coordinates => [
+    cs.reduce((s, c) => s + c[0], 0) / 4,
+    cs.reduce((s, c) => s + c[1], 0) / 4,
+  ];
 
   // Cloud calibration (if a Super Admin previously saved one) wins on load.
   useEffect(() => {
@@ -105,7 +117,8 @@ export default function GeoCalibrationMap({
   const labelGeoJson = useMemo(() => plotCentroidsFeatureCollection(normalizedPlots), [normalizedPlots]);
   const boundaryGeoJson = useMemo(() => siteBoundaryFeature(corners), [corners]);
 
-  // Keep draggable markers glued to programmatically changed corners (nudges).
+  // Keep draggable markers glued to programmatically changed corners (nudges),
+  // and ride the move/rotate handles along with the layout.
   useEffect(() => {
     corners.forEach(([lng, lat], i) => {
       const marker = markersRef.current[i];
@@ -115,6 +128,30 @@ export default function GeoCalibrationMap({
         marker.setLngLat([lng, lat]);
       }
     });
+    const mLng = 111320 * Math.cos((corners[0][1] * Math.PI) / 180);
+    const centroid = centroidOf(corners);
+    const moveMarker = moveMarkerRef.current;
+    if (moveMarker) {
+      const cur = moveMarker.getLngLat();
+      if (Math.abs(cur.lng - centroid[0]) > 1e-9 || Math.abs(cur.lat - centroid[1]) > 1e-9) {
+        moveMarker.setLngLat(centroid);
+      }
+    }
+    const rotateMarker = rotateMarkerRef.current;
+    if (rotateMarker && !draggingRotateRef.current) {
+      const avgDistM =
+        corners.reduce((s, [lng, lat]) => s + Math.hypot((lng - centroid[0]) * mLng, (lat - centroid[1]) * 110540), 0) / 4;
+      const distM = avgDistM * 0.62;
+      const ang = handleAngleRef.current;
+      const pos: Coordinates = [
+        centroid[0] + (Math.cos(ang) * distM) / mLng,
+        centroid[1] + (Math.sin(ang) * distM) / 110540,
+      ];
+      const cur = rotateMarker.getLngLat();
+      if (Math.abs(cur.lng - pos[0]) > 1e-9 || Math.abs(cur.lat - pos[1]) > 1e-9) {
+        rotateMarker.setLngLat(pos);
+      }
+    }
   }, [corners]);
 
   // Live-warp the vector layers whenever any corner moves.
@@ -243,12 +280,96 @@ export default function GeoCalibrationMap({
         });
         return marker;
       });
+
+      // Centre MOVE handle: drag it and the whole layout translates with it.
+      const startCentroid = centroidOf(startCorners);
+      const moveEl = document.createElement('button');
+      moveEl.type = 'button';
+      moveEl.className = 'geo-cal-marker geo-cal-move';
+      moveEl.textContent = '✥';
+      moveEl.title = 'Drag to move the whole layout (boundary, roads & plots)';
+      moveEl.setAttribute('aria-label', 'Drag to move the whole layout position');
+      const moveMarker = new Marker({ element: moveEl, draggable: true })
+        .setLngLat(startCentroid)
+        .addTo(map);
+      moveMarkerRef.current = moveMarker;
+      moveMarker.on('dragstart', () => {
+        const c = centroidOf(cornersRef.current ?? startCorners);
+        prevMoveRef.current = { lng: c[0], lat: c[1] };
+      });
+      moveMarker.on('drag', () => {
+        const ll = moveMarker.getLngLat();
+        const prev = prevMoveRef.current;
+        if (!prev) return;
+        const dLng = ll.lng - prev.lng;
+        const dLat = ll.lat - prev.lat;
+        if (dLng === 0 && dLat === 0) return;
+        prevMoveRef.current = { lng: ll.lng, lat: ll.lat };
+        setCorners((prevCorners) => translateCorners(prevCorners, dLng, dLat));
+      });
+      moveMarker.on('dragend', () => {
+        prevMoveRef.current = null;
+        setStatus('Layout moved by dragging the ✥ centre handle.');
+      });
+
+      // ROTATE handle: drag it around the centre and the layout rotates.
+      const mLng0 = 111320 * Math.cos((startCentroid[1] * Math.PI) / 180);
+      const avgDist0 =
+        startCorners.reduce(
+          (s, [lng, lat]) => s + Math.hypot((lng - startCentroid[0]) * mLng0, (lat - startCentroid[1]) * 110540),
+          0,
+        ) / 4;
+      const rotateDist0 = avgDist0 * 0.62;
+      const rotateStart: Coordinates = [
+        startCentroid[0] + (Math.cos(handleAngleRef.current) * rotateDist0) / mLng0,
+        startCentroid[1] + (Math.sin(handleAngleRef.current) * rotateDist0) / 110540,
+      ];
+      const rotateEl = document.createElement('button');
+      rotateEl.type = 'button';
+      rotateEl.className = 'geo-cal-marker geo-cal-rotate-handle';
+      rotateEl.textContent = '⟳';
+      rotateEl.title = 'Drag around the centre to rotate the whole layout';
+      rotateEl.setAttribute('aria-label', 'Drag to rotate the layout around its centre');
+      const rotateMarker = new Marker({ element: rotateEl, draggable: true })
+        .setLngLat(rotateStart)
+        .addTo(map);
+      rotateMarkerRef.current = rotateMarker;
+      const wrap180 = (d: number) => {
+        let x = d;
+        while (x > 180) x -= 360;
+        while (x < -180) x += 360;
+        return x;
+      };
+      rotateMarker.on('dragstart', () => {
+        draggingRotateRef.current = true;
+      });
+      rotateMarker.on('drag', () => {
+        const ll = rotateMarker.getLngLat();
+        const c = centroidOf(cornersRef.current ?? startCorners);
+        const vx = (ll.lng - c[0]) * (111320 * Math.cos((c[1] * Math.PI) / 180));
+        const vy = (ll.lat - c[1]) * 110540;
+        if (Math.hypot(vx, vy) < 1) return;
+        const ang = Math.atan2(vy, vx);
+        const deltaMathDeg = wrap180(((ang - handleAngleRef.current) * 180) / Math.PI);
+        const clockwiseDeg = -deltaMathDeg; // rotateCorners() is clockwise-positive on a north-up map
+        handleAngleRef.current = ang;
+        if (Math.abs(clockwiseDeg) < 0.005) return;
+        setRotationDeg((prev) => Math.round((prev + clockwiseDeg) * 100) / 100);
+        setCorners((prevCorners) => rotateCorners(prevCorners, clockwiseDeg));
+      });
+      rotateMarker.on('dragend', () => {
+        draggingRotateRef.current = false;
+        setStatus(`Layout rotated by dragging ⟳ — total rotation ${rotationDegRef.current.toFixed(2)}°.`);
+      });
+
       map.fitBounds(cornersBounds(startCorners), { padding: 90, maxZoom: 20, duration: 0 });
       setMapReady(true);
     });
 
     return () => {
       markersRef.current = [];
+      moveMarkerRef.current = null;
+      rotateMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -262,12 +383,14 @@ export default function GeoCalibrationMap({
 
   const nudge = (dLng: number, dLat: number) => applyCorners(translateCorners(corners, dLng, dLat));
   const rotateBy = (deg: number) => {
+    handleAngleRef.current -= (deg * Math.PI) / 180;
     setRotationDeg((prev) => Math.round((prev + deg) * 100) / 100);
     applyCorners(rotateCorners(corners, deg), `Rotated ${deg > 0 ? '+' : ''}${deg.toFixed(2)}°.`);
   };
   const handleRotationSlider = (value: number) => {
     const delta = Math.round((value - rotationDeg) * 100) / 100;
     if (delta === 0) return;
+    handleAngleRef.current -= (delta * Math.PI) / 180;
     setRotationDeg(value);
     applyCorners(rotateCorners(corners, delta), `Layout rotation ${value > 0 ? '+' : ''}${value.toFixed(2)}°.`);
   };
@@ -284,6 +407,7 @@ export default function GeoCalibrationMap({
           : defaultCorners;
     applyCorners(next, 'Reset to calibrated / auto-fitted quad.');
     setRotationDeg(0);
+    handleAngleRef.current = Math.PI / 2;
     const map = mapRef.current;
     if (map) map.fitBounds(cornersBounds(next), { padding: 90, maxZoom: 20, duration: 500 });
   };
@@ -339,7 +463,7 @@ export default function GeoCalibrationMap({
         <div ref={containerRef} className="geo-cal-map" aria-label={`${projectName} geo calibration satellite map`} />
         <div className="geo-cal-map-hint">
           <Crosshair size={13} aria-hidden="true" />
-          <span>Drag TL · TR · BR · BL onto the real compound corners on satellite. Roads &amp; plots warp live.</span>
+          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Roads &amp; plots warp live.</span>
         </div>
       </div>
 

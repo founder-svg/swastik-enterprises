@@ -975,3 +975,8 @@ select.a-control option { background: #222124; color: #f5f1ed; }
 .geo-cal-rotate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .geo-cal-rot-slider { flex: 1 1 200px; min-width: 160px; accent-color: #ea580c; height: 28px; cursor: ew-resize; }
 .geo-cal-rot-value { font-family: ui-monospace, monospace; font-weight: 700; font-size: 13px; color: #0f172a; min-width: 68px; text-align: center; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 5px 8px; }
+
+/* --- Drag handles: move centre + rotate --- */
+.geo-cal-move { background: #2563eb !important; width: 42px; height: 42px; font-size: 17px; }
+.geo-cal-rotate-handle { background: #7c3aed !important; width: 42px; height: 42px; font-size: 19px; }
+.geo-cal-move:active, .geo-cal-rotate-handle:active { cursor: grabbing; }
