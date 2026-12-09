@@ -39,6 +39,7 @@ import {
 } from '../../lib/autoDetectArea';
 import { whatsappUrl } from '../../lib/contact';
 import { clientProjects } from '../../lib/clientProjects';
+import type { GeoCorners } from '../../lib/geoCalibration';
 import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
 import PlotFilterSheet from './PlotFilterSheet';
 import PlotInspectorCard from './PlotInspectorCard';
@@ -56,6 +57,7 @@ import {
   NormalizedPlot,
   plotCentroidsFeatureCollection,
   plotsToFeatureCollection,
+  siteBoundaryFeature,
   PlotStatus,
   STATUS_COLORS,
   STATUS_ORDER,
@@ -79,9 +81,11 @@ type AestheticMapCanvasProps = {
   cadPreview?: CadPreview;
   documents?: ClientDocument[];
   svgPlotData?: SvgProjectPlotData;
+  /** Super Admin calibrated WGS84 corner quad [TL, TR, BR, BL]; wins over the auto-fitted CAD rectangle. */
+  geoCorners?: GeoCorners;
 };
 
-type MarkerPosition = { place: NearbyPlace; left: number; top: number };
+type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
 type HoverPreview = { plot: NormalizedPlot; x: number; y: number };
 type ActivePanel = 'search' | 'filters' | 'info' | 'layers' | 'gallery' | 'documents' | null;
 
@@ -276,11 +280,14 @@ const buildMapStyle = (
       id: 'plot-labels',
       type: 'symbol',
       source: 'plot-centroids',
+      // Declutter: parcel labels only appear once parcels are large on screen.
+      minzoom: 16.2,
       layout: {
         'text-field': ['get', 'id'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 15, 9.5, 17, 11.5, 19.5, 14],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 16.2, 9, 18, 11.5, 19.5, 14],
         'text-allow-overlap': false,
+        'text-ignore-placement': false,
         'text-padding': 3,
       },
       paint: {
@@ -440,6 +447,7 @@ const addMapContext = (map: MapLibreMap) => {
 type FitProjectOptions = {
   center: Coordinates;
   cadPreview?: CadPreview;
+  geoCorners?: GeoCorners;
   plots: NormalizedPlot[];
   is3d: boolean;
   animate: boolean;
@@ -447,7 +455,7 @@ type FitProjectOptions = {
 };
 
 const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
-  const { center, cadPreview, plots, is3d, animate, reducedMotion } = options;
+  const { center, cadPreview, geoCorners, plots, is3d, animate, reducedMotion } = options;
   const compact = window.innerWidth <= 720;
   const duration = animate && !reducedMotion ? 750 : 0;
   const padding = compact
@@ -498,8 +506,8 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
     return;
   }
 
-  if (cadPreview) {
-    const corners = cadImageCoordinates(center, cadPreview);
+  if (cadPreview || geoCorners) {
+    const corners = geoCorners ?? cadImageCoordinates(center, cadPreview!);
     let west = Infinity;
     let south = Infinity;
     let east = -Infinity;
@@ -511,7 +519,7 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
       north = Math.max(north, lat);
     }
     // Long, narrow farm layouts read better when their long axis is horizontal.
-    const rotateForWidth = cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1;
+    const rotateForWidth = cadPreview ? cadPreview.heightMeters / Math.max(cadPreview.widthMeters, 1) >= 2.1 : false;
     const bearing = rotateForWidth ? 90 : 0;
     map.fitBounds([[west, south], [east, north]], {
       padding,
@@ -545,6 +553,7 @@ export default function AestheticMapCanvas({
   cadPreview,
   documents = [],
   svgPlotData,
+  geoCorners,
 }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -594,8 +603,15 @@ export default function AestheticMapCanvas({
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const normalizedPlots = useMemo(
-    () => buildNormalizedPlots(plots, center, svgPlotData, cadPreview),
-    [plots, center, svgPlotData, cadPreview],
+    () => buildNormalizedPlots(plots, center, svgPlotData, cadPreview, geoCorners),
+    [plots, center, svgPlotData, cadPreview, geoCorners],
+  );
+
+  // Single source of truth for the site quad: saved calibration if present,
+  // otherwise the legacy auto-fitted CAD rectangle around the project centre.
+  const effectiveCorners = useMemo<GeoCorners | undefined>(
+    () => geoCorners ?? (cadPreview ? cadImageCoordinates(center, cadPreview) : undefined),
+    [geoCorners, cadPreview, center],
   );
 
   const plotByFeatureId = useMemo(() => {
@@ -708,10 +724,16 @@ export default function AestheticMapCanvas({
   const updateMarkers = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
+    const compact = typeof window !== 'undefined' && window.innerWidth <= 720;
     setMarkerPositions(
       placesRef.current.map((place) => {
         const point = map.project(place.coordinates);
-        return { place, left: point.x, top: point.y };
+        // Keep floating callouts clear of the top project header card:
+        // desktop HUD occupies ~x<450/y<92, mobile HUD + compass ~x<340/y<52 and x<110/y<104.
+        const underHud = compact
+          ? (point.y < 54 && point.x < 350) || (point.y < 104 && point.x < 112)
+          : point.y < 92 && point.x < 455;
+        return { place, left: point.x, top: point.y, underHud };
       }),
     );
     setBearing(map.getBearing());
@@ -865,6 +887,7 @@ export default function AestheticMapCanvas({
       fitProjectExtent(map, {
         center,
         cadPreview,
+        geoCorners: effectiveCorners,
         plots: normalizedPlots,
         is3d,
         animate: false,
@@ -890,7 +913,9 @@ export default function AestheticMapCanvas({
           map.addSource('cad-layout', {
             type: 'canvas',
             canvas,
-            coordinates: cadImageCoordinates(center, cadPreview),
+            // Geo-referenced: the CAD raster (roads, amenities, boundary art)
+            // is warped onto the same calibrated WGS84 quad as the parcels.
+            coordinates: effectiveCorners ?? cadImageCoordinates(center, cadPreview),
             animate: false,
           });
           map.addLayer(
@@ -908,19 +933,25 @@ export default function AestheticMapCanvas({
         image.src = `${import.meta.env.BASE_URL}${cadPreview.asset}`;
       }
 
-      // Site boundary outline (calibrated CAD extent) so the project parcel
+      // Site boundary outline (calibrated WGS84 quad) so the project parcel
       // reads clearly against neighbouring schemes on satellite.
-      if (cadPreview && !map.getSource('site-boundary')) {
-        const corners = cadImageCoordinates(center, cadPreview);
-        const ring = [...corners, corners[0]];
+      if (effectiveCorners && !map.getSource('site-boundary')) {
         map.addSource('site-boundary', {
           type: 'geojson',
-          data: {
-            type: 'Feature',
-            properties: {},
-            geometry: { type: 'LineString', coordinates: ring },
-          } as never,
+          data: siteBoundaryFeature(effectiveCorners) as never,
         });
+        map.addLayer(
+          {
+            id: 'site-boundary-fill',
+            type: 'fill',
+            source: 'site-boundary',
+            paint: {
+              'fill-color': '#ffffff',
+              'fill-opacity': 0.05,
+            },
+          },
+          'plots-fill',
+        );
         map.addLayer(
           {
             id: 'site-boundary',
@@ -929,7 +960,7 @@ export default function AestheticMapCanvas({
             paint: {
               'line-color': '#ffffff',
               'line-width': 2.2,
-              'line-opacity': 0.9,
+              'line-opacity': 0.95,
               'line-dasharray': [2.4, 1.6],
             },
           },
@@ -982,6 +1013,9 @@ export default function AestheticMapCanvas({
     map.on('error', onError);
     map.on('move', onMove);
     map.on('rotate', onMove);
+    map.on('zoom', onMove);
+    map.on('pitch', onMove);
+    map.on('moveend', onMove);
     map.on('mousemove', 'plots-fill', onMouseMove);
     map.on('mouseleave', 'plots-fill', clearHover);
     map.on('click', onClick);
@@ -1222,6 +1256,7 @@ export default function AestheticMapCanvas({
     fitProjectExtent(map, {
       center,
       cadPreview,
+      geoCorners: effectiveCorners,
       plots: normalizedPlots,
       is3d,
       animate: true,
@@ -1578,11 +1613,11 @@ export default function AestheticMapCanvas({
 
       {/* Nearby POIs */}
       {showNearby &&
-        markerPositions.map(({ place, left, top }) => (
+        markerPositions.map(({ place, left, top, underHud }) => (
           <button
             type="button"
             key={place.id}
-            className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''} ${selectedPlot ? 'muted-poi' : ''}`}
+            className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''} ${selectedPlot ? 'muted-poi' : ''} ${underHud ? 'poi-under-hud' : ''}`}
             style={{ left, top }}
             onClick={() => selectNearbyPlace(place)}
             aria-label={`${place.name}, ${place.category}, ${formatDistance(place.distanceMeters)} away`}

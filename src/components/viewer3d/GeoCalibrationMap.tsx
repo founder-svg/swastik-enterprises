@@ -1,0 +1,418 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Map as MapLibreMap, Marker, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
+import { Crosshair, Download, MoveDiagonal, RotateCw, Save, ZoomIn, ZoomOut } from 'lucide-react';
+import type { Coordinates } from '../../lib/autoDetectArea';
+import type { CadPreview } from '../../lib/clientProjects';
+import {
+  cornersBounds,
+  fetchGeoCalibrationFromSupabase,
+  isValidCorners,
+  loadGeoCalibration,
+  rotateCorners,
+  saveGeoCalibration,
+  scaleCorners,
+  skewCorners,
+  translateCorners,
+  type GeoCorners,
+} from '../../lib/geoCalibration';
+import {
+  buildNormalizedPlots,
+  buildProjectGeoJson,
+  cadImageCoordinates,
+  plotCentroidsFeatureCollection,
+  plotsToFeatureCollection,
+  siteBoundaryFeature,
+  STATUS_COLORS,
+  type SvgProjectPlotData,
+} from './plotGeometry';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+const mapWorkerUrl = `${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`;
+setWorkerUrl(mapWorkerUrl);
+
+const CORNER_LABELS = ['TL — Top-Left', 'TR — Top-Right', 'BR — Bottom-Right', 'BL — Bottom-Left'] as const;
+
+type GeoCalibrationMapProps = {
+  projectSlug: string;
+  projectName: string;
+  center: Coordinates;
+  cadPreview?: CadPreview;
+  svgPlotData?: SvgProjectPlotData;
+  onSaved?: (message: string) => void;
+};
+
+const fmtDeg = (v: number) => v.toFixed(6);
+
+export default function GeoCalibrationMap({
+  projectSlug,
+  projectName,
+  center,
+  cadPreview,
+  svgPlotData,
+  onSaved,
+}: GeoCalibrationMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markersRef = useRef<Array<Marker | null>>([]);
+  const cornersRef = useRef<GeoCorners | null>(null);
+
+  const defaultCorners = useMemo<GeoCorners>(() => {
+    const saved = loadGeoCalibration(projectSlug);
+    if (saved && isValidCorners(saved.corners)) return saved.corners;
+    if (cadPreview) return cadImageCoordinates(center, cadPreview);
+    return [
+      [center[0] - 0.001, center[1] + 0.001],
+      [center[0] + 0.001, center[1] + 0.001],
+      [center[0] + 0.001, center[1] - 0.001],
+      [center[0] - 0.001, center[1] - 0.001],
+    ];
+  }, [projectSlug, center, cadPreview]);
+
+  const [corners, setCorners] = useState<GeoCorners>(defaultCorners);
+  const [step, setStep] = useState(0.000001);
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+
+  cornersRef.current = corners;
+
+  // Cloud calibration (if a Super Admin previously saved one) wins on load.
+  useEffect(() => {
+    let alive = true;
+    fetchGeoCalibrationFromSupabase(projectSlug).then((cloud) => {
+      if (alive && cloud && isValidCorners(cloud.corners)) {
+        setCorners(cloud.corners);
+        setStatus('Loaded saved alignment from Supabase.');
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [projectSlug]);
+
+  const normalizedPlots = useMemo(
+    () => buildNormalizedPlots([], center, svgPlotData, cadPreview, corners),
+    [center, svgPlotData, cadPreview, corners],
+  );
+
+  const parcelGeoJson = useMemo(
+    () => plotsToFeatureCollection(normalizedPlots, 'sqft'),
+    [normalizedPlots],
+  );
+  const labelGeoJson = useMemo(() => plotCentroidsFeatureCollection(normalizedPlots), [normalizedPlots]);
+  const boundaryGeoJson = useMemo(() => siteBoundaryFeature(corners), [corners]);
+
+  // Keep draggable markers glued to programmatically changed corners (nudges).
+  useEffect(() => {
+    corners.forEach(([lng, lat], i) => {
+      const marker = markersRef.current[i];
+      if (!marker) return;
+      const current = marker.getLngLat();
+      if (Math.abs(current.lng - lng) > 1e-9 || Math.abs(current.lat - lat) > 1e-9) {
+        marker.setLngLat([lng, lat]);
+      }
+    });
+  }, [corners]);
+
+  // Live-warp the vector layers whenever any corner moves.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    (map.getSource('cal-parcels') as { setData?: (d: unknown) => void } | undefined)?.setData?.(parcelGeoJson);
+    (map.getSource('cal-labels') as { setData?: (d: unknown) => void } | undefined)?.setData?.(labelGeoJson);
+    (map.getSource('cal-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(boundaryGeoJson);
+  }, [parcelGeoJson, labelGeoJson, boundaryGeoJson, mapReady]);
+
+  // Initialize the satellite calibration map (remounted per project via key).
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return undefined;
+    const style: StyleSpecification = {
+      version: 8,
+      glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+      sources: {
+        satellite: {
+          type: 'raster',
+          tiles: ['https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'],
+          tileSize: 256,
+          maxzoom: 20,
+          attribution: 'Google Satellite',
+        },
+        'cal-parcels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-boundary': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-labels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      },
+      layers: [
+        { id: 'bg', type: 'background', paint: { 'background-color': '#0f172a' } },
+        { id: 'sat', type: 'raster', source: 'satellite', paint: { 'raster-opacity': 0.96 } },
+        {
+          id: 'cal-boundary-fill',
+          type: 'fill',
+          source: 'cal-boundary',
+          paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.04 },
+        },
+        {
+          id: 'cal-parcels-fill',
+          type: 'fill',
+          source: 'cal-parcels',
+          paint: {
+            'fill-color': [
+              'match',
+              ['get', 'status'],
+              'Available',
+              STATUS_COLORS.Available.fill,
+              'Hold',
+              STATUS_COLORS.Hold.fill,
+              'Reserved',
+              STATUS_COLORS.Reserved.fill,
+              'Sold',
+              STATUS_COLORS.Sold.fill,
+              '#e7d5a8',
+            ] as never,
+            'fill-opacity': 0.55,
+          },
+        },
+        {
+          id: 'cal-parcels-line',
+          type: 'line',
+          source: 'cal-parcels',
+          paint: { 'line-color': '#ffffff', 'line-width': 1.1, 'line-opacity': 0.9 },
+        },
+        {
+          id: 'cal-boundary-line',
+          type: 'line',
+          source: 'cal-boundary',
+          paint: { 'line-color': '#ffffff', 'line-width': 2.4, 'line-opacity': 0.95, 'line-dasharray': [2.4, 1.6] },
+        },
+        {
+          id: 'cal-labels-layer',
+          type: 'symbol',
+          source: 'cal-labels',
+          minzoom: 16,
+          layout: {
+            'text-field': ['get', 'id'],
+            'text-font': ['Noto Sans Regular'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 16, 9, 19.5, 13],
+            'text-allow-overlap': false,
+            'text-ignore-placement': false,
+          },
+          paint: {
+            'text-color': '#ffffff',
+            'text-halo-color': '#0f172a',
+            'text-halo-width': 1.8,
+          },
+        },
+      ],
+    };
+    const map = new MapLibreMap({
+      container: containerRef.current,
+      style,
+      center,
+      zoom: 17.5,
+      pitch: 0,
+      bearing: 0,
+      attributionControl: false,
+    });
+    mapRef.current = map;
+
+    const makeMarkerElement = (label: string) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'geo-cal-marker';
+      el.textContent = label;
+      el.title = `Drag ${label} onto the real compound corner`;
+      return el;
+    };
+
+    map.on('load', () => {
+      const startCorners = cornersRef.current ?? defaultCorners;
+      markersRef.current = startCorners.map(([lng, lat], i) => {
+        const short = CORNER_LABELS[i].split(' ')[0];
+        const marker = new Marker({ element: makeMarkerElement(short), draggable: true })
+          .setLngLat([lng, lat])
+          .addTo(map);
+        marker.on('drag', () => {
+          const ll = marker.getLngLat();
+          setCorners((prev) => {
+            const next = [...prev] as GeoCorners;
+            next[i] = [ll.lng, ll.lat];
+            return next;
+          });
+        });
+        return marker;
+      });
+      map.fitBounds(cornersBounds(startCorners), { padding: 90, maxZoom: 20, duration: 0 });
+      setMapReady(true);
+    });
+
+    return () => {
+      markersRef.current = [];
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const applyCorners = (next: GeoCorners, message?: string) => {
+    setCorners(next);
+    if (message) setStatus(message);
+  };
+
+  const nudge = (dLng: number, dLat: number) => applyCorners(translateCorners(corners, dLng, dLat));
+  const rotateBy = (deg: number) => applyCorners(rotateCorners(corners, deg), `Rotated ${deg > 0 ? '+' : ''}${deg.toFixed(2)}°.`);
+  const scaleBy = (factor: number) =>
+    applyCorners(scaleCorners(corners, factor, factor), `Scaled ×${factor.toFixed(3)}.`);
+  const skewBy = (amount: number) => applyCorners(skewCorners(corners, amount), `Skew ${amount > 0 ? '+' : ''}${amount.toFixed(3)}.`);
+
+  const resetToAutoFit = () => {
+    const next = cadPreview ? cadImageCoordinates(center, cadPreview) : defaultCorners;
+    applyCorners(next, 'Reset to auto-fitted CAD rectangle.');
+    const map = mapRef.current;
+    if (map) map.fitBounds(cornersBounds(next), { padding: 90, maxZoom: 20, duration: 500 });
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    setStatus('Saving alignment…');
+    try {
+      const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
+      const result = await saveGeoCalibration(projectSlug, corners, baked);
+      const message =
+        result.supabase === 'saved'
+          ? `Alignment saved to Supabase — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
+          : result.supabase === 'not-configured'
+            ? `Alignment saved locally on this device. Connect Supabase (.env) to publish it to all devices.`
+            : `Saved locally. Supabase save failed: ${result.error ?? 'unknown error'} — check the geo_calibrations table / policies.`;
+      setStatus(message);
+      onSaved?.(`Geo-alignment saved for ${projectName}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownloadBaked = () => {
+    const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
+    const blob = new Blob([JSON.stringify(baked, null, 2)], { type: 'application/geo+json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${projectSlug}-calibrated.geojson`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const updateCornerCoord = (idx: number, axis: 0 | 1, value: number) => {
+    if (!Number.isFinite(value)) return;
+    setCorners((prev) => {
+      const next = [...prev] as GeoCorners;
+      const c = [...next[idx]] as Coordinates;
+      c[axis] = value;
+      next[idx] = c;
+      return next;
+    });
+  };
+
+  return (
+    <div className="geo-cal">
+      <div className="geo-cal-mapwrap">
+        <div ref={containerRef} className="geo-cal-map" aria-label={`${projectName} geo calibration satellite map`} />
+        <div className="geo-cal-map-hint">
+          <Crosshair size={13} aria-hidden="true" />
+          <span>Drag TL · TR · BR · BL onto the real compound corners on satellite. Roads &amp; plots warp live.</span>
+        </div>
+      </div>
+
+      <div className="geo-cal-controls">
+        <div className="geo-cal-group">
+          <strong>Fine nudge (all corners)</strong>
+          <label className="geo-cal-step">
+            Step
+            <select value={String(step)} onChange={(e) => setStep(Number(e.target.value))} aria-label="Nudge step in degrees">
+              <option value="0.000001">0.000001° ≈ 0.11 m</option>
+              <option value="0.000005">0.000005° ≈ 0.55 m</option>
+              <option value="0.00001">0.00001° ≈ 1.1 m</option>
+            </select>
+          </label>
+          <div className="geo-cal-btnrow">
+            <button type="button" className="a-btn a-btn-sm" onClick={() => nudge(0, step)}>▲ North</button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => nudge(0, -step)}>▼ South</button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => nudge(-step, 0)}>◀ West</button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => nudge(step, 0)}>East ▶</button>
+          </div>
+        </div>
+
+        <div className="geo-cal-group">
+          <strong>Rotate / scale / skew</strong>
+          <div className="geo-cal-btnrow">
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(-0.05)}>
+              <RotateCw size={13} aria-hidden="true" /> −0.05°
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(0.05)}>
+              <RotateCw size={13} aria-hidden="true" /> +0.05°
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => scaleBy(0.999)}>
+              <ZoomOut size={13} aria-hidden="true" /> Scale −0.001
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => scaleBy(1.001)}>
+              <ZoomIn size={13} aria-hidden="true" /> Scale +0.001
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => skewBy(-0.001)} title="Shear west">
+              <MoveDiagonal size={13} aria-hidden="true" /> Skew −
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => skewBy(0.001)} title="Shear east">
+              <MoveDiagonal size={13} aria-hidden="true" /> Skew +
+            </button>
+          </div>
+        </div>
+
+        <div className="geo-cal-group">
+          <strong>Corner coordinates [lng, lat]</strong>
+          <div className="geo-cal-corners">
+            {corners.map(([lng, lat], i) => (
+              <div className="geo-cal-corner" key={CORNER_LABELS[i]}>
+                <span>{CORNER_LABELS[i]}</span>
+                <label>
+                  Lng
+                  <input
+                    type="number"
+                    step="0.000001"
+                    value={fmtDeg(lng)}
+                    onChange={(e) => updateCornerCoord(i, 0, Number(e.target.value))}
+                    aria-label={`${CORNER_LABELS[i]} longitude`}
+                  />
+                </label>
+                <label>
+                  Lat
+                  <input
+                    type="number"
+                    step="0.000001"
+                    value={fmtDeg(lat)}
+                    onChange={(e) => updateCornerCoord(i, 1, Number(e.target.value))}
+                    aria-label={`${CORNER_LABELS[i]} latitude`}
+                  />
+                </label>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="geo-cal-actions">
+          <button type="button" className="a-btn a-btn-sm" onClick={resetToAutoFit}>Reset to auto-fit</button>
+          <button type="button" className="a-btn a-btn-sm" onClick={handleDownloadBaked}>
+            <Download size={14} aria-hidden="true" /> Download baked GeoJSON
+          </button>
+          <button type="button" className="a-btn a-btn-primary a-btn-sm" onClick={handleSave} disabled={saving}>
+            <Save size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Save Alignment'}
+          </button>
+        </div>
+        {status && <p className="geo-cal-status" role="status">{status}</p>}
+        <p className="geo-cal-note">
+          Saving bakes the transformed [lng, lat] coordinates into the project GeoJSON in Supabase
+          (`geo_calibrations`) and locally, so Employee and Customer views load the exact calibrated
+          alignment automatically. Without Supabase env vars it saves on this device and tells you so.
+        </p>
+      </div>
+    </div>
+  );
+}

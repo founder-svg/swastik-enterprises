@@ -5,6 +5,13 @@ import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3
 import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findClientProject } from '../../lib/clientProjects';
 import type { Coordinates } from '../../lib/autoDetectArea';
 import { applyPlotStatusOverrides, subscribeToInventoryChanges } from '../../lib/plotStatusOverrides';
+import {
+  fetchGeoCalibrationFromSupabase,
+  isValidCorners,
+  loadGeoCalibration,
+  subscribeToGeoCalibrationChanges,
+  type GeoCorners,
+} from '../../lib/geoCalibration';
 import plotDataJson from '../../lib/plotData.json';
 
 const plotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
@@ -16,6 +23,29 @@ export default function ProjectViewerPage() {
   useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((version) => version + 1)), []);
 
   const project = findClientProject(slug);
+
+  // Super Admin calibrated WGS84 corner quad (local first, then Supabase).
+  const [geoCorners, setGeoCorners] = useState<GeoCorners | undefined>(() => {
+    const saved = loadGeoCalibration(slug);
+    return saved && isValidCorners(saved.corners) ? saved.corners : undefined;
+  });
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      const saved = loadGeoCalibration(slug);
+      if (saved && isValidCorners(saved.corners)) setGeoCorners(saved.corners);
+    };
+    refresh();
+    const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
+    fetchGeoCalibrationFromSupabase(slug).then((cloud) => {
+      if (alive && cloud && isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [slug]);
 
   const svgPlotData = useMemo(() => {
     const source = project ? plotData[project.slug] : plotData[slug];
@@ -73,6 +103,7 @@ export default function ProjectViewerPage() {
       cadPreview={project.cadPreview}
       documents={documents}
       svgPlotData={svgPlotData}
+      geoCorners={geoCorners}
     />
   );
 }

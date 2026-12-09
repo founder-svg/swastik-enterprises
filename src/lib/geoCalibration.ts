@@ -1,0 +1,295 @@
+// Geo-referenced calibration for CAD layouts.
+//
+// Every project layout (site boundary, roads drawn in the CAD raster, and
+// every parcel) is anchored to the ground through four true WGS84 corner
+// coordinates [lng, lat]: Top-Left, Top-Right, Bottom-Right, Bottom-Left of
+// the site boundary in drawing space. Parcel vertices are mapped from SVG /
+// CAD drawing units onto the Earth's surface with a projective homography
+// (unit square -> corner quad), so the polygons are native MapLibre GeoJSON
+// layers that stay locked to the terrain at any pan / zoom / pitch / bearing.
+//
+// Calibration is persisted per project (localStorage first, Supabase when
+// configured) so the Super Admin "Geo-Align" panel in Map Studio can pin the
+// four corners onto the real compound corners on satellite imagery and every
+// Employee / Customer view then loads the exact calibrated coordinates.
+
+import type { Coordinates } from './autoDetectArea';
+import { supabaseClient } from './supabaseClient';
+
+export type GeoCorners = [Coordinates, Coordinates, Coordinates, Coordinates]; // TL, TR, BR, BL
+
+export type GeoCalibration = {
+  corners: GeoCorners;
+  updatedAt: string;
+};
+
+const STORAGE_KEY = 'swastik_geo_calibrations_v1';
+const SYNC_CHANNEL = 'swastik_geo_calibration_sync';
+
+const METERS_PER_LAT = 110540;
+const metersPerLng = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180);
+
+// ---------------------------------------------------------------------------
+// Homography (projective warp): unit square -> corner quad in [lng, lat]
+// ---------------------------------------------------------------------------
+
+type Homography = number[]; // 3x3 row-major, h33 = 1
+
+const solveLinearSystem = (a: number[][], b: number[]): number[] | null => {
+  const n = b.length;
+  const m = a.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col += 1) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r += 1) {
+      if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+    }
+    if (Math.abs(m[pivot][col]) < 1e-12) return null;
+    if (pivot !== col) [m[col], m[pivot]] = [m[pivot], m[col]];
+    const div = m[col][col];
+    for (let j = col; j <= n; j += 1) m[col][j] /= div;
+    for (let r = 0; r < n; r += 1) {
+      if (r === col) continue;
+      const factor = m[r][col];
+      if (factor === 0) continue;
+      for (let j = col; j <= n; j += 1) m[r][j] -= factor * m[col][j];
+    }
+  }
+  return m.map((row) => row[n]);
+};
+
+/**
+ * Projective transform that maps the unit square corners
+ * (0,0) TL, (1,0) TR, (1,1) BR, (0,1) BL onto the given WGS84 corner quad.
+ * Falls back to null for a degenerate quad.
+ */
+export const homographyFromCorners = (corners: GeoCorners): Homography | null => {
+  const src: Array<[number, number]> = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  const a: number[][] = [];
+  const b: number[] = [];
+  corners.forEach(([x, y], i) => {
+    const [u, v] = src[i];
+    a.push([u, v, 1, 0, 0, 0, -u * x, -v * x]);
+    b.push(x);
+    a.push([0, 0, 0, u, v, 1, -u * y, -v * y]);
+    b.push(y);
+  });
+  const h = solveLinearSystem(a, b);
+  if (!h) return null;
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+};
+
+export const applyHomography = (h: Homography, u: number, v: number): Coordinates => {
+  const w = h[6] * u + h[7] * v + 1;
+  return [(h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w];
+};
+
+/** Map a drawing-space point (given viewBox + normalized u/v already resolved by caller) through the corner quad. */
+export const unitToGeo = (corners: GeoCorners, u: number, v: number): Coordinates => {
+  const h = homographyFromCorners(corners);
+  if (h) return applyHomography(h, u, v);
+  return [corners[0][0] + u * (corners[1][0] - corners[0][0]), corners[0][1] + v * (corners[3][1] - corners[0][1])];
+};
+
+// ---------------------------------------------------------------------------
+// Corner transforms for fine-tuning (operate in a local meters plane)
+// ---------------------------------------------------------------------------
+
+const cornersCentroid = (corners: GeoCorners): Coordinates => [
+  corners.reduce((s, c) => s + c[0], 0) / 4,
+  corners.reduce((s, c) => s + c[1], 0) / 4,
+];
+
+const transformCornersMeters = (
+  corners: GeoCorners,
+  fn: (x: number, y: number) => [number, number],
+): GeoCorners => {
+  const [clng, clat] = cornersCentroid(corners);
+  const mLng = metersPerLng(clat);
+  return corners.map(([lng, lat]) => {
+    const mx = (lng - clng) * mLng;
+    const my = (lat - clat) * METERS_PER_LAT;
+    const [nx, ny] = fn(mx, my);
+    return [clng + nx / mLng, clat + ny / METERS_PER_LAT];
+  }) as GeoCorners;
+};
+
+/** Translate every corner by Δlng / Δlat degrees (fine nudge: 1e-6° ≈ 0.11 m). */
+export const translateCorners = (corners: GeoCorners, dLng: number, dLat: number): GeoCorners =>
+  corners.map(([lng, lat]) => [lng + dLng, lat + dLat]) as GeoCorners;
+
+/** Rotate the whole quad clockwise (screen convention) around its centroid. */
+export const rotateCorners = (corners: GeoCorners, degreesClockwise: number): GeoCorners => {
+  const rad = (degreesClockwise * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return transformCornersMeters(corners, (x, y) => [x * cos + y * sin, -x * sin + y * cos]);
+};
+
+/** Scale the quad around its centroid (scaleX east-west, scaleY north-south). */
+export const scaleCorners = (corners: GeoCorners, scaleX: number, scaleY: number): GeoCorners =>
+  transformCornersMeters(corners, (x, y) => [x * scaleX, y * scaleY]);
+
+/** Shear the quad (helps non-orthorectified imagery), x' = x + skewX*y. */
+export const skewCorners = (corners: GeoCorners, skewX: number): GeoCorners =>
+  transformCornersMeters(corners, (x, y) => [x + skewX * y, y]);
+
+// ---------------------------------------------------------------------------
+// Site boundary geometry helpers
+// ---------------------------------------------------------------------------
+
+export const cornersToRing = (corners: GeoCorners): Coordinates[] => [...corners, corners[0]];
+
+export const cornersBounds = (corners: GeoCorners): [Coordinates, Coordinates] => {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const [lng, lat] of corners) {
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  return [
+    [west, south],
+    [east, north],
+  ];
+};
+
+// ---------------------------------------------------------------------------
+// Persistence: localStorage (sync, always available) + Supabase (optional)
+// ---------------------------------------------------------------------------
+
+type CalibrationRecord = Record<string, GeoCalibration>;
+
+function loadAll(): CalibrationRecord {
+  if (typeof window === 'undefined') return {};
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as CalibrationRecord;
+  } catch {
+    return {};
+  }
+}
+
+function broadcastCalibrationChange(projectSlug: string) {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(SYNC_CHANNEL);
+      channel.postMessage({ projectSlug });
+      channel.close();
+    }
+  } catch {
+    // BroadcastChannel is a progressive enhancement.
+  }
+}
+
+export function loadGeoCalibration(projectSlug: string): GeoCalibration | undefined {
+  return loadAll()[projectSlug];
+}
+
+export function saveGeoCalibrationLocal(projectSlug: string, corners: GeoCorners): GeoCalibration {
+  const record: GeoCalibration = { corners, updatedAt: new Date().toISOString() };
+  const all = loadAll();
+  all[projectSlug] = record;
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Storage can be full/blocked; the in-session calibration still applies.
+  }
+  broadcastCalibrationChange(projectSlug);
+  return record;
+}
+
+/**
+ * Saves locally (instant, sync) and, when Supabase env vars are configured,
+ * upserts the calibration + baked parcel GeoJSON to `geo_calibrations`.
+ * Never throws — returns a status describing where the alignment landed.
+ */
+export async function saveGeoCalibration(
+  projectSlug: string,
+  corners: GeoCorners,
+  bakedGeoJson?: unknown,
+): Promise<{ local: GeoCalibration; supabase: 'saved' | 'not-configured' | 'failed'; error?: string }> {
+  const local = saveGeoCalibrationLocal(projectSlug, corners);
+  if (!supabaseClient) return { local, supabase: 'not-configured' };
+  try {
+    const { error } = await supabaseClient
+      .from('geo_calibrations')
+      .upsert(
+        {
+          project_slug: projectSlug,
+          corners: corners as unknown,
+          geojson: bakedGeoJson ?? null,
+          updated_at: local.updatedAt,
+        },
+        { onConflict: 'project_slug' },
+      );
+    if (error) return { local, supabase: 'failed', error: error.message };
+    return { local, supabase: 'saved' };
+  } catch (e) {
+    return { local, supabase: 'failed', error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Fetch the cloud calibration (if any) so server-saved alignments load everywhere. */
+export async function fetchGeoCalibrationFromSupabase(projectSlug: string): Promise<GeoCalibration | undefined> {
+  if (!supabaseClient) return undefined;
+  try {
+    const { data, error } = await supabaseClient
+      .from('geo_calibrations')
+      .select('corners, updated_at')
+      .eq('project_slug', projectSlug)
+      .maybeSingle();
+    if (error || !data?.corners) return undefined;
+    const corners = data.corners as GeoCorners;
+    if (!Array.isArray(corners) || corners.length !== 4) return undefined;
+    return { corners, updatedAt: (data.updated_at as string) || new Date().toISOString() };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Subscribe to calibration changes from other tabs / components.
+ * Returns an unsubscribe function.
+ */
+export function subscribeToGeoCalibrationChanges(onChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === STORAGE_KEY) onChange();
+  };
+  window.addEventListener('storage', onStorage);
+  let channel: BroadcastChannel | undefined;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      channel = new BroadcastChannel(SYNC_CHANNEL);
+      channel.onmessage = () => onChange();
+    } catch {
+      channel = undefined;
+    }
+  }
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    channel?.close();
+  };
+}
+
+export const isValidCorners = (corners: unknown): corners is GeoCorners =>
+  Array.isArray(corners) &&
+  corners.length === 4 &&
+  corners.every(
+    (c) =>
+      Array.isArray(c) &&
+      c.length === 2 &&
+      Number.isFinite(c[0]) &&
+      Number.isFinite(c[1]) &&
+      Math.abs(c[0]) <= 180 &&
+      Math.abs(c[1]) <= 90,
+  );

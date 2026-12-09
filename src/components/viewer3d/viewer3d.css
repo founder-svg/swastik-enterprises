@@ -427,6 +427,13 @@
   opacity: 0.42;
 }
 
+/* Callout projected underneath the top project header card / compass:
+   decluttered (hidden) until the camera moves it clear of the HUD. */
+.live-poi.poi-under-hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .live-poi:hover,
 .live-poi.selected {
   border-color: #fb923c;

@@ -1,5 +1,11 @@
 import type { Coordinates } from '../../lib/autoDetectArea';
 import type { CadPreview } from '../../lib/clientProjects';
+import {
+  applyHomography,
+  cornersToRing,
+  homographyFromCorners,
+  type GeoCorners,
+} from '../../lib/geoCalibration';
 
 export type PlotStatus = 'Available' | 'Hold' | 'Reserved' | 'Sold';
 export type AreaUnit = 'sqft' | 'sqyd' | 'sqm';
@@ -117,13 +123,19 @@ export const svgToGeo = (
   svgX: number,
   svgY: number,
   viewBox: { x: number; y: number; w: number; h: number },
-  corners: [Coordinates, Coordinates, Coordinates, Coordinates],
+  corners: GeoCorners,
   invertY = true,
 ): Coordinates => {
-  const [tl, tr, br, bl] = corners;
+  // Resolve drawing point to normalized (u, v) in the unit square, then apply
+  // the true projective homography onto the WGS84 corner quad. Unlike the old
+  // bilinear lng/lat interpolation this stays exact for any pinned quad
+  // (parallelogram or warped), at every zoom/pitch/bearing.
   const u = (svgX - viewBox.x) / viewBox.w;
   const rawY = invertY ? -svgY : svgY;
   const v = (rawY - viewBox.y) / viewBox.h;
+  const h = homographyFromCorners(corners);
+  if (h) return applyHomography(h, u, v);
+  const [tl, tr, br, bl] = corners;
   const topLng = tl[0] + u * (tr[0] - tl[0]);
   const topLat = tl[1] + u * (tr[1] - tl[1]);
   const botLng = bl[0] + u * (br[0] - bl[0]);
@@ -132,6 +144,53 @@ export const svgToGeo = (
     topLng + v * (botLng - topLng),
     topLat + v * (botLat - topLat),
   ];
+};
+
+/**
+ * Visual label anchor for a parcel: the area centroid when it falls inside
+ * the polygon, otherwise the inside point farthest from the edges (pole of
+ * inaccessibility approximation on a coarse grid) so the RF-/RI- label always
+ * sits on the parcel itself.
+ */
+const pointInRing = (pt: Coordinates, ring: Coordinates[]): boolean => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const intersects = yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+};
+
+const minDistanceToRingMeters = (pt: Coordinates, ring: Coordinates[]): number => {
+  let min = Infinity;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const mx = (ring[i][0] + ring[i + 1][0]) / 2;
+    const my = (ring[i][1] + ring[i + 1][1]) / 2;
+    min = Math.min(min, distanceMetersBetween(pt, [mx, my]));
+  }
+  return min;
+};
+
+export const visualLabelPoint = (ring: Coordinates[], centroid: Coordinates, bounds: [Coordinates, Coordinates]): Coordinates => {
+  if (pointInRing(centroid, ring)) return centroid;
+  const [[west, south], [east, north]] = bounds;
+  let best: Coordinates | null = null;
+  let bestScore = -1;
+  const steps = 7;
+  for (let i = 0; i <= steps; i += 1) {
+    for (let j = 0; j <= steps; j += 1) {
+      const candidate: Coordinates = [west + ((east - west) * i) / steps, south + ((north - south) * j) / steps];
+      if (!pointInRing(candidate, ring)) continue;
+      const score = minDistanceToRingMeters(candidate, ring);
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+  }
+  return best ?? centroid;
 };
 
 export const distanceMetersBetween = (a: Coordinates, b: Coordinates): number => {
@@ -300,6 +359,7 @@ export const buildNormalizedPlots = (
   center: Coordinates,
   svgPlotData?: SvgProjectPlotData,
   cadPreview?: CadPreview,
+  geoCorners?: GeoCorners,
 ): NormalizedPlot[] => {
   if (svgPlotData) {
     const effectivePreview: CadPreview = cadPreview ?? {
@@ -307,7 +367,10 @@ export const buildNormalizedPlots = (
       widthMeters: Math.max(svgPlotData.viewBox.w, 60),
       heightMeters: Math.max(svgPlotData.viewBox.h, 60),
     };
-    const corners = cadImageCoordinates(center, effectivePreview);
+    // Geo-referenced anchoring: saved Super Admin calibration corners win;
+    // otherwise fall back to the auto-fitted CAD rectangle around the centre.
+    const corners: GeoCorners = geoCorners ?? cadImageCoordinates(center, effectivePreview);
+    const homography = homographyFromCorners(corners);
     const { viewBox } = svgPlotData;
     const sampleY = svgPlotData.plots[0]?.points[0]?.[1];
     const invertY =
@@ -316,10 +379,17 @@ export const buildNormalizedPlots = (
           -sampleY >= viewBox.y - 1 &&
           -sampleY <= viewBox.y + viewBox.h + 1
         : true;
+    const toGeo = (svgX: number, svgY: number): Coordinates => {
+      const u = (svgX - viewBox.x) / viewBox.w;
+      const rawY = invertY ? -svgY : svgY;
+      const v = (rawY - viewBox.y) / viewBox.h;
+      if (homography) return applyHomography(homography, u, v);
+      return svgToGeo(svgX, svgY, viewBox, corners, invertY);
+    };
     const normalized: NormalizedPlot[] = [];
     svgPlotData.plots.forEach((plot) => {
       if (plot.points.length < 3) return;
-      const ring = plot.points.map(([x, y]) => svgToGeo(x, y, viewBox, corners, invertY));
+      const ring = plot.points.map(([x, y]) => toGeo(x, y));
       ring.push(ring[0]);
       const { areaSqMeters, center: centroid } = polygonMetrics(ring);
       if (areaSqMeters < 0.25) return; // filter degenerate zero-area CAD artifacts
@@ -398,7 +468,7 @@ export const plotCentroidsFeatureCollection = (plots: NormalizedPlot[]) => ({
     },
     geometry: {
       type: 'Point' as const,
-      coordinates: plot.center,
+      coordinates: visualLabelPoint(plot.ring, plot.center, plot.bounds),
     },
   })),
 });
@@ -420,6 +490,46 @@ export const plotsToFeatureCollection = (plots: NormalizedPlot[], areaUnit: Area
       coordinates: [plot.ring],
     },
   })),
+});
+
+export const siteBoundaryFeature = (corners: GeoCorners) => ({
+  type: 'Feature' as const,
+  properties: { kind: 'site-boundary' },
+  geometry: {
+    type: 'Polygon' as const,
+    coordinates: [cornersToRing(corners)],
+  },
+});
+
+/**
+ * Baked, geo-referenced GeoJSON for a whole project: site boundary polygon +
+ * every parcel as a WGS84 Polygon feature. This is what "Save Alignment"
+ * persists to Supabase (`geo_calibrations.geojson`) and offers as a download.
+ */
+export const buildProjectGeoJson = (projectName: string, plots: NormalizedPlot[], corners: GeoCorners) => ({
+  type: 'FeatureCollection' as const,
+  name: projectName,
+  crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' } },
+  features: [
+    {
+      ...siteBoundaryFeature(corners),
+      properties: { kind: 'site-boundary', name: `${projectName} — site boundary` },
+    },
+    ...plots.map((plot) => ({
+      type: 'Feature' as const,
+      properties: {
+        kind: 'parcel',
+        id: plot.id,
+        status: plot.status,
+        zone: plot.zone,
+        areaSqFt: Math.round(plot.areaSqFt),
+      },
+      geometry: {
+        type: 'Polygon' as const,
+        coordinates: [plot.ring],
+      },
+    })),
+  ],
 });
 
 export const buildSelectedCadOverlay = (plot: NormalizedPlot | null) => {

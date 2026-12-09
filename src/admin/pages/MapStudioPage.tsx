@@ -7,6 +7,11 @@ import type { AdminProject } from '../store';
 import { loadLayoutMeta, getLayoutMeta, saveLayoutMeta } from '../workspace';
 import type { LayoutMeta } from '../workspace';
 import { notify } from '../ui';
+import GeoCalibrationMap from '../../components/viewer3d/GeoCalibrationMap';
+import type { SvgProjectPlotData } from '../../components/viewer3d/plotGeometry';
+import plotDataJson from '../../lib/plotData.json';
+
+const allPlotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
 
 const ACCEPTED_LAYOUTS = '.dwg,.dxf,.json,.geojson,.glb,.gltf,.pdf,.svg';
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -342,6 +347,34 @@ export default function MapStudioPage() {
             </div>
           </section>
         </div>
+
+        <section className="a-panel">
+          <div className="a-panel-head">
+            <div>
+              <h2 className="a-panel-title">Geo-Align / Map Calibration</h2>
+              <p className="a-panel-sub">
+                Super Admin only. Drag the 4 corner markers onto the real compound corners on satellite —
+                every road and plot warps live onto the ground. Save to bake the exact [lng, lat] GeoJSON
+                for all Employee and Customer views.
+              </p>
+            </div>
+          </div>
+          <div className="a-panel-body">
+            {selectedProject ? (
+              <GeoCalibrationMap
+                key={selectedProject.slug}
+                projectSlug={selectedProject.slug}
+                projectName={selectedProject.name}
+                center={selectedProject.center}
+                cadPreview={selectedProject.cadPreview}
+                svgPlotData={allPlotData[selectedProject.slug]}
+                onSaved={(message) => notify(message)}
+              />
+            ) : (
+              <p className="a-panel-sub">Select a project above to calibrate its layout.</p>
+            )}
+          </div>
+        </section>
 
         <section className="a-panel">
           <div className="a-panel-head">
