@@ -83,7 +83,7 @@ export default function GeoCalibrationMap({
     fetchGeoCalibrationFromSupabase(projectSlug).then((cloud) => {
       if (alive && cloud && isValidCorners(cloud.corners)) {
         setCorners(cloud.corners);
-        setStatus('Loaded saved alignment from Supabase.');
+        setStatus('Loaded saved alignment from cloud storage.');
       }
     });
     return () => {
@@ -283,11 +283,13 @@ export default function GeoCalibrationMap({
       const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
       const result = await saveGeoCalibration(projectSlug, corners, baked);
       const message =
-        result.supabase === 'saved'
-          ? `Alignment saved to Supabase — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
-          : result.supabase === 'not-configured'
-            ? `Alignment saved locally on this device. Connect Supabase (.env) to publish it to all devices.`
-            : `Saved locally. Supabase save failed: ${result.error ?? 'unknown error'} — check the geo_calibrations table / policies.`;
+        result.cloud === 'netlify'
+          ? `Alignment saved to Netlify Blobs — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
+          : result.cloud === 'supabase'
+            ? `Alignment saved to Supabase — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
+            : result.cloud === 'not-configured'
+              ? `Alignment saved locally on this device. Deploy the site (Netlify function) to publish it to all devices.`
+              : `Saved locally. Cloud save failed: ${result.error ?? 'unknown error'} — check the function deploy / GEO_ADMIN_PIN.`;
       setStatus(message);
       onSaved?.(`Geo-alignment saved for ${projectName}.`);
     } finally {
@@ -414,9 +416,9 @@ export default function GeoCalibrationMap({
         </div>
         {status && <p className="geo-cal-status" role="status">{status}</p>}
         <p className="geo-cal-note">
-          Saving bakes the transformed [lng, lat] coordinates into the project GeoJSON in Supabase
-          (`geo_calibrations`) and locally, so Employee and Customer views load the exact calibrated
-          alignment automatically. Without Supabase env vars it saves on this device and tells you so.
+          Saving bakes the transformed [lng, lat] coordinates into the project GeoJSON in Netlify Blobs
+          (via `/api/geo-calibrations`) and locally, so Employee and Customer views load the exact calibrated
+          alignment automatically. Optionally set the `GEO_ADMIN_PIN` env var in Netlify to PIN-protect writes.
         </p>
       </div>
     </div>

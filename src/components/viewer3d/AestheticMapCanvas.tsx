@@ -710,11 +710,13 @@ export default function AestheticMapCanvas({
       const baked = buildProjectGeoJson(projectName, displayPlots, calCorners);
       const result = await saveGeoCalibration(slug, calCorners, baked);
       const msg =
-        result.supabase === 'saved'
-          ? `Saved to Supabase — ${displayPlots.length} parcels baked to GeoJSON. All views will load this alignment.`
-          : result.supabase === 'not-configured'
-            ? 'Saved locally on this device. Connect Supabase env vars to publish the alignment to every device.'
-            : `Saved locally. Supabase save failed: ${result.error ?? 'unknown error'}`;
+        result.cloud === 'netlify'
+          ? `Saved to Netlify Blobs — ${displayPlots.length} parcels baked to GeoJSON. All views will load this alignment.`
+          : result.cloud === 'supabase'
+            ? `Saved to Supabase — ${displayPlots.length} parcels baked to GeoJSON. All views will load this alignment.`
+            : result.cloud === 'not-configured'
+              ? 'Saved locally on this device. Publish the Netlify function (deploy this site) to share the alignment to every device.'
+              : `Saved locally. Cloud save failed: ${result.error ?? 'unknown error'}`;
       setCalStatus(msg);
       setLiveAnnouncement('Calibrated coordinates saved.');
     } finally {

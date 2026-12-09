@@ -208,17 +208,95 @@ export function saveGeoCalibrationLocal(projectSlug: string, corners: GeoCorners
 }
 
 /**
- * Saves locally (instant, sync) and, when Supabase env vars are configured,
- * upserts the calibration + baked parcel GeoJSON to `geo_calibrations`.
+ * Saves locally (instant, sync), then to the cloud when available:
+ *  1. Netlify Functions + Blobs (`/api/geo-calibrations/:slug`) — primary.
+ *  2. Supabase `geo_calibrations` table — only if env vars are configured.
  * Never throws — returns a status describing where the alignment landed.
  */
+export type GeoCalibrationSaveResult = {
+  local: GeoCalibration;
+  cloud: 'netlify' | 'supabase' | 'not-configured' | 'failed';
+  error?: string;
+};
+
+const GEO_PIN_SESSION_KEY = 'swastik_geo_admin_pin';
+
+async function netlifySaveCalibration(
+  projectSlug: string,
+  corners: GeoCorners,
+  geojson: unknown,
+  updatedAt: string,
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  const attempt = async (pin: string | null) => {
+    const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(pin ? { 'x-geo-admin-pin': pin } : {}),
+      },
+      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt }),
+    });
+    return res;
+  };
+  try {
+    let storedPin: string | null = null;
+    try {
+      storedPin = sessionStorage.getItem(GEO_PIN_SESSION_KEY);
+    } catch {}
+    let res = await attempt(storedPin);
+    if (res.status === 401) {
+      const pin =
+        typeof window !== 'undefined'
+          ? window.prompt('This site’s calibration storage is PIN-protected. Enter the Geo Admin PIN:')
+          : null;
+      if (pin) {
+        try {
+          sessionStorage.setItem(GEO_PIN_SESSION_KEY, pin);
+        } catch {}
+        res = await attempt(pin);
+      }
+    }
+    const isJson = (res.headers.get('content-type') || '').includes('application/json');
+    if (!isJson) return { ok: false, status: res.status, error: 'Netlify calibration API not reachable from this environment.' };
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { ok: false, status: res.status, error: body?.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, status: res.status };
+  } catch (e) {
+    return { ok: false, status: 0, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibration | undefined> {
+  try {
+    const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`);
+    if (!res.ok) return undefined;
+    if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
+    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string };
+    if (!data?.corners) return undefined;
+    const corners = data.corners as GeoCorners;
+    if (!Array.isArray(corners) || corners.length !== 4) return undefined;
+    return { corners, updatedAt: data.updatedAt || new Date().toISOString() };
+  } catch {
+    return undefined;
+  }
+}
+
 export async function saveGeoCalibration(
   projectSlug: string,
   corners: GeoCorners,
   bakedGeoJson?: unknown,
-): Promise<{ local: GeoCalibration; supabase: 'saved' | 'not-configured' | 'failed'; error?: string }> {
+): Promise<GeoCalibrationSaveResult> {
   const local = saveGeoCalibrationLocal(projectSlug, corners);
-  if (!supabaseClient) return { local, supabase: 'not-configured' };
+
+  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt);
+  if (netlify.ok) return { local, cloud: 'netlify' };
+
+  if (!supabaseClient) {
+    // 404/405/HTML responses mean the function isn't deployed in this environment (e.g. local dev).
+    return { local, cloud: 'not-configured', error: netlify.error };
+  }
   try {
     const { error } = await supabaseClient
       .from('geo_calibrations')
@@ -231,15 +309,17 @@ export async function saveGeoCalibration(
         },
         { onConflict: 'project_slug' },
       );
-    if (error) return { local, supabase: 'failed', error: error.message };
-    return { local, supabase: 'saved' };
+    if (error) return { local, cloud: 'failed', error: error.message };
+    return { local, cloud: 'supabase' };
   } catch (e) {
-    return { local, supabase: 'failed', error: e instanceof Error ? e.message : String(e) };
+    return { local, cloud: 'failed', error: e instanceof Error ? e.message : String(e) };
   }
 }
 
-/** Fetch the cloud calibration (if any) so server-saved alignments load everywhere. */
+/** Fetch the cloud calibration (Netlify Blobs first, then Supabase) so server-saved alignments load everywhere. */
 export async function fetchGeoCalibrationFromSupabase(projectSlug: string): Promise<GeoCalibration | undefined> {
+  const netlify = await netlifyFetchCalibration(projectSlug);
+  if (netlify) return netlify;
   if (!supabaseClient) return undefined;
   try {
     const { data, error } = await supabaseClient
