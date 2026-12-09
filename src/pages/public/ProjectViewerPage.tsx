@@ -7,6 +7,7 @@ import type { Coordinates } from '../../lib/autoDetectArea';
 import { applyPlotStatusOverrides, subscribeToInventoryChanges } from '../../lib/plotStatusOverrides';
 import {
   fetchGeoCalibrationFromSupabase,
+  GEO_CORNERS_BAKED_AT,
   isValidCorners,
   loadGeoCalibration,
   subscribeToGeoCalibrationChanges,
@@ -28,7 +29,7 @@ export default function ProjectViewerPage() {
   // Falls back to the project's baked-in geoCorners (calibrated 2026-12-10).
   const [geoCorners, setGeoCorners] = useState<GeoCorners | undefined>(() => {
     const saved = loadGeoCalibration(slug);
-    if (saved && isValidCorners(saved.corners)) return saved.corners;
+    if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) return saved.corners;
     const baked = project?.cadPreview?.geoCorners;
     return baked && isValidCorners(baked) ? baked : undefined;
   });

@@ -23,6 +23,14 @@ export type GeoCalibration = {
   updatedAt: string;
 };
 
+/**
+ * When the baked-in project quads (clientProjects.ts geoCorners) were last
+ * re-calibrated against satellite imagery. Browser-local saves older than
+ * this are ignored in favour of the baked quads, so a stale experimental
+ * calibration can never permanently override a newer baked alignment.
+ */
+export const GEO_CORNERS_BAKED_AT = '2026-12-10T00:00:00.000Z';
+
 const STORAGE_KEY = 'swastik_geo_calibrations_v1';
 const SYNC_CHANNEL = 'swastik_geo_calibration_sync';
 

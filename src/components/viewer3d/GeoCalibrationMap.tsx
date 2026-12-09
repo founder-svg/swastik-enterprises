@@ -6,6 +6,7 @@ import type { CadPreview } from '../../lib/clientProjects';
 import {
   cornersBounds,
   fetchGeoCalibrationFromSupabase,
+  GEO_CORNERS_BAKED_AT,
   isValidCorners,
   loadGeoCalibration,
   rotateCorners,
@@ -58,7 +59,7 @@ export default function GeoCalibrationMap({
 
   const defaultCorners = useMemo<GeoCorners>(() => {
     const saved = loadGeoCalibration(projectSlug);
-    if (saved && isValidCorners(saved.corners)) return saved.corners;
+    if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) return saved.corners;
     if (cadPreview?.geoCorners && isValidCorners(cadPreview.geoCorners)) return cadPreview.geoCorners;
     if (cadPreview) return cadImageCoordinates(center, cadPreview);
     return [

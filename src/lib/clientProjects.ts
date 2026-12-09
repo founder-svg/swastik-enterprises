@@ -69,10 +69,10 @@ export const clientProjects: ClientProject[] = [
       rotationDeg: -13,
       // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
       geoCorners: [
-        [70.0614605, 23.0344311],
-        [70.0624797, 23.0345063],
-        [70.0624984, 23.0329136],
-        [70.0617084, 23.0328539],
+        [70.0614013, 23.0344128],
+        [70.0624051, 23.0345047],
+        [70.062454, 23.0329172],
+        [70.061662, 23.0328405],
       ],
     },
     nearbyFallback: [
@@ -98,8 +98,8 @@ export const clientProjects: ClientProject[] = [
       rotationDeg: -7.5,
       // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
       geoCorners: [
-        [70.0345749, 22.9990886],
-        [70.0372303, 22.9993108],
+        [70.0345749, 22.9989256],
+        [70.0372303, 22.9991478],
         [70.0376058, 22.9949406],
         [70.0346285, 22.994595],
       ],
