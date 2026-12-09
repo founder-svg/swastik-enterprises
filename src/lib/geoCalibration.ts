@@ -23,6 +23,8 @@ export type GeoCalibration = {
   updatedAt: string;
   /** Admin-drawn coloured blocks ([lng, lat] polygons) rendered on the live website viewer. */
   blocks?: DrawnBlock[];
+  /** CAD parcel ids hidden by the Super Admin (excluded from admin map, baked GeoJSON and the live viewer). */
+  hiddenPlotIds?: string[];
 };
 
 /** A freeform block polygon drawn by the Super Admin on the satellite map. */
@@ -240,12 +242,14 @@ export function saveGeoCalibrationLocal(
   projectSlug: string,
   corners: GeoCorners,
   blocks?: DrawnBlock[],
+  hiddenPlotIds?: string[],
 ): GeoCalibration {
   const existing = loadAll()[projectSlug];
   const record: GeoCalibration = {
     corners,
     updatedAt: new Date().toISOString(),
     blocks: blocks ?? existing?.blocks ?? [],
+    hiddenPlotIds: hiddenPlotIds ?? existing?.hiddenPlotIds ?? [],
   };
   const all = loadAll();
   all[projectSlug] = record;
@@ -278,6 +282,7 @@ async function netlifySaveCalibration(
   geojson: unknown,
   updatedAt: string,
   blocks?: DrawnBlock[],
+  hiddenPlotIds?: string[],
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const attempt = async (pin: string | null) => {
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`, {
@@ -286,7 +291,7 @@ async function netlifySaveCalibration(
         'content-type': 'application/json',
         ...(pin ? { 'x-geo-admin-pin': pin } : {}),
       },
-      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt, blocks: blocks ?? [] }),
+      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt, blocks: blocks ?? [], hiddenPlotIds: hiddenPlotIds ?? [] }),
     });
     return res;
   };
@@ -325,7 +330,7 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`);
     if (!res.ok) return undefined;
     if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
-    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown };
+    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown; hiddenPlotIds?: unknown };
     if (!data?.corners) return undefined;
     const corners = data.corners as GeoCorners;
     if (!Array.isArray(corners) || corners.length !== 4) return undefined;
@@ -333,6 +338,9 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
       corners,
       updatedAt: data.updatedAt || new Date().toISOString(),
       blocks: isValidBlocks(data.blocks) ? data.blocks : [],
+      hiddenPlotIds: Array.isArray(data.hiddenPlotIds)
+        ? (data.hiddenPlotIds.filter((x) => typeof x === 'string') as string[])
+        : [],
     };
   } catch {
     return undefined;
@@ -344,10 +352,11 @@ export async function saveGeoCalibration(
   corners: GeoCorners,
   bakedGeoJson?: unknown,
   blocks?: DrawnBlock[],
+  hiddenPlotIds?: string[],
 ): Promise<GeoCalibrationSaveResult> {
-  const local = saveGeoCalibrationLocal(projectSlug, corners, blocks);
+  const local = saveGeoCalibrationLocal(projectSlug, corners, blocks, hiddenPlotIds);
 
-  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt, local.blocks);
+  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt, local.blocks, local.hiddenPlotIds);
   if (netlify.ok) return { local, cloud: 'netlify' };
 
   if (!supabaseClient) {

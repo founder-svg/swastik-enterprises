@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { Crosshair, Download, MoveDiagonal, Plus, RotateCw, Save, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Crosshair, Download, MoveDiagonal, Pencil, Plus, RotateCw, Save, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Coordinates } from '../../lib/autoDetectArea';
+import {
+  applyPlotStatusOverrides,
+  setPlotStatusOverride,
+  subscribeToInventoryChanges,
+  type StoredPlotStatus,
+} from '../../lib/plotStatusOverrides';
 import type { CadPreview } from '../../lib/clientProjects';
 import {
   cornersBounds,
@@ -97,6 +103,18 @@ export default function GeoCalibrationMap({
     return saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
   });
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [hiddenPlotIds, setHiddenPlotIds] = useState<string[]>(() => {
+    const saved = loadGeoCalibration(projectSlug);
+    return saved && Array.isArray(saved.hiddenPlotIds)
+      ? saved.hiddenPlotIds.filter((x) => typeof x === 'string')
+      : [];
+  });
+  const [inventoryVersion, setInventoryVersion] = useState(0);
+  const [popup, setPopup] = useState<
+    | { kind: 'block'; blockId: string; x: number; y: number }
+    | { kind: 'parcel'; plotId: string; x: number; y: number }
+    | null
+  >(null);
   const [drawMode, setDrawMode] = useState(false);
   const [draftPoints, setDraftPoints] = useState<Coordinates[]>([]);
   const [blockColor, setBlockColor] = useState('#22c55e');
@@ -121,6 +139,9 @@ export default function GeoCalibrationMap({
       if (alive && cloud && isValidCorners(cloud.corners)) {
         setCorners(cloud.corners);
         if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
+        if (Array.isArray(cloud.hiddenPlotIds)) {
+          setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
+        }
         setStatus('Loaded saved alignment from cloud storage.');
       }
     });
@@ -129,10 +150,23 @@ export default function GeoCalibrationMap({
     };
   }, [projectSlug]);
 
-  const normalizedPlots = useMemo(
-    () => buildNormalizedPlots([], center, svgPlotData, cadPreview, corners),
-    [center, svgPlotData, cadPreview, corners],
-  );
+  // Live inventory sync (status edits from Admin inventory / other tabs)
+  useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((v) => v + 1)), []);
+
+  const effectiveSvgPlotData = useMemo<SvgProjectPlotData | undefined>(() => {
+    if (!svgPlotData) return undefined;
+    return {
+      ...svgPlotData,
+      plots: applyPlotStatusOverrides(projectSlug, svgPlotData.plots),
+    };
+  }, [svgPlotData, projectSlug, inventoryVersion]);
+
+  const normalizedPlots = useMemo(() => {
+    const all = buildNormalizedPlots([], center, effectiveSvgPlotData, cadPreview, corners);
+    return hiddenPlotIds.length > 0 ? all.filter((p) => !hiddenPlotIds.includes(p.id)) : all;
+  }, [center, effectiveSvgPlotData, cadPreview, corners, hiddenPlotIds]);
+  const normalizedPlotsRef = useRef(normalizedPlots);
+  normalizedPlotsRef.current = normalizedPlots;
 
   const parcelGeoJson = useMemo(
     () => plotsToFeatureCollection(normalizedPlots, 'sqft'),
@@ -253,6 +287,37 @@ export default function GeoCalibrationMap({
     if (selectedBlock) updateBlock(selectedBlock.id, { color });
   };
 
+  /* --- Parcel clicks (popup actions) --- */
+  const LABEL_TO_STORED: Record<string, StoredPlotStatus> = {
+    Available: 'available',
+    Hold: 'hold',
+    Reserved: 'reserved',
+    Sold: 'sold',
+  };
+
+  const changeParcelStatus = (plotId: string, label: string) => {
+    const stored = LABEL_TO_STORED[label];
+    if (!stored) return;
+    setPlotStatusOverride(projectSlug, plotId, stored);
+    setInventoryVersion((v) => v + 1);
+    setStatus(`Plot ${plotId} set to ${label} — this status syncs to the live website viewer instantly.`);
+  };
+
+  const hideParcel = (plotId: string) => {
+    if (!window.confirm(`Hide plot ${plotId} from the map? You can restore it anytime from Hidden plots below.`)) return;
+    setHiddenPlotIds((prev) => (prev.includes(plotId) ? prev : [...prev, plotId]));
+    setPopup(null);
+    setStatus(`Plot ${plotId} hidden. Press Save Alignment to publish — restore anytime from “Hidden plots”.`);
+  };
+
+  const restoreParcel = (plotId: string) => {
+    setHiddenPlotIds((prev) => prev.filter((id) => id !== plotId));
+    setStatus(`Plot ${plotId} restored. Press Save Alignment to publish.`);
+  };
+
+  const popupBlock = popup?.kind === 'block' ? blocks.find((b) => b.id === popup.blockId) ?? null : null;
+  const popupPlot = popup?.kind === 'parcel' ? normalizedPlotsRef.current.find((p) => p.id === popup.plotId) ?? null : null;
+
   // Keep draggable markers glued to programmatically changed corners (nudges),
   // and ride the move/rotate handles along with the layout.
   useEffect(() => {
@@ -320,24 +385,50 @@ export default function GeoCalibrationMap({
       map.doubleClickZoom.enable();
       map.getCanvas().style.cursor = '';
     }
-    const onMapClick = (e: { lngLat: { lng: number; lat: number }; point: unknown }) => {
+    const onMapClick = (e: { lngLat: { lng: number; lat: number }; point: { x: number; y: number } }) => {
       if (drawMode) {
         setDraftPoints((prev) => [...prev, [e.lngLat.lng, e.lngLat.lat] as Coordinates]);
         return;
       }
-      if (!map.getLayer('cal-blocks-fill')) return;
-      const features = map.queryRenderedFeatures(e.point as never, { layers: ['cal-blocks-fill'] });
-      const hit = features.find((f) => typeof f.properties?.id === 'string');
-      setSelectedBlockId(hit ? String(hit.properties.id) : null);
+      const width = containerRef.current?.clientWidth ?? 800;
+      const px = Math.min(Math.max(e.point.x, 110), Math.max(110, width - 110));
+      const py = Math.max(e.point.y, 120);
+      // 1) Admin-drawn block?
+      if (map.getLayer('cal-blocks-fill')) {
+        const blockFeats = map.queryRenderedFeatures(e.point as never, { layers: ['cal-blocks-fill'] });
+        const blockHit = blockFeats.find((f) => typeof f.properties?.id === 'string');
+        if (blockHit) {
+          const blockId = String(blockHit.properties.id);
+          setSelectedBlockId(blockId);
+          setPopup({ kind: 'block', blockId, x: px, y: py });
+          return;
+        }
+      }
+      // 2) CAD parcel?
+      if (map.getLayer('cal-parcels-fill')) {
+        const parcelFeats = map.queryRenderedFeatures(e.point as never, { layers: ['cal-parcels-fill'] });
+        const parcelHit = parcelFeats.find((f) => typeof f.properties?.id === 'string');
+        if (parcelHit) {
+          const plotId = String(parcelHit.properties.id);
+          setSelectedBlockId(null);
+          setPopup({ kind: 'parcel', plotId, x: px, y: py });
+          return;
+        }
+      }
+      setSelectedBlockId(null);
+      setPopup(null);
     };
     const onDblClick = () => {
       if (!drawMode) return;
       finishBlock(draftRef.current);
     };
+    const onMoveStart = () => setPopup(null);
     map.on('click', onMapClick);
+    map.on('movestart', onMoveStart);
     if (drawMode) map.on('dblclick', onDblClick);
     return () => {
       map.off('click', onMapClick);
+      map.off('movestart', onMoveStart);
       if (drawMode) map.off('dblclick', onDblClick);
       map.doubleClickZoom.enable();
       map.getCanvas().style.cursor = '';
@@ -674,7 +765,7 @@ export default function GeoCalibrationMap({
     setStatus('Saving alignment…');
     try {
       const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
-      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks);
+      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks, hiddenPlotIds);
       const message =
         result.cloud === 'netlify'
           ? `Alignment saved to Netlify Blobs — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
@@ -720,8 +811,85 @@ export default function GeoCalibrationMap({
         <div ref={containerRef} className="geo-cal-map" aria-label={`${projectName} geo calibration satellite map`} />
         <div className="geo-cal-map-hint">
           <Crosshair size={13} aria-hidden="true" />
-          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Roads &amp; plots warp live.</span>
+          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Click any coloured block/plot for Edit / Delete options. Roads &amp; plots warp live.</span>
         </div>
+
+        {popup && popup.kind === 'block' && popupBlock && (
+          <div className="geo-block-popup" style={{ left: popup.x, top: popup.y }} role="dialog" aria-label={`Block ${popupBlock.name} actions`}>
+            <div className="geo-block-popup-head">
+              <span className="geo-block-popup-dot" style={{ background: popupBlock.color }} aria-hidden="true" />
+              <strong>{popupBlock.name}</strong>
+              <button type="button" className="geo-block-popup-close" onClick={() => setPopup(null)} aria-label="Close block actions">
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="geo-block-popup-meta">Custom block · {popupBlock.polygon.length} corners · {popupBlock.color}</p>
+            <div className="geo-block-popup-actions">
+              <button
+                type="button"
+                className="a-btn a-btn-sm a-btn-primary"
+                onClick={() => {
+                  setSelectedBlockId(popupBlock.id);
+                  setPopup(null);
+                  setStatus(`Editing “${popupBlock.name}” — drag its white vertex dots on the map to reshape, use the colour swatches below to recolour, or rename it in Blocks below.`);
+                }}
+              >
+                <Pencil size={13} aria-hidden="true" /> Edit
+              </button>
+              <button
+                type="button"
+                className="a-btn a-btn-sm geo-cal-delete-btn"
+                onClick={() => {
+                  if (window.confirm(`Delete block "${popupBlock.name}"? Press Save Alignment afterwards to publish the deletion to the live website.`)) {
+                    deleteBlock(popupBlock.id);
+                    setPopup(null);
+                  }
+                }}
+              >
+                <Trash2 size={13} aria-hidden="true" /> Delete
+              </button>
+            </div>
+          </div>
+        )}
+
+        {popup && popup.kind === 'parcel' && popupPlot && (
+          <div className="geo-block-popup" style={{ left: popup.x, top: popup.y }} role="dialog" aria-label={`Plot ${popupPlot.id} actions`}>
+            <div className="geo-block-popup-head">
+              <span className="geo-block-popup-dot" style={{ background: STATUS_COLORS[popupPlot.status].fill }} aria-hidden="true" />
+              <strong>{popupPlot.id}</strong>
+              <button type="button" className="geo-block-popup-close" onClick={() => setPopup(null)} aria-label="Close plot actions">
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="geo-block-popup-meta">
+              {popupPlot.zone} · {Math.round(popupPlot.areaSqFt).toLocaleString('en-IN')} sq ft · {popupPlot.status}
+            </p>
+            <label className="geo-block-popup-status">
+              Status
+              <select
+                value={popupPlot.status}
+                onChange={(e) => changeParcelStatus(popupPlot.id, e.target.value)}
+                aria-label={`Status of plot ${popupPlot.id}`}
+              >
+                {(['Available', 'Hold', 'Reserved', 'Sold'] as const).map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <div className="geo-block-popup-actions">
+              <button
+                type="button"
+                className="a-btn a-btn-sm geo-cal-delete-btn"
+                onClick={() => hideParcel(popupPlot.id)}
+              >
+                <Trash2 size={13} aria-hidden="true" /> Hide plot
+              </button>
+              <button type="button" className="a-btn a-btn-sm" onClick={() => setPopup(null)}>
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="geo-cal-controls">
@@ -904,6 +1072,26 @@ export default function GeoCalibrationMap({
             </div>
           ) : (
             <p className="geo-cal-note">No blocks drawn yet. Press “Draw New Block”, click around any land parcel on the satellite, double-click to close it, pick its colour — then Save Alignment to publish it to the live website map.</p>
+          )}
+
+          {hiddenPlotIds.length > 0 && (
+            <div className="geo-cal-hiddenrow">
+              <span className="geo-cal-color-label">Hidden plots:</span>
+              {hiddenPlotIds.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="geo-cal-blockchip-main geo-cal-hiddenchip"
+                  onClick={() => restoreParcel(id)}
+                  title={`Restore plot ${id}`}
+                >
+                  {id} <span aria-hidden="true">↩ restore</span>
+                </button>
+              ))}
+              <button type="button" className="a-btn a-btn-sm" onClick={() => { setHiddenPlotIds([]); setStatus('All hidden plots restored. Press Save Alignment to publish.'); }}>
+                Restore all
+              </button>
+            </div>
           )}
         </div>
 

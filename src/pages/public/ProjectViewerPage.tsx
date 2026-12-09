@@ -39,6 +39,12 @@ export default function ProjectViewerPage() {
     const saved = loadGeoCalibration(slug);
     return saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
   });
+  const [hiddenPlotIds, setHiddenPlotIds] = useState<string[]>(() => {
+    const saved = loadGeoCalibration(slug);
+    return saved && Array.isArray(saved.hiddenPlotIds)
+      ? saved.hiddenPlotIds.filter((x) => typeof x === 'string')
+      : [];
+  });
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +52,9 @@ export default function ProjectViewerPage() {
       const saved = loadGeoCalibration(slug);
       if (saved && isValidCorners(saved.corners)) setGeoCorners(saved.corners);
       if (saved && isValidBlocks(saved.blocks)) setBlocks(saved.blocks);
+      if (saved && Array.isArray(saved.hiddenPlotIds)) {
+        setHiddenPlotIds(saved.hiddenPlotIds.filter((x) => typeof x === 'string'));
+      }
     };
     refresh();
     const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
@@ -53,6 +62,9 @@ export default function ProjectViewerPage() {
       if (!alive || !cloud) return;
       if (isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
       if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
+      if (Array.isArray(cloud.hiddenPlotIds)) {
+        setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
+      }
     });
     return () => {
       alive = false;
@@ -63,11 +75,14 @@ export default function ProjectViewerPage() {
   const svgPlotData = useMemo(() => {
     const source = project ? plotData[project.slug] : plotData[slug];
     if (!source) return undefined;
+    const withOverrides = applyPlotStatusOverrides(project?.slug ?? slug, source.plots);
+    const visible =
+      hiddenPlotIds.length > 0 ? withOverrides.filter((p) => !hiddenPlotIds.includes(p.id)) : withOverrides;
     return {
       ...source,
-      plots: applyPlotStatusOverrides(project?.slug ?? slug, source.plots),
+      plots: visible,
     };
-  }, [project, slug, inventoryVersion]);
+  }, [project, slug, inventoryVersion, hiddenPlotIds]);
 
   if (!project) {
     return (

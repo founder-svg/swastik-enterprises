@@ -9,6 +9,7 @@ type CalibrationPayload = {
   geojson?: unknown;
   updatedAt?: string;
   blocks?: unknown;
+  hiddenPlotIds?: unknown;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -87,11 +88,20 @@ export default async (req: Request, context: { params?: Record<string, string> }
     if (!isValidCorners(body.corners)) return json({ error: 'corners must be 4 [lng, lat] pairs.' }, 400);
     const blocks = body.blocks === undefined ? [] : body.blocks;
     if (!isValidBlocks(blocks)) return json({ error: 'blocks must be an array of {id,name,color,polygon[[lng,lat],...]}.' }, 400);
+    const hiddenPlotIds = body.hiddenPlotIds === undefined ? [] : body.hiddenPlotIds;
+    if (
+      !Array.isArray(hiddenPlotIds) ||
+      hiddenPlotIds.length > 5000 ||
+      !hiddenPlotIds.every((x) => typeof x === 'string')
+    ) {
+      return json({ error: 'hiddenPlotIds must be an array of strings.' }, 400);
+    }
     const record = {
       slug,
       corners: body.corners,
       geojson: body.geojson ?? null,
       blocks,
+      hiddenPlotIds,
       updatedAt: body.updatedAt ?? new Date().toISOString(),
     };
     try {

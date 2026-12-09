@@ -999,3 +999,33 @@ select.a-control option { background: #222124; color: #f5f1ed; }
 .geo-cal-delete-btn { color: #b91c1c !important; }
 .geo-block-vertex { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid #0f172a; box-shadow: 0 2px 8px rgba(0,0,0,0.45); cursor: grab; padding: 0; touch-action: none; }
 .geo-block-vertex:active { cursor: grabbing; background: #fde68a; }
+
+/* --- Clickable block/plot popup on the demo map --- */
+.geo-block-popup {
+  position: absolute; z-index: 20;
+  transform: translate(-50%, calc(-100% - 14px));
+  background: rgba(9, 14, 26, 0.96); color: #e2e8f0;
+  border: 1px solid rgba(255,255,255,0.22); border-radius: 13px;
+  padding: 10px 12px; display: grid; gap: 7px;
+  box-shadow: 0 16px 38px rgba(0,0,0,0.5);
+  min-width: 190px; max-width: 240px;
+  pointer-events: auto;
+}
+.geo-block-popup::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px;
+  width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
+  background: rgba(9, 14, 26, 0.96); border-right: 1px solid rgba(255,255,255,0.22); border-bottom: 1px solid rgba(255,255,255,0.22);
+}
+.geo-block-popup-head { display: flex; align-items: center; gap: 8px; }
+.geo-block-popup-head strong { font-size: 13px; color: #fff; flex: 1; }
+.geo-block-popup-dot { width: 13px; height: 13px; border-radius: 4px; display: inline-block; border: 1px solid rgba(255,255,255,0.5); }
+.geo-block-popup-close { background: transparent; border: 0; color: #94a3b8; cursor: pointer; display: inline-flex; padding: 2px; }
+.geo-block-popup-close:hover { color: #fff; }
+.geo-block-popup-meta { margin: 0; font-size: 11px; color: #fbbf24; }
+.geo-block-popup-status { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: #cbd5e1; }
+.geo-block-popup-status select { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: #fff; font-size: 12px; }
+.geo-block-popup-status select option { color: #0f172a; }
+.geo-block-popup-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.geo-cal-hiddenrow { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.geo-cal-hiddenchip { border: 1px dashed #94a3b8; border-radius: 999px; background: #f8fafc; }
+.geo-cal-hiddenchip span { color: #2563eb; font-weight: 800; }
