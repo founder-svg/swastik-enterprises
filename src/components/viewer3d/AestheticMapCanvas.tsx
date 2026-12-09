@@ -29,6 +29,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
+import { Marker } from 'maplibre-gl';
 import {
   autoDetectArea,
   Coordinates,
@@ -40,6 +41,7 @@ import {
 import { whatsappUrl } from '../../lib/contact';
 import { clientProjects } from '../../lib/clientProjects';
 import type { GeoCorners } from '../../lib/geoCalibration';
+import { saveGeoCalibration } from '../../lib/geoCalibration';
 import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
 import PlotFilterSheet from './PlotFilterSheet';
 import PlotInspectorCard from './PlotInspectorCard';
@@ -49,6 +51,7 @@ import {
   BackdropMode,
   buildMeasureGeoJson,
   buildNormalizedPlots,
+  buildProjectGeoJson,
   buildSelectedCadOverlay,
   cadImageCoordinates,
   ColorMode,
@@ -71,6 +74,7 @@ export type { ViewerPlot, SvgPlotData, SvgProjectPlotData } from './plotGeometry
 
 type AestheticMapCanvasProps = {
   projectName?: string;
+  projectSlug?: string;
   center?: Coordinates;
   plots?: ViewerPlot[];
   locationLabel?: string;
@@ -543,6 +547,7 @@ const fitProjectExtent = (map: MapLibreMap, options: FitProjectOptions) => {
 
 export default function AestheticMapCanvas({
   projectName = 'Swastik Greens',
+  projectSlug,
   center = DEFAULT_CENTER,
   plots = [],
   locationLabel,
@@ -602,6 +607,27 @@ export default function AestheticMapCanvas({
   const [shareCopied, setShareCopied] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
+  /* --- Super Admin 4-Corner Pin & Warp calibration (on-canvas) --- */
+  const [calAllowed] = useState<boolean>(() => {
+    try {
+      return (
+        window.localStorage.getItem('swastik_admin_auth_v1') === '1' ||
+        new URLSearchParams(window.location.search).has('calibrate')
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [calibrateOn, setCalibrateOn] = useState(false);
+  const [calCorners, setCalCorners] = useState<GeoCorners | null>(null);
+  const [activeCorner, setActiveCorner] = useState(0);
+  const [calStatus, setCalStatus] = useState('');
+  const [calSaving, setCalSaving] = useState(false);
+  const calMarkersRef = useRef<Marker[]>([]);
+  const calDefaultRef = useRef<GeoCorners | undefined>(undefined);
+  const CAL_CORNER_LABELS = ['Top-Left', 'Top-Right', 'Bottom-Right', 'Bottom-Left'] as const;
+  const CAL_NUDGE_STEP = 0.000005; // ≈ 0.55 m
+
   const normalizedPlots = useMemo(
     () => buildNormalizedPlots(plots, center, svgPlotData, cadPreview, geoCorners),
     [plots, center, svgPlotData, cadPreview, geoCorners],
@@ -613,6 +639,85 @@ export default function AestheticMapCanvas({
     () => geoCorners ?? (cadPreview ? cadImageCoordinates(center, cadPreview) : undefined),
     [geoCorners, cadPreview, center],
   );
+
+  // While calibrating, every parcel vertex is re-warped through the working
+  // corner quad (homography). Outside calibration this equals normalizedPlots.
+  const displayCorners: GeoCorners | undefined = calibrateOn && calCorners ? calCorners : effectiveCorners;
+  const displayPlots = useMemo(
+    () =>
+      displayCorners
+        ? buildNormalizedPlots(plots, center, svgPlotData, cadPreview, displayCorners)
+        : normalizedPlots,
+    [displayCorners, plots, center, svgPlotData, cadPreview, normalizedPlots],
+  );
+
+  const startCalibration = useCallback(() => {
+    const seed: GeoCorners =
+      effectiveCorners ?? [
+        [center[0] - 0.001, center[1] + 0.001],
+        [center[0] + 0.001, center[1] + 0.001],
+        [center[0] + 0.001, center[1] - 0.001],
+        [center[0] - 0.001, center[1] - 0.001],
+      ];
+    calDefaultRef.current = effectiveCorners;
+    setCalCorners(seed.map((c) => [...c]) as GeoCorners);
+    setActiveCorner(0);
+    setCalStatus('Drag the 4 numbered corner handles onto the real compound corners. Parcels are at 25% opacity so walls/roads show through.');
+    setCalibrateOn(true);
+    setSelectedPlotId(null);
+    setPanel(null);
+    setMeasureMode(false);
+    measureModeRef.current = false;
+    setLiveAnnouncement('Map calibration mode on. Drag corner handles to align the layout to satellite imagery.');
+  }, [effectiveCorners, center]);
+
+  const exitCalibration = useCallback(() => {
+    setCalibrateOn(false);
+    setCalCorners(null);
+    setCalStatus('');
+    setLiveAnnouncement('Map calibration mode off.');
+  }, []);
+
+  const nudgeActiveCorner = useCallback(
+    (dLng: number, dLat: number) => {
+      setCalCorners((prev) => {
+        if (!prev) return prev;
+        const next = [...prev] as GeoCorners;
+        const [lng, lat] = next[activeCorner];
+        next[activeCorner] = [lng + dLng, lat + dLat];
+        return next;
+      });
+    },
+    [activeCorner],
+  );
+
+  const resetCalibration = useCallback(() => {
+    const fallback = calDefaultRef.current ?? effectiveCorners;
+    if (fallback) setCalCorners(fallback.map((c) => [...c]) as GeoCorners);
+    setCalStatus('Reset to the previously saved / auto-fitted quad.');
+  }, [effectiveCorners]);
+
+  const saveCalibration = useCallback(async () => {
+    if (!calCorners || !displayCorners) return;
+    setCalSaving(true);
+    try {
+      const slug =
+        projectSlug ??
+        projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const baked = buildProjectGeoJson(projectName, displayPlots, calCorners);
+      const result = await saveGeoCalibration(slug, calCorners, baked);
+      const msg =
+        result.supabase === 'saved'
+          ? `Saved to Supabase — ${displayPlots.length} parcels baked to GeoJSON. All views will load this alignment.`
+          : result.supabase === 'not-configured'
+            ? 'Saved locally on this device. Connect Supabase env vars to publish the alignment to every device.'
+            : `Saved locally. Supabase save failed: ${result.error ?? 'unknown error'}`;
+      setCalStatus(msg);
+      setLiveAnnouncement('Calibrated coordinates saved.');
+    } finally {
+      setCalSaving(false);
+    }
+  }, [calCorners, displayCorners, displayPlots, projectName, projectSlug]);
 
   const plotByFeatureId = useMemo(() => {
     const map = new Map<number, NormalizedPlot>();
@@ -1078,16 +1183,22 @@ export default function AestheticMapCanvas({
           ]
         : 0,
     );
-    map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', [
-      'case',
-      ['boolean', ['feature-state', 'dimmed'], false],
-      0.2,
-      ['boolean', ['feature-state', 'selected'], false],
-      0.98,
-      ['boolean', ['feature-state', 'hover'], false],
-      0.97,
-      isDimmedFocus ? 0.62 : 0.96,
-    ]);
+    if (calibrateOn) {
+      // Calibration: parcels become translucent so the real compound walls,
+      // roads and plot lines on the satellite layer show through 100%.
+      map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', 0.25);
+    } else {
+      map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', [
+        'case',
+        ['boolean', ['feature-state', 'dimmed'], false],
+        0.2,
+        ['boolean', ['feature-state', 'selected'], false],
+        0.98,
+        ['boolean', ['feature-state', 'hover'], false],
+        0.97,
+        isDimmedFocus ? 0.62 : 0.96,
+      ]);
+    }
 
     if (backdropMode === 'architectural') {
       map.setPaintProperty('satellite', 'raster-opacity', 0.24);
@@ -1102,7 +1213,79 @@ export default function AestheticMapCanvas({
       map.setPaintProperty('satellite', 'raster-saturation', 0);
       map.setPaintProperty('satellite', 'raster-brightness-max', 1);
     }
-  }, [is3d, colorMode, backdropMode, selectedPlot]);
+  }, [is3d, colorMode, backdropMode, selectedPlot, calibrateOn]);
+
+  // --- Calibration: create/remove the 4 draggable corner handles ---
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!calibrateOn || !mapReady || !map || !calCorners) return undefined;
+    const seed = calCorners;
+    calMarkersRef.current = seed.map(([lng, lat], i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'geo-cal-handle';
+      el.textContent = String(i + 1);
+      el.title = `Corner ${i + 1}: ${CAL_CORNER_LABELS[i]} — drag onto the real compound corner`;
+      el.setAttribute('aria-label', `Corner ${i + 1}, ${CAL_CORNER_LABELS[i]}. Drag to calibrate.`);
+      el.addEventListener('pointerdown', () => setActiveCorner(i));
+      const marker = new Marker({ element: el, draggable: true }).setLngLat([lng, lat]).addTo(map);
+      marker.on('drag', () => {
+        const ll = marker.getLngLat(); // map.unproject under the hood
+        setActiveCorner(i);
+        setCalCorners((prev) => {
+          if (!prev) return prev;
+          const next = [...prev] as GeoCorners;
+          next[i] = [ll.lng, ll.lat];
+          return next;
+        });
+      });
+      return marker;
+    });
+    return () => {
+      calMarkersRef.current.forEach((m) => m.remove());
+      calMarkersRef.current = [];
+    };
+    // Markers are created once per calibration session; positions sync below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calibrateOn, mapReady]);
+
+  // Keep handles glued to programmatic corner changes (nudge pad / reset),
+  // and reflect the active corner visually.
+  useEffect(() => {
+    if (!calibrateOn || !calCorners) return;
+    calCorners.forEach(([lng, lat], i) => {
+      const marker = calMarkersRef.current[i];
+      if (!marker) return;
+      const current = marker.getLngLat();
+      if (Math.abs(current.lng - lng) > 1e-9 || Math.abs(current.lat - lat) > 1e-9) {
+        marker.setLngLat([lng, lat]);
+      }
+      const el = marker.getElement();
+      el.classList.toggle('active', i === activeCorner);
+    });
+  }, [calibrateOn, calCorners, activeCorner]);
+
+  // Live warp: push homography-warped parcels, boundary and CAD raster onto
+  // the map sources on every corner move (no map recreation while dragging).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !displayCorners) return;
+    const applyWarp = () => {
+      (map.getSource('plots') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
+        plotsToFeatureCollection(displayPlots, areaUnit),
+      );
+      (map.getSource('plot-centroids') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
+        plotCentroidsFeatureCollection(displayPlots),
+      );
+      (map.getSource('site-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
+        siteBoundaryFeature(displayCorners),
+      );
+      const cadSrc = map.getSource('cad-layout') as { setCoordinates?: (c: GeoCorners) => void } | undefined;
+      cadSrc?.setCoordinates?.(displayCorners);
+    };
+    if (map.isStyleLoaded()) applyWarp();
+    else map.once('idle', applyWarp);
+  }, [displayPlots, displayCorners, mapReady, areaUnit]);
 
   // Sync WebGL featureState for filtered (dimmed) and selected plots in O(N) without rebuilding geometry
   useEffect(() => {
@@ -1500,6 +1683,18 @@ export default function AestheticMapCanvas({
             {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
           </button>
         )}
+        {calAllowed && (
+          <button
+            type="button"
+            className={calibrateOn ? 'active' : ''}
+            aria-pressed={calibrateOn}
+            onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
+            aria-label="Calibrate Map — 4-corner pin and warp (Super Admin)"
+            title="Calibrate Map — align layout to satellite (Super Admin)"
+          >
+            <Crosshair aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={resetHome}
@@ -1613,6 +1808,7 @@ export default function AestheticMapCanvas({
 
       {/* Nearby POIs */}
       {showNearby &&
+        !calibrateOn &&
         markerPositions.map(({ place, left, top, underHud }) => (
           <button
             type="button"
@@ -1636,6 +1832,62 @@ export default function AestheticMapCanvas({
         <span className="user-location" style={{ left: userPoint.x, top: userPoint.y }} aria-label="Your GPS location">
           <LocateFixed size={18} aria-hidden="true" />
         </span>
+      )}
+
+      {/* Super Admin 4-Corner Pin & Warp calibration bar */}
+      {calibrateOn && calCorners && (
+        <div className="geo-cal-bar" role="dialog" aria-label="Map calibration controls">
+          <div className="geo-cal-bar-head">
+            <strong>Calibrate Map — Pin &amp; Warp</strong>
+            <span>Drag corners 1–4 onto the real compound corners</span>
+          </div>
+
+          <div className="geo-cal-cornersel" role="group" aria-label="Active corner">
+            {CAL_CORNER_LABELS.map((label, i) => (
+              <button
+                key={label}
+                type="button"
+                className={i === activeCorner ? 'active' : ''}
+                aria-pressed={i === activeCorner}
+                onClick={() => setActiveCorner(i)}
+              >
+                {i + 1}: {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="geo-cal-nudge">
+            <div className="geo-cal-pad" role="group" aria-label="Nudge active corner">
+              <button type="button" onClick={() => nudgeActiveCorner(0, CAL_NUDGE_STEP)} aria-label="Nudge corner north">▲</button>
+              <span className="geo-cal-pad-mid">
+                <button type="button" onClick={() => nudgeActiveCorner(-CAL_NUDGE_STEP, 0)} aria-label="Nudge corner west">◀</button>
+                <button type="button" onClick={() => nudgeActiveCorner(0, -CAL_NUDGE_STEP)} aria-label="Nudge corner south">▼</button>
+                <button type="button" onClick={() => nudgeActiveCorner(CAL_NUDGE_STEP, 0)} aria-label="Nudge corner east">▶</button>
+              </span>
+              <span className="geo-cal-step-label">0.000005° ≈ 0.55 m</span>
+            </div>
+            <p className="geo-cal-coords">
+              Corner {activeCorner + 1} [{CAL_CORNER_LABELS[activeCorner]}]:{' '}
+              <span>
+                {calCorners[activeCorner][0].toFixed(6)}, {calCorners[activeCorner][1].toFixed(6)}
+              </span>
+            </p>
+          </div>
+
+          <div className="geo-cal-bar-actions">
+            <button type="button" onClick={resetCalibration}>Reset to Default</button>
+            <button type="button" className="geo-cal-save" onClick={saveCalibration} disabled={calSaving}>
+              {calSaving ? 'Saving…' : 'Save Calibrated Coordinates'}
+            </button>
+            <button type="button" onClick={exitCalibration}>Done</button>
+          </div>
+
+          {calStatus && (
+            <p className="geo-cal-bar-status" role="status">
+              {calStatus}
+            </p>
+          )}
+        </div>
       )}
 
       {/* Hover Micro-Tooltip (Desktop Pointer) */}

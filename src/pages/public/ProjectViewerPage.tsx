@@ -93,6 +93,7 @@ export default function ProjectViewerPage() {
   return (
     <AestheticMapCanvas
       projectName={projectName}
+      projectSlug={project.slug}
       center={center}
       plots={[]}
       locationLabel={project.location}

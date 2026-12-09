@@ -1847,3 +1847,58 @@
   font-weight: 700;
 }
 .viewer-missing-back:hover { color: #ff9478; }
+
+/* --- Super Admin 4-Corner Pin & Warp calibration (live canvas) --- */
+.geo-cal-handle {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #f97316; color: #fff;
+  font-size: 15px; font-weight: 800; line-height: 1;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 2px rgba(249,115,22,0.55);
+  cursor: grab; display: grid; place-items: center;
+  touch-action: none; user-select: none;
+}
+.geo-cal-handle:active { cursor: grabbing; }
+.geo-cal-handle.active { background: #2563eb; box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 3px rgba(255,255,255,0.9); }
+.geo-cal-bar {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: 118px; z-index: 9;
+  width: min(560px, calc(100vw - 24px));
+  background: rgba(9, 14, 26, 0.94); color: #e2e8f0;
+  border: 1px solid rgba(255,255,255,0.2); border-radius: 16px;
+  padding: 12px 14px; display: grid; gap: 10px;
+  box-shadow: 0 18px 45px rgba(0,0,0,0.5);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.geo-cal-bar-head { display: grid; gap: 2px; }
+.geo-cal-bar-head strong { font-size: 13px; color: #fff; letter-spacing: 0.02em; }
+.geo-cal-bar-head span { font-size: 11px; color: #fbbf24; }
+.geo-cal-cornersel { display: flex; flex-wrap: wrap; gap: 6px; }
+.geo-cal-cornersel button {
+  flex: 1 1 auto; padding: 7px 8px; border-radius: 9px; font-size: 11px; font-weight: 700;
+  background: rgba(255,255,255,0.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18); cursor: pointer;
+}
+.geo-cal-cornersel button.active { background: #f97316; color: #fff; border-color: #fdba74; }
+.geo-cal-nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.geo-cal-pad { display: grid; justify-items: center; gap: 4px; }
+.geo-cal-pad > button, .geo-cal-pad-mid button {
+  width: 38px; height: 32px; border-radius: 9px; font-size: 13px;
+  background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
+}
+.geo-cal-pad > button:active, .geo-cal-pad-mid button:active { background: #f97316; }
+.geo-cal-pad-mid { display: flex; gap: 4px; }
+.geo-cal-step-label { font-size: 10px; color: #94a3b8; font-family: 'DM Mono', monospace; }
+.geo-cal-coords { margin: 0; font-size: 11.5px; color: #cbd5e1; }
+.geo-cal-coords span { font-family: 'DM Mono', monospace; color: #fde68a; font-weight: 700; }
+.geo-cal-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.geo-cal-bar-actions button {
+  padding: 9px 13px; border-radius: 10px; font-size: 12px; font-weight: 700;
+  background: rgba(255,255,255,0.1); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.2); cursor: pointer;
+}
+.geo-cal-bar-actions button.geo-cal-save { background: #059669; color: #fff; border-color: #34d399; }
+.geo-cal-bar-actions button.geo-cal-save:disabled { opacity: 0.6; cursor: wait; }
+.geo-cal-bar-status { margin: 0; font-size: 11.5px; font-weight: 600; color: #a7f3d0; background: rgba(6,95,70,0.35); border: 1px solid rgba(52,211,153,0.4); padding: 8px 10px; border-radius: 9px; }
+@media (max-width: 720px) {
+  .geo-cal-bar { bottom: 168px; }
+  .geo-cal-handle { width: 52px; height: 52px; font-size: 17px; }
+}
