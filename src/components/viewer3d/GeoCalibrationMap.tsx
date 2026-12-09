@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { Crosshair, Download, MoveDiagonal, Pencil, Plus, RotateCw, Save, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Circle, Crosshair, Download, Hexagon, MoveDiagonal, PenLine, Pencil, Plus, RotateCw, Save, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Coordinates } from '../../lib/autoDetectArea';
 import {
   applyPlotStatusOverrides,
@@ -29,6 +29,7 @@ import {
   buildNormalizedPlots,
   buildProjectGeoJson,
   cadImageCoordinates,
+  distanceMetersBetween,
   plotCentroidsFeatureCollection,
   plotsToFeatureCollection,
   siteBoundaryFeature,
@@ -143,6 +144,9 @@ export default function GeoCalibrationMap({
     | null
   >(null);
   const [drawMode, setDrawMode] = useState(false);
+  const [drawShape, setDrawShape] = useState<'freehand' | 'polygon' | 'rectangle' | 'circle'>('freehand');
+  const drawShapeRef = useRef(drawShape);
+  drawShapeRef.current = drawShape;
   const [draftPoints, setDraftPoints] = useState<Coordinates[]>([]);
   const [blockColor, setBlockColor] = useState('#22c55e');
   const [step, setStep] = useState(0.000001);
@@ -471,6 +475,7 @@ export default function GeoCalibrationMap({
     type Pt = { x: number; y: number };
     const onMouseDown = (e: { point: Pt; originalEvent: MouseEvent }) => {
       if (!drawMode || e.originalEvent.button !== 0) return;
+      if (drawShapeRef.current === 'polygon') return; // polygon uses click-click points
       strokeRef.current = {
         active: true,
         points: [],
@@ -483,6 +488,36 @@ export default function GeoCalibrationMap({
     const onMouseMove = (e: { point: Pt }) => {
       const stroke = strokeRef.current;
       if (!drawMode || !stroke.active) return;
+      const shape = drawShapeRef.current;
+      if (shape === 'rectangle' || shape === 'circle') {
+        const fromStart = Math.hypot(e.point.x - stroke.startPx.x, e.point.y - stroke.startPx.y);
+        stroke.movedPx = Math.max(stroke.movedPx, fromStart);
+        const a = map.unproject(stroke.startPx as never);
+        const b = map.unproject(e.point as never);
+        if (shape === 'rectangle') {
+          stroke.points = [
+            [a.lng, a.lat],
+            [b.lng, a.lat],
+            [b.lng, b.lat],
+            [a.lng, b.lat],
+          ] as Coordinates[];
+        } else {
+          const radiusM = distanceMetersBetween([a.lng, a.lat], [b.lng, b.lat]);
+          if (radiusM < 1) return;
+          const mLngC = 111320 * Math.cos((a.lat * Math.PI) / 180);
+          const pts: Coordinates[] = [];
+          for (let k = 0; k < 28; k++) {
+            const ang = (k / 28) * Math.PI * 2;
+            pts.push([
+              a.lng + (Math.cos(ang) * radiusM) / mLngC,
+              a.lat + (Math.sin(ang) * radiusM) / 110540,
+            ]);
+          }
+          stroke.points = pts;
+        }
+        setDraftPoints([...stroke.points]);
+        return;
+      }
       const fromStart = Math.hypot(e.point.x - stroke.startPx.x, e.point.y - stroke.startPx.y);
       stroke.movedPx = Math.max(stroke.movedPx, fromStart);
       const fromLast = Math.hypot(e.point.x - stroke.lastPx.x, e.point.y - stroke.lastPx.y);
@@ -501,6 +536,22 @@ export default function GeoCalibrationMap({
       if (!drawMode || !stroke.active) return;
       stroke.active = false;
       map.dragPan.enable();
+      const shape = drawShapeRef.current;
+      if (shape === 'rectangle' || shape === 'circle') {
+        if (stroke.movedPx > 14 && stroke.points.length >= 3) {
+          suppressNextClickRef.current = true;
+          const pts = stroke.points;
+          stroke.points = [];
+          finishBlock(pts);
+        } else if (stroke.movedPx > 14) {
+          suppressNextClickRef.current = true;
+          stroke.points = [];
+          setDraftPoints([]);
+          setStatus('Shape too small — drag a bigger outline.');
+        }
+        void e;
+        return;
+      }
       if (stroke.movedPx > 14) {
         // It was a freehand stroke, not a click: finish from the stroke points
         // (or discard if too small) and swallow the following click event.
@@ -520,6 +571,15 @@ export default function GeoCalibrationMap({
       e.originalEvent.preventDefault();
       if (drawMode) {
         const stroke = strokeRef.current;
+        if (drawShapeRef.current === 'rectangle' || drawShapeRef.current === 'circle') {
+          stroke.active = false;
+          stroke.points = [];
+          map.dragPan.enable();
+          suppressNextClickRef.current = true;
+          setDraftPoints([]);
+          setStatus('Shape cancelled (right-click). Drag again to draw.');
+          return;
+        }
         if (stroke.active) {
           // Cancel the bad stroke in progress.
           stroke.active = false;
@@ -989,6 +1049,78 @@ export default function GeoCalibrationMap({
         <div className="geo-cal-map-hint">
           <Crosshair size={13} aria-hidden="true" />
           <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Click any coloured block/plot for Edit / Delete. In Draw mode: hold left-click &amp; drag to draw freehand, right-click removes last point / cancels stroke.</span>
+        </div>
+
+        <div className="geo-drawbar" role="toolbar" aria-label="Draw blocks toolbar">
+          <button
+            type="button"
+            className={`geo-drawbtn geo-drawbtn-main${drawMode ? ' active' : ''}`}
+            aria-pressed={drawMode}
+            onClick={() => {
+              if (drawMode) {
+                setDrawMode(false);
+                setDraftPoints([]);
+                setStatus('Drawing off.');
+              } else {
+                setDrawMode(true);
+                setDraftPoints([]);
+                setStatus('Draw mode ON — hold left-click & drag for freehand, or pick a shape below. Right-click removes last point / cancels.');
+              }
+            }}
+          >
+            <PenLine size={15} aria-hidden="true" /> Draw
+          </button>
+          <span className="geo-drawbar-sep" aria-hidden="true" />
+          {([
+            ['freehand', 'Freehand', PenLine],
+            ['polygon', 'Polygon', Hexagon],
+            ['rectangle', 'Rectangle', Square],
+            ['circle', 'Circle', Circle],
+          ] as const).map(([shape, label, Icon]) => (
+            <button
+              key={shape}
+              type="button"
+              className={`geo-drawbtn geo-drawshape${drawShape === shape ? ' active' : ''}`}
+              aria-pressed={drawShape === shape}
+              title={`${label} — hold & drag on the map`}
+              onClick={() => {
+                setDrawShape(shape);
+                setDrawMode(true);
+                setDraftPoints([]);
+                setStatus(
+                  shape === 'freehand'
+                    ? 'Freehand: hold left-click and drag around the parcel, release to finish.'
+                    : shape === 'polygon'
+                      ? 'Polygon: click each corner point, double-click to finish.'
+                      : shape === 'rectangle'
+                        ? 'Rectangle: hold left-click at one corner and drag to the opposite corner, release to finish.'
+                        : 'Circle: hold left-click at the centre and drag out to the radius, release to finish.',
+                );
+              }}
+            >
+              <Icon size={15} aria-hidden="true" /> {label}
+            </button>
+          ))}
+          <span className="geo-drawbar-sep" aria-hidden="true" />
+          {BLOCK_COLOR_PALETTE.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`geo-drawswatch${(selectedBlock?.color ?? blockColor) === c ? ' active' : ''}`}
+              style={{ background: c }}
+              title={c}
+              aria-label={`Block colour ${c}`}
+              onClick={() => pickBlockColor(c)}
+            />
+          ))}
+          <input
+            type="color"
+            className="geo-drawcolor"
+            value={selectedBlock?.color ?? blockColor}
+            onChange={(e) => pickBlockColor(e.target.value)}
+            title="Custom colour"
+            aria-label="Custom block colour"
+          />
         </div>
 
         {popup && popup.kind === 'block' && popupBlock && (
