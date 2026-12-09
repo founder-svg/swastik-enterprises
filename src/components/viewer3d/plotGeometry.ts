@@ -706,3 +706,57 @@ export const computeAreaHistogram = (
 
   return { min, max, bins };
 };
+
+/**
+ * Parse <rect> road & amenity boxes from a CAD SVG string and project them
+ * onto WGS84 via the exact same 3x3 projective homography used for parcels.
+ * Used in calibration mode so road fills are transparent with sharp 1.5px outlines.
+ */
+export const cadSvgOutlinesToGeoJson = (svgText: string, corners: GeoCorners) => {
+  const homography = homographyFromCorners(corners);
+  if (!homography || !svgText) {
+    return { type: 'FeatureCollection' as const, features: [] };
+  }
+  const vbMatch = svgText.match(/viewBox=["']([^"']+)["']/i);
+  const vbParts = vbMatch ? vbMatch[1].trim().split(/[\s,]+/).map(Number) : [0, 0, 100, 100];
+  const [vx, vy, vw, vh] = vbParts.length === 4 && vbParts.every(Number.isFinite) ? vbParts : [0, 0, 100, 100];
+  const project = (px: number, py: number): Coordinates =>
+    applyHomography(homography, (px - vx) / (vw || 1), (py - vy) / (vh || 1));
+
+  const features: Array<{
+    type: 'Feature';
+    properties: { kind: string };
+    geometry: { type: 'LineString'; coordinates: Coordinates[] };
+  }> = [];
+
+  const rectRe = /<rect\b([^>]*)\/?>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = rectRe.exec(svgText)) !== null) {
+    const attrs = match[1];
+    const numAttr = (name: string): number | null => {
+      const m = attrs.match(new RegExp(`\\b${name}=["']([^"']+)["']`, 'i'));
+      return m && Number.isFinite(Number(m[1])) ? Number(m[1]) : null;
+    };
+    const x = numAttr('x') ?? 0;
+    const y = numAttr('y') ?? 0;
+    const width = numAttr('width');
+    const height = numAttr('height');
+    if (width === null || height === null || width <= 0 || height <= 0) continue;
+    // Skip outer full-frame background rect (covered by site-boundary dashed line)
+    if (width >= vw - 0.5 && height >= vh - 0.5) continue;
+
+    const isRoad = /fill=["']#334155["']/i.test(attrs);
+    const tl = project(x, y);
+    const tr = project(x + width, y);
+    const br = project(x + width, y + height);
+    const bl = project(x, y + height);
+    features.push({
+      type: 'Feature',
+      properties: { kind: isRoad ? 'road' : 'amenity' },
+      geometry: { type: 'LineString', coordinates: [tl, tr, br, bl, tl] },
+    });
+  }
+
+  return { type: 'FeatureCollection' as const, features };
+};
+

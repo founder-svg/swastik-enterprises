@@ -72,6 +72,7 @@ export default function GeoCalibrationMap({
 
   const [corners, setCorners] = useState<GeoCorners>(defaultCorners);
   const [step, setStep] = useState(0.000001);
+  const [rotationDeg, setRotationDeg] = useState(0);
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -260,7 +261,16 @@ export default function GeoCalibrationMap({
   };
 
   const nudge = (dLng: number, dLat: number) => applyCorners(translateCorners(corners, dLng, dLat));
-  const rotateBy = (deg: number) => applyCorners(rotateCorners(corners, deg), `Rotated ${deg > 0 ? '+' : ''}${deg.toFixed(2)}°.`);
+  const rotateBy = (deg: number) => {
+    setRotationDeg((prev) => Math.round((prev + deg) * 100) / 100);
+    applyCorners(rotateCorners(corners, deg), `Rotated ${deg > 0 ? '+' : ''}${deg.toFixed(2)}°.`);
+  };
+  const handleRotationSlider = (value: number) => {
+    const delta = Math.round((value - rotationDeg) * 100) / 100;
+    if (delta === 0) return;
+    setRotationDeg(value);
+    applyCorners(rotateCorners(corners, delta), `Layout rotation ${value > 0 ? '+' : ''}${value.toFixed(2)}°.`);
+  };
   const scaleBy = (factor: number) =>
     applyCorners(scaleCorners(corners, factor, factor), `Scaled ×${factor.toFixed(3)}.`);
   const skewBy = (amount: number) => applyCorners(skewCorners(corners, amount), `Skew ${amount > 0 ? '+' : ''}${amount.toFixed(3)}.`);
@@ -273,6 +283,7 @@ export default function GeoCalibrationMap({
           ? cadImageCoordinates(center, cadPreview)
           : defaultCorners;
     applyCorners(next, 'Reset to calibrated / auto-fitted quad.');
+    setRotationDeg(0);
     const map = mapRef.current;
     if (map) map.fitBounds(cornersBounds(next), { padding: 90, maxZoom: 20, duration: 500 });
   };
@@ -352,14 +363,42 @@ export default function GeoCalibrationMap({
         </div>
 
         <div className="geo-cal-group">
-          <strong>Rotate / scale / skew</strong>
-          <div className="geo-cal-btnrow">
-            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(-0.05)}>
+          <strong>Rotate layout (live on satellite)</strong>
+          <div className="geo-cal-rotate">
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(-1)} aria-label="Rotate layout anticlockwise 1 degree">
+              −1°
+            </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(-0.05)} aria-label="Rotate layout anticlockwise 0.05 degrees">
               <RotateCw size={13} aria-hidden="true" /> −0.05°
             </button>
-            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(0.05)}>
+            <input
+              type="range"
+              min={-45}
+              max={45}
+              step={0.05}
+              value={rotationDeg}
+              onChange={(e) => handleRotationSlider(Number(e.target.value))}
+              aria-label="Rotate map layout"
+              className="geo-cal-rot-slider"
+            />
+            <span className="geo-cal-rot-value">{rotationDeg > 0 ? '+' : ''}{rotationDeg.toFixed(2)}°</span>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(0.05)} aria-label="Rotate layout clockwise 0.05 degrees">
               <RotateCw size={13} aria-hidden="true" /> +0.05°
             </button>
+            <button type="button" className="a-btn a-btn-sm" onClick={() => rotateBy(1)} aria-label="Rotate layout clockwise 1 degree">
+              +1°
+            </button>
+          </div>
+          <p className="geo-cal-note">
+            Drag the slider (or use ±0.05° / ±1° buttons) to rotate the entire layout — boundary, roads and
+            every plot turn together around the site centre over the satellite image. Then fine-tune with the
+            corner handles / nudge pad and press <strong>Save Alignment</strong>.
+          </p>
+        </div>
+
+        <div className="geo-cal-group">
+          <strong>Scale / skew</strong>
+          <div className="geo-cal-btnrow">
             <button type="button" className="a-btn a-btn-sm" onClick={() => scaleBy(0.999)}>
               <ZoomOut size={13} aria-hidden="true" /> Scale −0.001
             </button>
