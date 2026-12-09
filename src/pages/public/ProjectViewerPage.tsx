@@ -8,9 +8,11 @@ import { applyPlotStatusOverrides, subscribeToInventoryChanges } from '../../lib
 import {
   fetchGeoCalibrationFromSupabase,
   GEO_CORNERS_BAKED_AT,
+  isValidBlocks,
   isValidCorners,
   loadGeoCalibration,
   subscribeToGeoCalibrationChanges,
+  type DrawnBlock,
   type GeoCorners,
 } from '../../lib/geoCalibration';
 import plotDataJson from '../../lib/plotData.json';
@@ -33,17 +35,24 @@ export default function ProjectViewerPage() {
     const baked = project?.cadPreview?.geoCorners;
     return baked && isValidCorners(baked) ? baked : undefined;
   });
+  const [blocks, setBlocks] = useState<DrawnBlock[]>(() => {
+    const saved = loadGeoCalibration(slug);
+    return saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
+  });
 
   useEffect(() => {
     let alive = true;
     const refresh = () => {
       const saved = loadGeoCalibration(slug);
       if (saved && isValidCorners(saved.corners)) setGeoCorners(saved.corners);
+      if (saved && isValidBlocks(saved.blocks)) setBlocks(saved.blocks);
     };
     refresh();
     const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
     fetchGeoCalibrationFromSupabase(slug).then((cloud) => {
-      if (alive && cloud && isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
+      if (!alive || !cloud) return;
+      if (isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
+      if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
     });
     return () => {
       alive = false;
@@ -109,6 +118,7 @@ export default function ProjectViewerPage() {
       documents={documents}
       svgPlotData={svgPlotData}
       geoCorners={geoCorners}
+      blocks={blocks}
     />
   );
 }

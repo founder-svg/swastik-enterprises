@@ -21,7 +21,41 @@ export type GeoCorners = [Coordinates, Coordinates, Coordinates, Coordinates]; /
 export type GeoCalibration = {
   corners: GeoCorners;
   updatedAt: string;
+  /** Admin-drawn coloured blocks ([lng, lat] polygons) rendered on the live website viewer. */
+  blocks?: DrawnBlock[];
 };
+
+/** A freeform block polygon drawn by the Super Admin on the satellite map. */
+export type DrawnBlock = {
+  id: string;
+  name: string;
+  color: string;
+  polygon: Coordinates[]; // open ring of [lng, lat] points (not repeated-closed)
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const isValidBlocks = (value: unknown): value is DrawnBlock[] =>
+  Array.isArray(value) &&
+  value.every(
+    (b) =>
+      b &&
+      typeof b === 'object' &&
+      typeof (b as DrawnBlock).id === 'string' &&
+      typeof (b as DrawnBlock).name === 'string' &&
+      typeof (b as DrawnBlock).color === 'string' &&
+      Array.isArray((b as DrawnBlock).polygon) &&
+      (b as DrawnBlock).polygon.length >= 3 &&
+      (b as DrawnBlock).polygon.every(
+        (pt) =>
+          Array.isArray(pt) &&
+          pt.length === 2 &&
+          Number.isFinite(pt[0]) &&
+          Number.isFinite(pt[1]) &&
+          Math.abs(pt[0]) <= 180 &&
+          Math.abs(pt[1]) <= 90,
+      ),
+  );
 
 /**
  * When the baked-in project quads (clientProjects.ts geoCorners) were last
@@ -202,8 +236,17 @@ export function loadGeoCalibration(projectSlug: string): GeoCalibration | undefi
   return loadAll()[projectSlug];
 }
 
-export function saveGeoCalibrationLocal(projectSlug: string, corners: GeoCorners): GeoCalibration {
-  const record: GeoCalibration = { corners, updatedAt: new Date().toISOString() };
+export function saveGeoCalibrationLocal(
+  projectSlug: string,
+  corners: GeoCorners,
+  blocks?: DrawnBlock[],
+): GeoCalibration {
+  const existing = loadAll()[projectSlug];
+  const record: GeoCalibration = {
+    corners,
+    updatedAt: new Date().toISOString(),
+    blocks: blocks ?? existing?.blocks ?? [],
+  };
   const all = loadAll();
   all[projectSlug] = record;
   try {
@@ -234,6 +277,7 @@ async function netlifySaveCalibration(
   corners: GeoCorners,
   geojson: unknown,
   updatedAt: string,
+  blocks?: DrawnBlock[],
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const attempt = async (pin: string | null) => {
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`, {
@@ -242,7 +286,7 @@ async function netlifySaveCalibration(
         'content-type': 'application/json',
         ...(pin ? { 'x-geo-admin-pin': pin } : {}),
       },
-      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt }),
+      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt, blocks: blocks ?? [] }),
     });
     return res;
   };
@@ -281,11 +325,15 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`);
     if (!res.ok) return undefined;
     if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
-    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string };
+    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown };
     if (!data?.corners) return undefined;
     const corners = data.corners as GeoCorners;
     if (!Array.isArray(corners) || corners.length !== 4) return undefined;
-    return { corners, updatedAt: data.updatedAt || new Date().toISOString() };
+    return {
+      corners,
+      updatedAt: data.updatedAt || new Date().toISOString(),
+      blocks: isValidBlocks(data.blocks) ? data.blocks : [],
+    };
   } catch {
     return undefined;
   }
@@ -295,10 +343,11 @@ export async function saveGeoCalibration(
   projectSlug: string,
   corners: GeoCorners,
   bakedGeoJson?: unknown,
+  blocks?: DrawnBlock[],
 ): Promise<GeoCalibrationSaveResult> {
-  const local = saveGeoCalibrationLocal(projectSlug, corners);
+  const local = saveGeoCalibrationLocal(projectSlug, corners, blocks);
 
-  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt);
+  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt, local.blocks);
   if (netlify.ok) return { local, cloud: 'netlify' };
 
   if (!supabaseClient) {

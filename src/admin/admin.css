@@ -980,3 +980,22 @@ select.a-control option { background: #222124; color: #f5f1ed; }
 .geo-cal-move { background: #2563eb !important; width: 42px; height: 42px; font-size: 17px; }
 .geo-cal-rotate-handle { background: #7c3aed !important; width: 42px; height: 42px; font-size: 19px; }
 .geo-cal-move:active, .geo-cal-rotate-handle:active { cursor: grabbing; }
+
+/* --- Drawn blocks editor --- */
+.geo-cal-colors { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.geo-cal-color-label { font-size: 12px; font-weight: 700; color: #475569; }
+.geo-cal-swatch { width: 30px; height: 30px; border-radius: 9px; border: 2px solid rgba(255,255,255,0.9); box-shadow: 0 1px 5px rgba(15,23,42,0.3); cursor: pointer; padding: 0; }
+.geo-cal-swatch.active { outline: 3px solid #0f172a; outline-offset: 1px; }
+.geo-cal-custom-color { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-family: ui-monospace, monospace; color: #334155; cursor: pointer; }
+.geo-cal-custom-color input { width: 38px; height: 30px; padding: 0; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; }
+.geo-cal-block-name { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; color: #334155; }
+.geo-cal-block-name input { padding: 7px 10px; border-radius: 9px; border: 1px solid #cbd5e1; font-size: 13px; min-width: 180px; }
+.geo-cal-blocklist { display: flex; flex-wrap: wrap; gap: 7px; }
+.geo-cal-blockchip { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; overflow: hidden; }
+.geo-cal-blockchip.active { border-color: #0f172a; box-shadow: 0 0 0 2px rgba(15,23,42,0.15); }
+.geo-cal-blockchip-main { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 6px 10px; font-size: 12px; font-weight: 700; color: #0f172a; cursor: pointer; }
+.geo-cal-blockchip-main i { width: 13px; height: 13px; border-radius: 4px; display: inline-block; border: 1px solid rgba(15,23,42,0.25); }
+.geo-cal-blockchip-del { border: 0; border-left: 1px solid #e2e8f0; background: transparent; color: #dc2626; padding: 6px 8px; cursor: pointer; display: inline-flex; }
+.geo-cal-delete-btn { color: #b91c1c !important; }
+.geo-block-vertex { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid #0f172a; box-shadow: 0 2px 8px rgba(0,0,0,0.45); cursor: grab; padding: 0; touch-action: none; }
+.geo-block-vertex:active { cursor: grabbing; background: #fde68a; }

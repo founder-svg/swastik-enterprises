@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { Crosshair, Download, MoveDiagonal, RotateCw, Save, ZoomIn, ZoomOut } from 'lucide-react';
+import { Crosshair, Download, MoveDiagonal, Plus, RotateCw, Save, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Coordinates } from '../../lib/autoDetectArea';
 import type { CadPreview } from '../../lib/clientProjects';
 import {
   cornersBounds,
   fetchGeoCalibrationFromSupabase,
   GEO_CORNERS_BAKED_AT,
+  isValidBlocks,
   isValidCorners,
   loadGeoCalibration,
   rotateCorners,
@@ -14,6 +15,7 @@ import {
   scaleCorners,
   skewCorners,
   translateCorners,
+  type DrawnBlock,
   type GeoCorners,
 } from '../../lib/geoCalibration';
 import {
@@ -32,6 +34,19 @@ const mapWorkerUrl = `${import.meta.env.BASE_URL}maplibre-gl-worker.mjs`;
 setWorkerUrl(mapWorkerUrl);
 
 const CORNER_LABELS = ['TL — Top-Left', 'TR — Top-Right', 'BR — Bottom-Right', 'BL — Bottom-Left'] as const;
+
+export const BLOCK_COLOR_PALETTE = [
+  '#22c55e',
+  '#84cc16',
+  '#eab308',
+  '#f97316',
+  '#ef4444',
+  '#ec4899',
+  '#8b5cf6',
+  '#3b82f6',
+  '#14b8a6',
+  '#f8fafc',
+] as const;
 
 type GeoCalibrationMapProps = {
   projectSlug: string;
@@ -77,6 +92,14 @@ export default function GeoCalibrationMap({
   }, [projectSlug, center, cadPreview]);
 
   const [corners, setCorners] = useState<GeoCorners>(defaultCorners);
+  const [blocks, setBlocks] = useState<DrawnBlock[]>(() => {
+    const saved = loadGeoCalibration(projectSlug);
+    return saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
+  });
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [drawMode, setDrawMode] = useState(false);
+  const [draftPoints, setDraftPoints] = useState<Coordinates[]>([]);
+  const [blockColor, setBlockColor] = useState('#22c55e');
   const [step, setStep] = useState(0.000001);
   const [rotationDeg, setRotationDeg] = useState(0);
   const [status, setStatus] = useState('');
@@ -97,6 +120,7 @@ export default function GeoCalibrationMap({
     fetchGeoCalibrationFromSupabase(projectSlug).then((cloud) => {
       if (alive && cloud && isValidCorners(cloud.corners)) {
         setCorners(cloud.corners);
+        if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
         setStatus('Loaded saved alignment from cloud storage.');
       }
     });
@@ -116,6 +140,118 @@ export default function GeoCalibrationMap({
   );
   const labelGeoJson = useMemo(() => plotCentroidsFeatureCollection(normalizedPlots), [normalizedPlots]);
   const boundaryGeoJson = useMemo(() => siteBoundaryFeature(corners), [corners]);
+
+  /* --- Drawn blocks (create / edit / delete, synced to the live website) --- */
+  const blocksRef = useRef<DrawnBlock[]>(blocks);
+  blocksRef.current = blocks;
+  const draftRef = useRef<Coordinates[]>(draftPoints);
+  draftRef.current = draftPoints;
+  const blockColorRef = useRef(blockColor);
+  blockColorRef.current = blockColor;
+  const vertexMarkersRef = useRef<Marker[]>([]);
+
+  const blocksGeoJson = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: blocks.map((b) => ({
+        type: 'Feature' as const,
+        id: b.id,
+        properties: { id: b.id, name: b.name, color: b.color },
+        geometry: { type: 'Polygon' as const, coordinates: [[...b.polygon, b.polygon[0]]] },
+      })),
+    }),
+    [blocks],
+  );
+
+  const blockLabelsGeoJson = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: blocks.map((b) => {
+        const cx = b.polygon.reduce((s, p) => s + p[0], 0) / b.polygon.length;
+        const cy = b.polygon.reduce((s, p) => s + p[1], 0) / b.polygon.length;
+        return {
+          type: 'Feature' as const,
+          id: b.id,
+          properties: { id: b.id, name: b.name, color: b.color },
+          geometry: { type: 'Point' as const, coordinates: [cx, cy] as Coordinates },
+        };
+      }),
+    }),
+    [blocks],
+  );
+
+  const draftGeoJson = useMemo(() => {
+    const pts = draftPoints;
+    const ring = pts.length >= 3 ? [...pts, pts[0]] : pts;
+    return {
+      lines: {
+        type: 'FeatureCollection' as const,
+        features:
+          pts.length >= 2
+            ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: ring } }]
+            : [],
+      },
+      points: {
+        type: 'FeatureCollection' as const,
+        features: pts.map((coord, idx) => ({
+          type: 'Feature' as const,
+          id: idx + 1,
+          properties: { index: idx + 1 },
+          geometry: { type: 'Point' as const, coordinates: coord },
+        })),
+      },
+    };
+  }, [draftPoints]);
+
+  const selectedBlock = useMemo(
+    () => blocks.find((b) => b.id === selectedBlockId) ?? null,
+    [blocks, selectedBlockId],
+  );
+
+  const finishBlock = (points: Coordinates[]) => {
+    if (points.length < 3) {
+      setStatus('Click at least 3 points on the map to form a block, then double-click (or press Finish Block).');
+      return;
+    }
+    const now = new Date().toISOString();
+    let n = blocksRef.current.length + 1;
+    let name = `Block ${n}`;
+    while (blocksRef.current.some((b) => b.name === name)) {
+      n += 1;
+      name = `Block ${n}`;
+    }
+    const block: DrawnBlock = {
+      id: `block-${Date.now()}`,
+      name,
+      color: blockColorRef.current,
+      polygon: points.map((p) => [...p]) as Coordinates[],
+      createdAt: now,
+      updatedAt: now,
+    };
+    setBlocks((prev) => [...prev, block]);
+    setSelectedBlockId(block.id);
+    setDraftPoints([]);
+    setDrawMode(false);
+    setStatus(`Created "${name}". Drag its white vertex dots to reshape, or pick a colour below. Press Save Alignment to publish it to the live website.`);
+  };
+
+  const updateBlock = (id: string, patch: Partial<DrawnBlock>) => {
+    setBlocks((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, ...patch, updatedAt: new Date().toISOString() } : b)),
+    );
+  };
+
+  const deleteBlock = (id: string) => {
+    const target = blocksRef.current.find((b) => b.id === id);
+    setBlocks((prev) => prev.filter((b) => b.id !== id));
+    if (selectedBlockId === id) setSelectedBlockId(null);
+    setStatus(`Deleted "${target?.name ?? 'block'}". Press Save Alignment to publish the change to the live website.`);
+  };
+
+  const pickBlockColor = (color: string) => {
+    setBlockColor(color);
+    if (selectedBlock) updateBlock(selectedBlock.id, { color });
+  };
 
   // Keep draggable markers glued to programmatically changed corners (nudges),
   // and ride the move/rotate handles along with the layout.
@@ -163,6 +299,86 @@ export default function GeoCalibrationMap({
     (map.getSource('cal-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(boundaryGeoJson);
   }, [parcelGeoJson, labelGeoJson, boundaryGeoJson, mapReady]);
 
+  // Push drawn blocks + in-progress draft onto the map layers.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    (map.getSource('cal-blocks') as { setData?: (d: unknown) => void } | undefined)?.setData?.(blocksGeoJson);
+    (map.getSource('cal-block-labels') as { setData?: (d: unknown) => void } | undefined)?.setData?.(blockLabelsGeoJson);
+    (map.getSource('cal-draft-lines') as { setData?: (d: unknown) => void } | undefined)?.setData?.(draftGeoJson.lines);
+    (map.getSource('cal-draft-points') as { setData?: (d: unknown) => void } | undefined)?.setData?.(draftGeoJson.points);
+  }, [blocksGeoJson, blockLabelsGeoJson, draftGeoJson, mapReady]);
+
+  // Drawing interactions + block picking on the demo map.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return undefined;
+    if (drawMode) {
+      map.doubleClickZoom.disable();
+      map.getCanvas().style.cursor = 'crosshair';
+    } else {
+      map.doubleClickZoom.enable();
+      map.getCanvas().style.cursor = '';
+    }
+    const onMapClick = (e: { lngLat: { lng: number; lat: number }; point: unknown }) => {
+      if (drawMode) {
+        setDraftPoints((prev) => [...prev, [e.lngLat.lng, e.lngLat.lat] as Coordinates]);
+        return;
+      }
+      if (!map.getLayer('cal-blocks-fill')) return;
+      const features = map.queryRenderedFeatures(e.point as never, { layers: ['cal-blocks-fill'] });
+      const hit = features.find((f) => typeof f.properties?.id === 'string');
+      setSelectedBlockId(hit ? String(hit.properties.id) : null);
+    };
+    const onDblClick = () => {
+      if (!drawMode) return;
+      finishBlock(draftRef.current);
+    };
+    map.on('click', onMapClick);
+    if (drawMode) map.on('dblclick', onDblClick);
+    return () => {
+      map.off('click', onMapClick);
+      if (drawMode) map.off('dblclick', onDblClick);
+      map.doubleClickZoom.enable();
+      map.getCanvas().style.cursor = '';
+    };
+    // finishBlock reads latest blocks/color via refs/state at call time in this closure scope.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, drawMode]);
+
+  // Vertex drag handles for the selected block (reshape by dragging dots).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !selectedBlock) return undefined;
+    const blockId = selectedBlock.id;
+    const startPolygon = selectedBlock.polygon;
+    vertexMarkersRef.current = startPolygon.map(([lng, lat], vi) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'geo-block-vertex';
+      el.title = `Drag to reshape "${selectedBlock.name}"`;
+      el.setAttribute('aria-label', `Block vertex ${vi + 1} of ${selectedBlock.name}. Drag to reshape.`);
+      const marker = new Marker({ element: el, draggable: true }).setLngLat([lng, lat]).addTo(map);
+      marker.on('drag', () => {
+        const ll = marker.getLngLat();
+        setBlocks((prev) =>
+          prev.map((b) => {
+            if (b.id !== blockId) return b;
+            const polygon = b.polygon.map((pt, pi) => (pi === vi ? ([ll.lng, ll.lat] as Coordinates) : pt));
+            return { ...b, polygon, updatedAt: new Date().toISOString() };
+          }),
+        );
+      });
+      return marker;
+    });
+    return () => {
+      vertexMarkersRef.current.forEach((m) => m.remove());
+      vertexMarkersRef.current = [];
+    };
+    // Recreate handles only when selection changes; drags update state without recreating.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, selectedBlockId]);
+
   // Initialize the satellite calibration map (remounted per project via key).
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return undefined;
@@ -180,6 +396,10 @@ export default function GeoCalibrationMap({
         'cal-parcels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         'cal-boundary': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         'cal-labels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-blocks': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-block-labels': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-draft-lines': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'cal-draft-points': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#0f172a' } },
@@ -222,6 +442,43 @@ export default function GeoCalibrationMap({
           type: 'line',
           source: 'cal-boundary',
           paint: { 'line-color': '#ffffff', 'line-width': 2.4, 'line-opacity': 0.95, 'line-dasharray': [2.4, 1.6] },
+        },
+        {
+          id: 'cal-blocks-fill',
+          type: 'fill',
+          source: 'cal-blocks',
+          paint: { 'fill-color': ['get', 'color'] as never, 'fill-opacity': 0.55 },
+        },
+        {
+          id: 'cal-blocks-line',
+          type: 'line',
+          source: 'cal-blocks',
+          paint: { 'line-color': '#ffffff', 'line-width': 1.8, 'line-opacity': 0.95 },
+        },
+        {
+          id: 'cal-block-labels-layer',
+          type: 'symbol',
+          source: 'cal-block-labels',
+          layout: {
+            'text-field': ['get', 'name'],
+            'text-font': ['Noto Sans Regular'],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10, 19.5, 15],
+            'text-allow-overlap': false,
+            'text-ignore-placement': false,
+          },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': '#0f172a', 'text-halo-width': 2 },
+        },
+        {
+          id: 'cal-draft-line',
+          type: 'line',
+          source: 'cal-draft-lines',
+          paint: { 'line-color': '#facc15', 'line-width': 2.5, 'line-dasharray': [2, 1.2] },
+        },
+        {
+          id: 'cal-draft-points-layer',
+          type: 'circle',
+          source: 'cal-draft-points',
+          paint: { 'circle-radius': 6, 'circle-color': '#eab308', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 },
         },
         {
           id: 'cal-labels-layer',
@@ -417,7 +674,7 @@ export default function GeoCalibrationMap({
     setStatus('Saving alignment…');
     try {
       const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
-      const result = await saveGeoCalibration(projectSlug, corners, baked);
+      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks);
       const message =
         result.cloud === 'netlify'
           ? `Alignment saved to Netlify Blobs — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
@@ -536,6 +793,118 @@ export default function GeoCalibrationMap({
               <MoveDiagonal size={13} aria-hidden="true" /> Skew +
             </button>
           </div>
+        </div>
+
+        <div className="geo-cal-group">
+          <strong>Blocks — draw, colour, edit (publishes to the live website)</strong>
+          <div className="geo-cal-btnrow">
+            {!drawMode ? (
+              <button
+                type="button"
+                className="a-btn a-btn-sm"
+                onClick={() => {
+                  setDrawMode(true);
+                  setDraftPoints([]);
+                  setStatus('Drawing mode: click points on the satellite to outline a block, then double-click (or Finish Block).');
+                }}
+              >
+                <Plus size={14} aria-hidden="true" /> Draw New Block
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="a-btn a-btn-primary a-btn-sm"
+                  onClick={() => finishBlock(draftRef.current)}
+                  disabled={draftPoints.length < 3}
+                >
+                  Finish Block ({draftPoints.length} pts)
+                </button>
+                <button
+                  type="button"
+                  className="a-btn a-btn-sm"
+                  onClick={() => {
+                    setDrawMode(false);
+                    setDraftPoints([]);
+                    setStatus('Drawing cancelled.');
+                  }}
+                >
+                  Cancel Drawing
+                </button>
+              </>
+            )}
+            {selectedBlock && (
+              <button type="button" className="a-btn a-btn-sm geo-cal-delete-btn" onClick={() => deleteBlock(selectedBlock.id)}>
+                <Trash2 size={14} aria-hidden="true" /> Delete “{selectedBlock.name}”
+              </button>
+            )}
+          </div>
+
+          <div className="geo-cal-colors" role="group" aria-label="Block colour">
+            <span className="geo-cal-color-label">Colour:</span>
+            {BLOCK_COLOR_PALETTE.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`geo-cal-swatch${(selectedBlock?.color ?? blockColor) === c ? ' active' : ''}`}
+                style={{ background: c }}
+                title={c}
+                aria-label={`Colour ${c}`}
+                onClick={() => pickBlockColor(c)}
+              />
+            ))}
+            <label className="geo-cal-custom-color" title="Custom colour">
+              <input
+                type="color"
+                value={selectedBlock?.color ?? blockColor}
+                onChange={(e) => pickBlockColor(e.target.value)}
+                aria-label="Custom block colour"
+              />
+              <span>{selectedBlock?.color ?? blockColor}</span>
+            </label>
+          </div>
+
+          {selectedBlock && (
+            <label className="geo-cal-block-name">
+              Edit block name:
+              <input
+                type="text"
+                value={selectedBlock.name}
+                onChange={(e) => updateBlock(selectedBlock.id, { name: e.target.value })}
+                aria-label="Block name"
+              />
+              <span className="geo-cal-note">Drag its white vertex dots on the map to reshape.</span>
+            </label>
+          )}
+
+          {blocks.length > 0 ? (
+            <div className="geo-cal-blocklist" role="group" aria-label="Drawn blocks">
+              {blocks.map((b) => (
+                <span key={b.id} className={`geo-cal-blockchip${b.id === selectedBlockId ? ' active' : ''}`}>
+                  <button
+                    type="button"
+                    className="geo-cal-blockchip-main"
+                    onClick={() => setSelectedBlockId(b.id === selectedBlockId ? null : b.id)}
+                    aria-pressed={b.id === selectedBlockId}
+                  >
+                    <i style={{ background: b.color }} aria-hidden="true" />
+                    {b.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="geo-cal-blockchip-del"
+                    onClick={() => deleteBlock(b.id)}
+                    aria-label={`Delete ${b.name}`}
+                    title={`Delete ${b.name}`}
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="geo-cal-note">No blocks drawn yet. Press “Draw New Block”, click around any land parcel on the satellite, double-click to close it, pick its colour — then Save Alignment to publish it to the live website map.</p>
+          )}
         </div>
 
         <div className="geo-cal-group">

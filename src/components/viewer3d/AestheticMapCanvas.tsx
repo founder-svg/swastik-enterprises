@@ -40,7 +40,7 @@ import {
 } from '../../lib/autoDetectArea';
 import { whatsappUrl } from '../../lib/contact';
 import { clientProjects } from '../../lib/clientProjects';
-import type { GeoCorners } from '../../lib/geoCalibration';
+import type { DrawnBlock, GeoCorners } from '../../lib/geoCalibration';
 import { saveGeoCalibration } from '../../lib/geoCalibration';
 import type { CadPreview, ClientDocument } from '../../lib/clientProjects';
 import PlotFilterSheet from './PlotFilterSheet';
@@ -88,6 +88,8 @@ type AestheticMapCanvasProps = {
   svgPlotData?: SvgProjectPlotData;
   /** Super Admin calibrated WGS84 corner quad [TL, TR, BR, BL]; wins over the auto-fitted CAD rectangle. */
   geoCorners?: GeoCorners;
+  /** Admin-drawn coloured blocks (published from Admin → Map Studio), rendered as geo-referenced polygons. */
+  blocks?: DrawnBlock[];
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
@@ -137,10 +139,39 @@ const buildFillColorExpression = (colorMode: ColorMode) => {
   ];
 };
 
+const blocksToFeatureCollection = (blocks: DrawnBlock[] = []) => ({
+  type: 'FeatureCollection' as const,
+  features: blocks
+    .filter((b) => b.polygon && b.polygon.length >= 3)
+    .map((b) => ({
+      type: 'Feature' as const,
+      properties: { id: b.id, name: b.name, color: b.color || '#22c55e' },
+      geometry: { type: 'Polygon' as const, coordinates: [[...b.polygon, b.polygon[0]]] },
+    })),
+});
+
+const blockLabelsFeatureCollection = (blocks: DrawnBlock[] = []) => ({
+  type: 'FeatureCollection' as const,
+  features: blocks
+    .filter((b) => b.polygon && b.polygon.length >= 3)
+    .map((b) => ({
+      type: 'Feature' as const,
+      properties: { id: b.id, name: b.name, color: b.color || '#22c55e' },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [
+          b.polygon.reduce((s, p) => s + p[0], 0) / b.polygon.length,
+          b.polygon.reduce((s, p) => s + p[1], 0) / b.polygon.length,
+        ] as Coordinates,
+      },
+    })),
+});
+
 const buildMapStyle = (
   normalizedPlots: NormalizedPlot[],
   areaUnit: AreaUnit,
   colorMode: ColorMode,
+  blocks: DrawnBlock[] = [],
 ): StyleSpecification => ({
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -159,6 +190,14 @@ const buildMapStyle = (
     'plot-centroids': {
       type: 'geojson',
       data: plotCentroidsFeatureCollection(normalizedPlots) as never,
+    },
+    'admin-blocks': {
+      type: 'geojson',
+      data: blocksToFeatureCollection(blocks) as never,
+    },
+    'admin-block-labels': {
+      type: 'geojson',
+      data: blockLabelsFeatureCollection(blocks) as never,
     },
     'selected-cad-lines': {
       type: 'geojson',
@@ -274,6 +313,32 @@ const buildMapStyle = (
         'line-width': 1.5,
         'line-opacity': 0.95,
       },
+    },
+    {
+      id: 'admin-blocks-fill',
+      type: 'fill',
+      source: 'admin-blocks',
+      paint: { 'fill-color': ['get', 'color'] as never, 'fill-opacity': 0.5 },
+    },
+    {
+      id: 'admin-blocks-line',
+      type: 'line',
+      source: 'admin-blocks',
+      paint: { 'line-color': '#ffffff', 'line-width': 1.8, 'line-opacity': 0.95 },
+    },
+    {
+      id: 'admin-block-labels',
+      type: 'symbol',
+      source: 'admin-block-labels',
+      minzoom: 15.5,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 15.5, 10, 19.5, 15],
+        'text-allow-overlap': false,
+        'text-ignore-placement': false,
+      },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#0f172a', 'text-halo-width': 2 },
     },
     {
       id: 'selected-cad-outline',
@@ -575,6 +640,7 @@ export default function AestheticMapCanvas({
   documents = [],
   svgPlotData,
   geoCorners,
+  blocks = [],
 }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -977,7 +1043,7 @@ export default function AestheticMapCanvas({
     if (!mapNode.current || mapRef.current) return undefined;
     const map = new MapLibreMap({
       container: mapNode.current,
-      style: buildMapStyle(normalizedPlots, areaUnit, colorMode),
+      style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks),
       center,
       zoom: cadPreview ? 16.2 : 14.8,
       pitch: cadPreview ? 32 : 52,
@@ -1364,6 +1430,22 @@ export default function AestheticMapCanvas({
     if (map.isStyleLoaded()) applyWarp();
     else map.once('idle', applyWarp);
   }, [displayPlots, displayCorners, mapReady, areaUnit, cadSvgText]);
+
+  // Sync admin-drawn blocks (absolute [lng, lat] polygons, independent of the corner warp).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const applyBlocks = () => {
+      (map.getSource('admin-blocks') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
+        blocksToFeatureCollection(blocks),
+      );
+      (map.getSource('admin-block-labels') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
+        blockLabelsFeatureCollection(blocks),
+      );
+    };
+    if (map.isStyleLoaded()) applyBlocks();
+    else map.once('idle', applyBlocks);
+  }, [blocks, mapReady]);
 
   // Sync WebGL featureState for filtered (dimmed) and selected plots in O(N) without rebuilding geometry
   useEffect(() => {

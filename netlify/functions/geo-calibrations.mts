@@ -8,6 +8,7 @@ type CalibrationPayload = {
   corners: unknown;
   geojson?: unknown;
   updatedAt?: string;
+  blocks?: unknown;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -27,6 +28,23 @@ const isValidCorners = (corners: unknown): boolean =>
       Number.isFinite(c[1]) &&
       Math.abs(c[0]) <= 180 &&
       Math.abs(c[1]) <= 90,
+  );
+
+const isValidBlocks = (blocks: unknown): blocks is Array<Record<string, unknown>> =>
+  Array.isArray(blocks) &&
+  blocks.length <= 500 &&
+  blocks.every(
+    (b) =>
+      b &&
+      typeof b === 'object' &&
+      typeof (b as { id?: unknown }).id === 'string' &&
+      typeof (b as { name?: unknown }).name === 'string' &&
+      typeof (b as { color?: unknown }).color === 'string' &&
+      Array.isArray((b as { polygon?: unknown }).polygon) &&
+      ((b as { polygon: unknown[] }).polygon.length >= 3) &&
+      ((b as { polygon: [number, number][] }).polygon.every(
+        (pt) => Array.isArray(pt) && pt.length === 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1]),
+      )),
   );
 
 export default async (req: Request, context: { params?: Record<string, string> }) => {
@@ -67,10 +85,13 @@ export default async (req: Request, context: { params?: Record<string, string> }
       return json({ error: 'Invalid JSON body.' }, 400);
     }
     if (!isValidCorners(body.corners)) return json({ error: 'corners must be 4 [lng, lat] pairs.' }, 400);
+    const blocks = body.blocks === undefined ? [] : body.blocks;
+    if (!isValidBlocks(blocks)) return json({ error: 'blocks must be an array of {id,name,color,polygon[[lng,lat],...]}.' }, 400);
     const record = {
       slug,
       corners: body.corners,
       geojson: body.geojson ?? null,
+      blocks,
       updatedAt: body.updatedAt ?? new Date().toISOString(),
     };
     try {
