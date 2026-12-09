@@ -120,6 +120,7 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.88);
+  -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.4);
   white-space: nowrap;
@@ -166,8 +167,8 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 16px;
   background: rgba(17, 24, 39, 0.86);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
 }
 
@@ -219,8 +220,8 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 50%;
   background: rgba(17, 24, 39, 0.82);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   color: #f8fafc;
   cursor: pointer;
   transition: transform 0.2s ease, border-color 0.2s ease;
@@ -286,8 +287,8 @@
   border-radius: 50%;
   background: rgba(17, 24, 39, 0.86);
   color: #fef3c7;
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   cursor: pointer;
   box-shadow: 0 9px 22px rgba(0, 0, 0, 0.32);
   transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
@@ -331,8 +332,8 @@
   border: 1px solid rgba(251, 146, 60, 0.45);
   border-radius: 999px;
   background: rgba(17, 24, 39, 0.92);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   color: #fed7aa;
   font-size: 11px;
   white-space: nowrap;
@@ -374,8 +375,8 @@
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
 }
 
@@ -416,8 +417,8 @@
   background: rgba(17, 24, 39, 0.9);
   color: #fff;
   text-align: left;
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   cursor: pointer;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.38);
   transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
@@ -486,8 +487,8 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   background: rgba(17, 24, 39, 0.88);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
 }
 
@@ -590,8 +591,8 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 18px;
   background: rgba(17, 24, 39, 0.88);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   box-shadow: 0 15px 40px rgba(0, 0, 0, 0.42);
 }
 
@@ -679,8 +680,8 @@
   border: 1px solid rgba(253, 186, 116, 0.28);
   border-radius: 16px;
   background: rgba(17, 24, 39, 0.92);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
 }
 
@@ -901,14 +902,12 @@
   width: 326px;
   max-height: calc(100vh - 235px);
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(251, 146, 60, 0.45) rgba(15, 23, 42, 0.4);
   padding: 16px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 16px;
   background: rgba(17, 24, 39, 0.93);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   box-shadow: 0 20px 55px rgba(0, 0, 0, 0.55);
 }
 
@@ -1076,15 +1075,15 @@
   width: 100%;
   margin: 0;
   pointer-events: none;
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   background: transparent;
 }
 
 .dual-slider input[type='range']::-webkit-slider-thumb {
   pointer-events: auto;
-  appearance: none;
   -webkit-appearance: none;
+  appearance: none;
   width: 16px;
   height: 16px;
   border: 2px solid #ffffff;
@@ -1299,8 +1298,14 @@
   gap: 5px;
   max-height: 245px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(251, 146, 60, 0.45) rgba(15, 23, 42, 0.4);
+}
+
+@supports (scrollbar-width: thin) {
+  .glass-panel,
+  .search-results-list {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(251, 146, 60, 0.45) rgba(15, 23, 42, 0.4);
+  }
 }
 
 .search-result-item {
@@ -1680,8 +1685,13 @@
   .pill-row {
     overflow-x: auto;
     justify-content: flex-start;
-    scrollbar-width: none;
     -ms-overflow-style: none;
+  }
+
+  @supports (scrollbar-width: none) {
+    .pill-row {
+      scrollbar-width: none;
+    }
   }
 
   .pill-row::-webkit-scrollbar {
@@ -1857,7 +1867,7 @@
   border: 1px solid rgba(251, 146, 60, 0.55);
   font-size: 12.5px; font-weight: 700; letter-spacing: 0.01em;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
 }
 .geo-cal-trigger:hover { background: rgba(249, 115, 22, 0.92); border-color: #fed7aa; color: #fff; }
@@ -1869,7 +1879,7 @@
   border: 3px solid #fff;
   box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 2px rgba(249,115,22,0.55);
   cursor: grab; display: grid; place-items: center;
-  touch-action: none; user-select: none;
+  touch-action: none; -webkit-user-select: none; user-select: none;
 }
 .geo-cal-handle:active { cursor: grabbing; }
 .geo-cal-handle.active { background: #2563eb; box-shadow: 0 6px 18px rgba(0,0,0,0.55), 0 0 0 3px rgba(255,255,255,0.9); }
@@ -1881,7 +1891,7 @@
   border: 1px solid rgba(255,255,255,0.2); border-radius: 16px;
   padding: 12px 14px; display: grid; gap: 10px;
   box-shadow: 0 18px 45px rgba(0,0,0,0.5);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 .geo-cal-bar-head { display: grid; gap: 2px; }
 .geo-cal-bar-head strong { font-size: 13px; color: #fff; letter-spacing: 0.02em; }
