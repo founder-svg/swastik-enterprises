@@ -59,6 +59,7 @@ export default function GeoCalibrationMap({
   const defaultCorners = useMemo<GeoCorners>(() => {
     const saved = loadGeoCalibration(projectSlug);
     if (saved && isValidCorners(saved.corners)) return saved.corners;
+    if (cadPreview?.geoCorners && isValidCorners(cadPreview.geoCorners)) return cadPreview.geoCorners;
     if (cadPreview) return cadImageCoordinates(center, cadPreview);
     return [
       [center[0] - 0.001, center[1] + 0.001],
@@ -264,8 +265,13 @@ export default function GeoCalibrationMap({
   const skewBy = (amount: number) => applyCorners(skewCorners(corners, amount), `Skew ${amount > 0 ? '+' : ''}${amount.toFixed(3)}.`);
 
   const resetToAutoFit = () => {
-    const next = cadPreview ? cadImageCoordinates(center, cadPreview) : defaultCorners;
-    applyCorners(next, 'Reset to auto-fitted CAD rectangle.');
+    const next: GeoCorners =
+      cadPreview?.geoCorners && isValidCorners(cadPreview.geoCorners)
+        ? cadPreview.geoCorners
+        : cadPreview
+          ? cadImageCoordinates(center, cadPreview)
+          : defaultCorners;
+    applyCorners(next, 'Reset to calibrated / auto-fitted quad.');
     const map = mapRef.current;
     if (map) map.fitBounds(cornersBounds(next), { padding: 90, maxZoom: 20, duration: 500 });
   };

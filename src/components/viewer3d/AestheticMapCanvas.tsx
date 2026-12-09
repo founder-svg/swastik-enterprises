@@ -636,7 +636,10 @@ export default function AestheticMapCanvas({
   // Single source of truth for the site quad: saved calibration if present,
   // otherwise the legacy auto-fitted CAD rectangle around the project centre.
   const effectiveCorners = useMemo<GeoCorners | undefined>(
-    () => geoCorners ?? (cadPreview ? cadImageCoordinates(center, cadPreview) : undefined),
+    () =>
+      geoCorners ??
+      cadPreview?.geoCorners ??
+      (cadPreview ? cadImageCoordinates(center, cadPreview) : undefined),
     [geoCorners, cadPreview, center],
   );
 

@@ -14,6 +14,12 @@ export type CadPreview = {
   heightMeters: number;
   /** Clockwise rotation in degrees relative to true North. */
   rotationDeg?: number;
+  /**
+   * Calibrated WGS84 corner quad [TL, TR, BR, BL] pinned to the real compound
+   * corners on satellite imagery (Super Admin 4-corner calibration).
+   * When present this wins over the auto-fitted center/rotation rectangle.
+   */
+  geoCorners?: [Coordinates, Coordinates, Coordinates, Coordinates];
 };
 
 export type ClientProject = {
@@ -56,7 +62,19 @@ export const clientProjects: ClientProject[] = [
     center: [70.062175, 23.033689],
     mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
     summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
-    cadPreview: { asset: 'cad-previews/riva-residency.svg', widthMeters: 82, heightMeters: 168, rotationDeg: -13 },
+    cadPreview: {
+      asset: 'cad-previews/riva-residency.svg',
+      widthMeters: 82,
+      heightMeters: 168,
+      rotationDeg: -13,
+      // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
+      geoCorners: [
+        [70.0614605, 23.0344311],
+        [70.0624797, 23.0345063],
+        [70.0624984, 23.0329136],
+        [70.0617084, 23.0328539],
+      ],
+    },
     nearbyFallback: [
       { id: 'residency-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0626903, 23.0329594], distanceMeters: 97 },
       { id: 'residency-podar-school', name: 'Podar International School Gandhidham', category: 'School', coordinates: [70.0613125, 23.0372392], distanceMeters: 484 },
@@ -73,7 +91,19 @@ export const clientProjects: ClientProject[] = [
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
-    cadPreview: { asset: 'cad-previews/riva-farms.svg', widthMeters: 285, heightMeters: 490, rotationDeg: -7.5 },
+    cadPreview: {
+      asset: 'cad-previews/riva-farms.svg',
+      widthMeters: 285,
+      heightMeters: 490,
+      rotationDeg: -7.5,
+      // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
+      geoCorners: [
+        [70.0345749, 22.9990886],
+        [70.0372303, 22.9993108],
+        [70.0376058, 22.9949406],
+        [70.0346285, 22.994595],
+      ],
+    },
     nearbyFallback: [
       { id: 'farms-mathak-shinay-road', name: 'Mathak-Shinay Road', category: 'Highway', coordinates: [70.0346023, 23.0000937], distanceMeters: 371 },
       { id: 'farms-atmiya-school', name: 'Atmiya Vidyapeeth School Gandhidham', category: 'School', coordinates: [70.0672302, 23.0296223], distanceMeters: 4817 },

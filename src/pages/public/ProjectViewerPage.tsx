@@ -25,9 +25,12 @@ export default function ProjectViewerPage() {
   const project = findClientProject(slug);
 
   // Super Admin calibrated WGS84 corner quad (local first, then Supabase).
+  // Falls back to the project's baked-in geoCorners (calibrated 2026-12-10).
   const [geoCorners, setGeoCorners] = useState<GeoCorners | undefined>(() => {
     const saved = loadGeoCalibration(slug);
-    return saved && isValidCorners(saved.corners) ? saved.corners : undefined;
+    if (saved && isValidCorners(saved.corners)) return saved.corners;
+    const baked = project?.cadPreview?.geoCorners;
+    return baked && isValidCorners(baked) ? baked : undefined;
   });
 
   useEffect(() => {
