@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapLibreMap, Marker, setWorkerUrl, type StyleSpecification } from 'maplibre-gl';
-import { Circle, Crosshair, Download, Hexagon, MoveDiagonal, PenLine, Pencil, Plus, RotateCw, Save, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Circle, Download, Hexagon, MoveDiagonal, PenLine, Pencil, Plus, RotateCw, Save, Square, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { Coordinates } from '../../lib/autoDetectArea';
 import {
   applyPlotStatusOverrides,
@@ -1046,10 +1046,6 @@ export default function GeoCalibrationMap({
     <div className="geo-cal">
       <div className="geo-cal-mapwrap">
         <div ref={containerRef} className="geo-cal-map" aria-label={`${projectName} geo calibration satellite map`} />
-        <div className="geo-cal-map-hint">
-          <Crosshair size={13} aria-hidden="true" />
-          <span>Drag ✥ centre to move the whole layout · drag ⟳ around centre to rotate it · drag TL/TR/BR/BL onto the real compound corners. Click any coloured block/plot for Edit / Delete. In Draw mode: hold left-click &amp; drag to draw freehand, right-click removes last point / cancels stroke.</span>
-        </div>
 
         <div className="geo-drawbar" role="toolbar" aria-label="Draw blocks toolbar">
           <button
