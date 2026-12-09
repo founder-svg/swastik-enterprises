@@ -280,7 +280,16 @@ export default function BuilderAdminPage() {
               <tbody>
                 {draft.plots.map((p) => (
                   <tr key={p.id}>
-                    <td><input value={p.name} onChange={(e) => patchPlot(p.id, { name: e.target.value })} aria-label={`Plot number ${p.name}`} style={{ minWidth: 92 }} /></td>
+                    <td><input value={draft.labelOverrides?.[p.name] ?? p.name} onChange={(e) => {
+                      const v = e.target.value;
+                      setDraft((d) => {
+                        if (!d) return d;
+                        const next = { ...(d.labelOverrides ?? {}) };
+                        if (!v.trim() || v.trim() === p.name) delete next[p.name];
+                        else next[p.name] = v;
+                        return { ...d, labelOverrides: next };
+                      });
+                    }} aria-label={`Plot number ${p.name}`} style={{ minWidth: 92 }} /></td>
                     <td>
                       <select value={p.status} onChange={(e) => patchPlot(p.id, { status: e.target.value as TenantPlot['status'] })} aria-label={`Status ${p.name}`}>
                         {STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -403,8 +412,10 @@ export default function BuilderAdminPage() {
             svgPlotData={svgData}
             initialCorners={draft.geoCorners ?? undefined}
             initialBlocks={draft.blocks}
+            initialLabelOverrides={draft.labelOverrides}
             onCornersChange={(c) => setDraft((d) => (d && d.geoCorners !== c ? { ...d, geoCorners: c } : d))}
             onBlocksChange={(b) => setDraft((d) => (d && d.blocks !== b ? { ...d, blocks: b } : d))}
+            onLabelOverridesChange={(o) => setDraft((d) => (d && d.labelOverrides !== o ? { ...d, labelOverrides: o } : d))}
             onSaved={(m) => setStatus(m)}
           />
         </section>

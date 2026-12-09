@@ -455,7 +455,10 @@ export const buildNormalizedPlots = (
   });
 };
 
-export const plotCentroidsFeatureCollection = (plots: NormalizedPlot[]) => ({
+export const plotCentroidsFeatureCollection = (
+  plots: NormalizedPlot[],
+  labelOverrides: Record<string, string> = {},
+) => ({
   type: 'FeatureCollection' as const,
   features: plots.map((plot) => ({
     type: 'Feature' as const,
@@ -463,6 +466,7 @@ export const plotCentroidsFeatureCollection = (plots: NormalizedPlot[]) => ({
     properties: {
       featureId: plot.featureId,
       id: plot.id,
+      label: labelOverrides[plot.id] ?? plot.id,
       status: plot.status,
       zone: plot.zone,
     },
@@ -473,7 +477,11 @@ export const plotCentroidsFeatureCollection = (plots: NormalizedPlot[]) => ({
   })),
 });
 
-export const plotsToFeatureCollection = (plots: NormalizedPlot[], areaUnit: AreaUnit) => ({
+export const plotsToFeatureCollection = (
+  plots: NormalizedPlot[],
+  areaUnit: AreaUnit,
+  labelOverrides: Record<string, string> = {},
+) => ({
   type: 'FeatureCollection' as const,
   features: plots.map((plot) => ({
     type: 'Feature' as const,
@@ -481,6 +489,7 @@ export const plotsToFeatureCollection = (plots: NormalizedPlot[], areaUnit: Area
     properties: {
       featureId: plot.featureId,
       id: plot.id,
+      label: labelOverrides[plot.id] ?? plot.id,
       status: plot.status,
       zone: plot.zone,
       areaLabel: formatArea(plot, areaUnit),

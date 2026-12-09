@@ -48,6 +48,8 @@ export interface TenantProject {
   zones: TenantZone[];
   blocks: DrawnBlock[];
   hiddenPlotIds: string[];
+  /** Custom parcel display labels keyed by original plot name/id (edited from the map popup). */
+  labelOverrides?: Record<string, string>;
   media: { gallery: TenantGalleryItem[]; brochure: { name: string; url: string } | null };
   payment: { status: 'draft' | 'pending' | 'paid' | 'demo-paid'; plan?: string; amount?: number; paidAt?: string };
   /** Builder Admin PIN — stored server-side (Blobs) and in this browser's local copy only; stripped on public reads. */

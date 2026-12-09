@@ -10,6 +10,7 @@ import {
   GEO_CORNERS_BAKED_AT,
   isValidBlocks,
   isValidCorners,
+  isValidLabelOverrides,
   loadGeoCalibration,
   subscribeToGeoCalibrationChanges,
   type DrawnBlock,
@@ -54,6 +55,10 @@ export default function ProjectViewerPage() {
       ? saved.hiddenPlotIds.filter((x) => typeof x === 'string')
       : [];
   });
+  const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>(() => {
+    const saved = loadGeoCalibration(slug);
+    return saved && isValidLabelOverrides(saved.labelOverrides) ? saved.labelOverrides : {};
+  });
 
   useEffect(() => {
     let alive = true;
@@ -64,6 +69,7 @@ export default function ProjectViewerPage() {
       if (saved && Array.isArray(saved.hiddenPlotIds)) {
         setHiddenPlotIds(saved.hiddenPlotIds.filter((x) => typeof x === 'string'));
       }
+      if (saved && isValidLabelOverrides(saved.labelOverrides)) setLabelOverrides(saved.labelOverrides);
     };
     refresh();
     const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
@@ -74,6 +80,7 @@ export default function ProjectViewerPage() {
       if (Array.isArray(cloud.hiddenPlotIds)) {
         setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
       }
+      if (isValidLabelOverrides(cloud.labelOverrides)) setLabelOverrides(cloud.labelOverrides);
     });
     return () => {
       alive = false;
@@ -202,6 +209,7 @@ export default function ProjectViewerPage() {
         geoCorners={tenantCorners}
         blocks={effectiveBlocks}
         brandLogoUrl={tenant.project.logoUrl || undefined}
+        labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
       />
     );
   }
@@ -256,6 +264,7 @@ export default function ProjectViewerPage() {
       svgPlotData={svgPlotData}
       geoCorners={geoCorners}
       blocks={blocks}
+      labelOverrides={labelOverrides}
     />
   );
 }

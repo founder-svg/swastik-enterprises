@@ -10,6 +10,7 @@ type CalibrationPayload = {
   updatedAt?: string;
   blocks?: unknown;
   hiddenPlotIds?: unknown;
+  labelOverrides?: unknown;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -96,12 +97,23 @@ export default async (req: Request, context: { params?: Record<string, string> }
     ) {
       return json({ error: 'hiddenPlotIds must be an array of strings.' }, 400);
     }
+    const labelOverrides = body.labelOverrides === undefined ? {} : body.labelOverrides;
+    if (
+      !labelOverrides ||
+      typeof labelOverrides !== 'object' ||
+      Array.isArray(labelOverrides) ||
+      Object.keys(labelOverrides as object).length > 5000 ||
+      !Object.values(labelOverrides as Record<string, unknown>).every((v) => typeof v === 'string' && v.length <= 80)
+    ) {
+      return json({ error: 'labelOverrides must be an object of string labels (max 80 chars each).' }, 400);
+    }
     const record = {
       slug,
       corners: body.corners,
       geojson: body.geojson ?? null,
       blocks,
       hiddenPlotIds,
+      labelOverrides,
       updatedAt: body.updatedAt ?? new Date().toISOString(),
     };
     try {

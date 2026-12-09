@@ -92,6 +92,8 @@ type AestheticMapCanvasProps = {
   blocks?: DrawnBlock[];
   /** Tenant project logo (Builder Admin branding); falls back to the default Swastik logo. */
   brandLogoUrl?: string;
+  /** Custom parcel display labels keyed by original plot id (Super Admin text edits). */
+  labelOverrides?: Record<string, string>;
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
@@ -174,6 +176,7 @@ const buildMapStyle = (
   areaUnit: AreaUnit,
   colorMode: ColorMode,
   blocks: DrawnBlock[] = [],
+  labelOverrides: Record<string, string> = {},
 ): StyleSpecification => ({
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -187,11 +190,11 @@ const buildMapStyle = (
     },
     plots: {
       type: 'geojson',
-      data: plotsToFeatureCollection(normalizedPlots, areaUnit) as never,
+      data: plotsToFeatureCollection(normalizedPlots, areaUnit, labelOverrides) as never,
     },
     'plot-centroids': {
       type: 'geojson',
-      data: plotCentroidsFeatureCollection(normalizedPlots) as never,
+      data: plotCentroidsFeatureCollection(normalizedPlots, labelOverrides) as never,
     },
     'admin-blocks': {
       type: 'geojson',
@@ -370,7 +373,7 @@ const buildMapStyle = (
       // Declutter: parcel labels only appear once parcels are large on screen.
       minzoom: 16.2,
       layout: {
-        'text-field': ['get', 'id'],
+        'text-field': ['coalesce', ['get', 'label'], ['get', 'id']],
         'text-font': ['Noto Sans Regular'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 16.2, 9, 18, 11.5, 19.5, 14],
         'text-allow-overlap': false,
@@ -644,6 +647,7 @@ export default function AestheticMapCanvas({
   geoCorners,
   blocks = [],
   brandLogoUrl,
+  labelOverrides = {},
 }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -1046,7 +1050,7 @@ export default function AestheticMapCanvas({
     if (!mapNode.current || mapRef.current) return undefined;
     const map = new MapLibreMap({
       container: mapNode.current,
-      style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks),
+      style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks, labelOverrides),
       center,
       zoom: cadPreview ? 16.2 : 14.8,
       pitch: cadPreview ? 32 : 52,
@@ -1414,10 +1418,10 @@ export default function AestheticMapCanvas({
     if (!map || !mapReady || !displayCorners) return;
     const applyWarp = () => {
       (map.getSource('plots') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
-        plotsToFeatureCollection(displayPlots, areaUnit),
+        plotsToFeatureCollection(displayPlots, areaUnit, labelOverrides),
       );
       (map.getSource('plot-centroids') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
-        plotCentroidsFeatureCollection(displayPlots),
+        plotCentroidsFeatureCollection(displayPlots, labelOverrides),
       );
       (map.getSource('site-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
         siteBoundaryFeature(displayCorners),
@@ -1432,7 +1436,7 @@ export default function AestheticMapCanvas({
     };
     if (map.isStyleLoaded()) applyWarp();
     else map.once('idle', applyWarp);
-  }, [displayPlots, displayCorners, mapReady, areaUnit, cadSvgText]);
+  }, [displayPlots, displayCorners, mapReady, areaUnit, cadSvgText, labelOverrides]);
 
   // Sync admin-drawn blocks (absolute [lng, lat] polygons, independent of the corner warp).
   useEffect(() => {

@@ -15,6 +15,7 @@ import {
   GEO_CORNERS_BAKED_AT,
   isValidBlocks,
   isValidCorners,
+  isValidLabelOverrides,
   loadGeoCalibration,
   rotateCorners,
   saveGeoCalibration,
@@ -69,6 +70,10 @@ type GeoCalibrationMapProps = {
   onCornersChange?: (corners: GeoCorners) => void;
   /** Live block updates (tenant portal draft state). */
   onBlocksChange?: (blocks: DrawnBlock[]) => void;
+  /** Live label-override updates (tenant portal draft state). */
+  onLabelOverridesChange?: (overrides: Record<string, string>) => void;
+  /** Starting label overrides when no geo-store record exists yet. */
+  initialLabelOverrides?: Record<string, string>;
 };
 
 const fmtDeg = (v: number) => v.toFixed(6);
@@ -84,6 +89,8 @@ export default function GeoCalibrationMap({
   initialBlocks,
   onCornersChange,
   onBlocksChange,
+  onLabelOverridesChange,
+  initialLabelOverrides,
 }: GeoCalibrationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -124,6 +131,12 @@ export default function GeoCalibrationMap({
       : [];
   });
   const [inventoryVersion, setInventoryVersion] = useState(0);
+  const [labelOverrides, setLabelOverrides] = useState<Record<string, string>>(() => {
+    const saved = loadGeoCalibration(projectSlug);
+    if (saved && isValidLabelOverrides(saved.labelOverrides)) return saved.labelOverrides;
+    return initialLabelOverrides && isValidLabelOverrides(initialLabelOverrides) ? initialLabelOverrides : {};
+  });
+  const [labelDraft, setLabelDraft] = useState('');
   const [popup, setPopup] = useState<
     | { kind: 'block'; blockId: string; x: number; y: number }
     | { kind: 'parcel'; plotId: string; x: number; y: number }
@@ -151,6 +164,19 @@ export default function GeoCalibrationMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocks]);
 
+  useEffect(() => {
+    onLabelOverridesChange?.(labelOverrides);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labelOverrides]);
+
+  // Seed the popup text editor whenever a parcel popup opens.
+  useEffect(() => {
+    if (popup?.kind === 'parcel') {
+      setLabelDraft(labelOverrides[popup.plotId] ?? popup.plotId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [popup?.kind === 'parcel' ? popup.plotId : null]);
+
   const centroidOf = (cs: GeoCorners): Coordinates => [
     cs.reduce((s, c) => s + c[0], 0) / 4,
     cs.reduce((s, c) => s + c[1], 0) / 4,
@@ -166,6 +192,7 @@ export default function GeoCalibrationMap({
         if (Array.isArray(cloud.hiddenPlotIds)) {
           setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
         }
+        if (isValidLabelOverrides(cloud.labelOverrides)) setLabelOverrides(cloud.labelOverrides);
         setStatus('Loaded saved alignment from cloud storage.');
       }
     });
@@ -193,10 +220,13 @@ export default function GeoCalibrationMap({
   normalizedPlotsRef.current = normalizedPlots;
 
   const parcelGeoJson = useMemo(
-    () => plotsToFeatureCollection(normalizedPlots, 'sqft'),
-    [normalizedPlots],
+    () => plotsToFeatureCollection(normalizedPlots, 'sqft', labelOverrides),
+    [normalizedPlots, labelOverrides],
   );
-  const labelGeoJson = useMemo(() => plotCentroidsFeatureCollection(normalizedPlots), [normalizedPlots]);
+  const labelGeoJson = useMemo(
+    () => plotCentroidsFeatureCollection(normalizedPlots, labelOverrides),
+    [normalizedPlots, labelOverrides],
+  );
   const boundaryGeoJson = useMemo(() => siteBoundaryFeature(corners), [corners]);
 
   /* --- Drawn blocks (create / edit / delete, synced to the live website) --- */
@@ -341,6 +371,21 @@ export default function GeoCalibrationMap({
 
   const popupBlock = popup?.kind === 'block' ? blocks.find((b) => b.id === popup.blockId) ?? null : null;
   const popupPlot = popup?.kind === 'parcel' ? normalizedPlotsRef.current.find((p) => p.id === popup.plotId) ?? null : null;
+
+  const applyLabelEdit = (plotId: string) => {
+    const trimmed = labelDraft.trim();
+    setLabelOverrides((prev) => {
+      const next = { ...prev };
+      if (!trimmed || trimmed === plotId) delete next[plotId];
+      else next[plotId] = trimmed;
+      return next;
+    });
+    setStatus(
+      trimmed && trimmed !== plotId
+        ? `Plot label changed to “${trimmed}” — press Save Alignment to publish it to the live website.`
+        : `Plot label restored to ${plotId}. Press Save Alignment to publish.`,
+    );
+  };
 
   // Keep draggable markers glued to programmatically changed corners (nudges),
   // and ride the move/rotate handles along with the layout.
@@ -601,7 +646,7 @@ export default function GeoCalibrationMap({
           source: 'cal-labels',
           minzoom: 16,
           layout: {
-            'text-field': ['get', 'id'],
+            'text-field': ['coalesce', ['get', 'label'], ['get', 'id']],
             'text-font': ['Noto Sans Regular'],
             'text-size': ['interpolate', ['linear'], ['zoom'], 16, 9, 19.5, 13],
             'text-allow-overlap': false,
@@ -789,7 +834,7 @@ export default function GeoCalibrationMap({
     setStatus('Saving alignment…');
     try {
       const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
-      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks, hiddenPlotIds);
+      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks, hiddenPlotIds, labelOverrides);
       const message =
         result.cloud === 'netlify'
           ? `Alignment saved to Netlify Blobs — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
@@ -848,6 +893,16 @@ export default function GeoCalibrationMap({
               </button>
             </div>
             <p className="geo-block-popup-meta">Custom block · {popupBlock.polygon.length} corners · {popupBlock.color}</p>
+            <label className="geo-block-popup-status">
+              Block text
+              <input
+                type="text"
+                value={popupBlock.name}
+                onChange={(e) => updateBlock(popupBlock.id, { name: e.target.value })}
+                aria-label="Block text label"
+                className="geo-block-popup-textinput"
+              />
+            </label>
             <div className="geo-block-popup-actions">
               <button
                 type="button"
@@ -888,6 +943,23 @@ export default function GeoCalibrationMap({
             <p className="geo-block-popup-meta">
               {popupPlot.zone} · {Math.round(popupPlot.areaSqFt).toLocaleString('en-IN')} sq ft · {popupPlot.status}
             </p>
+            <div className="geo-block-popup-textrow">
+              <label className="geo-block-popup-status" style={{ flex: 1 }}>
+                Plot No. text
+                <input
+                  type="text"
+                  value={labelDraft}
+                  onChange={(e) => setLabelDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') applyLabelEdit(popupPlot.id); }}
+                  aria-label="Plot number text shown on the block"
+                  className="geo-block-popup-textinput"
+                  placeholder={popupPlot.id}
+                />
+              </label>
+              <button type="button" className="a-btn a-btn-sm a-btn-primary" onClick={() => applyLabelEdit(popupPlot.id)}>
+                Apply label
+              </button>
+            </div>
             <label className="geo-block-popup-status">
               Status
               <select
