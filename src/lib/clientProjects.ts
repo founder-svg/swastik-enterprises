@@ -49,12 +49,12 @@ export const clientProjects: ClientProject[] = [
       asset: 'cad-previews/regal-commercial.svg',
       widthMeters: 218,
       heightMeters: 136,
-      rotationDeg: 0,
+      rotationDeg: 4,
       geoCorners: [
-        [70.14083, 23.06764],
-        [70.14296, 23.06764],
-        [70.14296, 23.06641],
-        [70.14083, 23.06641],
+        [70.14088, 23.06771],
+        [70.14300, 23.06756],
+        [70.14291, 23.06634],
+        [70.14079, 23.06649],
       ],
     },
     nearbyFallback: [
@@ -69,21 +69,20 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Residency',
     category: 'Residential project',
     location: 'Shinay · Gujarat 370205',
-    // Centre/rotation calibrated against satellite boundary & Mathak-Shinay Road frontage.
-    center: [70.06204, 23.0338],
+    // Centre/rotation measured directly from Google Satellite z18 tiles (21.8° SSE axis).
+    center: [70.06212, 23.03374],
     mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
     summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
     cadPreview: {
       asset: 'cad-previews/riva-residency.svg',
       widthMeters: 82,
       heightMeters: 168,
-      rotationDeg: -20,
-      // Calibrated 2026-12-14 against satellite compound walls north of Mathak-Shinay Road:
+      rotationDeg: -21.8,
       geoCorners: [
-        [70.06138, 23.03438],
-        [70.06214, 23.03465],
-        [70.06269, 23.03322],
-        [70.06193, 23.03295],
+        [70.06146, 23.03428],
+        [70.06220, 23.03465],
+        [70.06278, 23.03320],
+        [70.06204, 23.03283],
       ],
     },
     nearbyFallback: [
@@ -97,22 +96,21 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Farms',
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
-    // Centre/rotation calibrated against the paved main road & graded road grid on satellite.
-    center: [70.03659, 22.99736],
+    // Centre/rotation measured directly from Google Satellite z17 tiles (16.4° SSE spine road).
+    center: [70.0364, 22.9967],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
     cadPreview: {
       asset: 'cad-previews/riva-farms.svg',
-      widthMeters: 285,
-      heightMeters: 490,
-      rotationDeg: -10,
-      // Calibrated 2026-12-14 against satellite compound walls, gate & spine road:
+      widthMeters: 267,
+      heightMeters: 619,
+      rotationDeg: -16.4,
       geoCorners: [
-        [70.03472, 22.99938],
-        [70.03765, 22.99985],
-        [70.03845, 22.99535],
-        [70.03555, 22.99485],
+        [70.03435, 22.99905],
+        [70.03685, 22.99975],
+        [70.03845, 22.99435],
+        [70.03595, 22.99365],
       ],
     },
     nearbyFallback: [
