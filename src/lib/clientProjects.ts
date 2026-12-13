@@ -96,21 +96,21 @@ export const clientProjects: ClientProject[] = [
     name: 'Riva Farms',
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
-    // Centre/rotation measured directly from Google Satellite z17 tiles (16.4° SSE spine road).
-    center: [70.03692, 22.99685],
+    // Centre/rotation measured directly from Google Satellite z17 compound wall pixels.
+    center: [70.03622, 22.99672],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
     cadPreview: {
       asset: 'cad-previews/riva-farms.svg',
-      widthMeters: 267,
-      heightMeters: 619,
-      rotationDeg: -16.4,
+      widthMeters: 185,
+      heightMeters: 575,
+      rotationDeg: -14.4,
       geoCorners: [
-        [70.03483, 22.99934],
-        [70.03733, 23.00004],
-        [70.03897, 22.99450],
-        [70.03647, 22.99380],
+        [70.03466, 22.99926],
+        [70.03653, 22.99965],
+        [70.03755, 22.99412],
+        [70.03616, 22.99387],
       ],
     },
     nearbyFallback: [
