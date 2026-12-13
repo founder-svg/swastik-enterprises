@@ -5,6 +5,7 @@ import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findClientProject } from './lib/clientProjects';
 import { formatDistance } from './lib/autoDetectArea';
 import plotDataJson from './lib/plotData.json';
+import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
 import './pricing.css';
 import './client-projects.css';
 
@@ -14,6 +15,12 @@ const plotCountsBySlug: Record<string, number> = Object.fromEntries(
 
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
 const AdminApp = lazy(() => import('./admin/AdminApp'));
+const PortalApp = lazy(() => import('./pages/portal/PortalApp'));
+const SuperAdminDashboardApp = lazy(() => import('./pages/super-admin/SuperAdminDashboardApp'));
+const TechSupportApp = lazy(() => import('./pages/technician/TechSupportApp'));
+const UnifiedLoginPage = lazy(() => import('./pages/auth/UnifiedLoginPage'));
+const SignupPage = lazy(() => import('./pages/auth/SignupPage'));
+const VerifyOtpPage = lazy(() => import('./pages/auth/VerifyOtpPage'));
 const OnboardingPage = lazy(() => import('./pages/public/OnboardingPage'));
 const BuilderAdminPage = lazy(() => import('./pages/public/BuilderAdminPage'));
 const SuperAdminPage = lazy(() => import('./pages/public/SuperAdminPage'));
@@ -32,7 +39,9 @@ function Logo() { return <Link className="app-logo" to="/"><img src={`${import.m
 function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const { pathname, hash } = useLocation();
-  const authed = typeof window !== 'undefined' && localStorage.getItem('swastik_admin_auth_v1') === '1';
+  const { effectiveRole } = useAuth();
+  const authed = Boolean(effectiveRole) || (typeof window !== 'undefined' && localStorage.getItem('swastik_admin_auth_v1') === '1');
+  const workspaceTarget = effectiveRole ? homeRouteForRole(effectiveRole) : '/login';
 
   useEffect(() => {
     setMenu(false);
@@ -48,10 +57,11 @@ function SiteHeader() {
           <Link to="/#features" className={hash === '#features' ? 'is-active' : ''} onClick={() => setMenu(false)}>Capabilities</Link>
           <Link to="/#requirements" className={hash === '#requirements' ? 'is-active' : ''} onClick={() => setMenu(false)}>Requirements</Link>
           <Link to="/onboard" className={pathname === '/onboard' || pathname === '/create' ? 'is-active' : ''} onClick={() => setMenu(false)}>Create your project</Link>
+          <Link to="/portal" className={pathname.startsWith('/portal') || pathname.startsWith('/customer') ? 'is-active' : ''} onClick={() => setMenu(false)}>Buyer Portal</Link>
           <Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link>
           <div className="mobile-nav-actions">
-            <Link to={authed ? '/admin' : '/admin/login'} className="secondary-button" onClick={() => setMenu(false)}>
-              <UserRound size={14} /> {authed ? 'Open workspace' : 'Team login'}
+            <Link to={authed ? workspaceTarget : '/login'} className="secondary-button" onClick={() => setMenu(false)}>
+              <UserRound size={14} /> {authed ? 'Open workspace' : 'Sign in'}
             </Link>
             <Link to={DEFAULT_VIEWER_PATH} className="primary-button" onClick={() => setMenu(false)}>
               Open 3D viewer <ArrowRight size={14} />
@@ -59,8 +69,8 @@ function SiteHeader() {
           </div>
         </nav>
         <div className="header-tools">
-          <Link to={authed ? '/admin' : '/admin/login'} className="header-login">
-            <UserRound size={14} /> {authed ? 'Workspace' : 'Team login'}
+          <Link to={authed ? workspaceTarget : '/login'} className="header-login">
+            <UserRound size={14} /> {authed ? 'Workspace' : 'Sign in'}
           </Link>
           <Link to={DEFAULT_VIEWER_PATH} className="header-button">Open viewer <ArrowRight size={14} /></Link>
         </div>
@@ -205,6 +215,30 @@ function ProjectMapRoute() {
   </Suspense>;
 }
 
+function RequireSuperAdmin({ children }: { children: JSX.Element }) {
+  const { effectiveRole, impersonation } = useAuth();
+  if (impersonation?.targetRole === 'super_admin' || effectiveRole === 'super_admin') return children;
+  if (effectiveRole) return <Navigate to={homeRouteForRole(effectiveRole)} replace />;
+  return <Navigate to="/login" replace />;
+}
+
+function RequireTechSupport({ children }: { children: JSX.Element }) {
+  const { effectiveRole } = useAuth();
+  if (effectiveRole === 'technician' || effectiveRole === 'super_admin') return children;
+  if (effectiveRole) return <Navigate to={homeRouteForRole(effectiveRole)} replace />;
+  return <Navigate to="/login" replace />;
+}
+
+function LazyFallback({ text = 'Loading…' }: { text?: string }) {
+  return <div role="status" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#07110e', color: '#a7f3d0' }}>{text}</div>;
+}
+
+function PortalRoute() {
+  return <Suspense fallback={<LazyFallback text="Loading buyer portal…" />}>
+    <PortalApp />
+  </Suspense>;
+}
+
 function TenantRoute({ page }: { page: 'onboard' | 'builder-admin' | 'super-admin' }) {
   const Page = page === 'onboard' ? OnboardingPage : page === 'builder-admin' ? BuilderAdminPage : SuperAdminPage;
   return <Suspense fallback={<div role="status" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0b1220', color: '#fbbf24' }}>Loading…</div>}>
@@ -214,9 +248,10 @@ function TenantRoute({ page }: { page: 'onboard' | 'builder-admin' | 'super-admi
 
 function ContactActions() {
   const path = useLocation().pathname;
-  const isViewer = path.startsWith('/viewer') || path.startsWith('/p/');
-  const isAdmin = path.startsWith('/admin') || path.startsWith('/super-admin');
-  if (isAdmin || isViewer) return null;
+  const isViewer = path.startsWith('/viewer') || path.startsWith('/p/') || path.startsWith('/view/');
+  const isAdmin = path.startsWith('/admin') || path.startsWith('/super-admin') || path.startsWith('/tech-support') || path.startsWith('/technician');
+  const isPortal = path.startsWith('/portal') || path.startsWith('/customer') || path === '/login' || path === '/signup' || path === '/verify-otp';
+  if (isAdmin || isViewer || isPortal) return null;
   return <div className="contact-actions">
     <a className="whatsapp-fab" href={whatsappUrl('Hi, I would like to know more about Swastik Enterprises projects.')} target="_blank" rel="noreferrer" aria-label="Chat with Swastik Enterprises on WhatsApp">
       <MessageCircle size={20} />
@@ -234,6 +269,9 @@ function RouteMeta() {
   useEffect(() => {
     let title = 'Swastik Enterprises — Interactive Plot Experiences';
     if (pathname === '/plans') title = 'Customer Plans — Swastik Enterprises';
+    else if (pathname.startsWith('/portal') || pathname.startsWith('/customer')) title = 'Buyer Portal — Swastik Enterprises';
+    else if (pathname.startsWith('/tech-support') || pathname.startsWith('/technician')) title = 'Technician Console — Swastik Enterprises';
+    else if (pathname.startsWith('/super-admin')) title = 'Super Admin — Swastik Enterprises';
     else if (pathname.startsWith('/admin')) title = 'Estate Workspace — Swastik Enterprises';
     else if (pathname.startsWith('/viewer')) {
       const project = findClientProject(pathname.split('/')[2]);
@@ -268,22 +306,48 @@ function NotFoundPage() {
 }
 
 export default function AppV2() {
-  return <>
+  return <AuthProvider>
     <ScrollManager />
     <RouteMeta />
     <Routes>
       <Route path="/" element={<HomeV2 />} />
       <Route path="/plans" element={<PlansPage />} />
+      <Route path="/login" element={<Suspense fallback={<LazyFallback />}><UnifiedLoginPage /></Suspense>} />
+      <Route path="/signup" element={<Suspense fallback={<LazyFallback />}><SignupPage /></Suspense>} />
+      <Route path="/verify-otp" element={<Suspense fallback={<LazyFallback />}><VerifyOtpPage /></Suspense>} />
       <Route path="/viewer" element={<Navigate to={DEFAULT_VIEWER_PATH} replace />} />
       <Route path="/viewer/:slug" element={<ProjectMapRoute />} />
+      <Route path="/view/:slug" element={<ProjectMapRoute />} />
       <Route path="/onboard" element={<TenantRoute page="onboard" />} />
       <Route path="/create" element={<Navigate to="/onboard" replace />} />
       <Route path="/p/:slug" element={<ProjectMapRoute />} />
       <Route path="/p/:slug/admin" element={<TenantRoute page="builder-admin" />} />
-      <Route path="/super-admin" element={<TenantRoute page="super-admin" />} />
+      <Route
+        path="/super-admin/*"
+        element={
+          <RequireSuperAdmin>
+            <Suspense fallback={<LazyFallback text="Loading Super Admin…" />}>
+              <SuperAdminDashboardApp />
+            </Suspense>
+          </RequireSuperAdmin>
+        }
+      />
+      <Route
+        path="/tech-support/*"
+        element={
+          <RequireTechSupport>
+            <Suspense fallback={<LazyFallback text="Loading Technician Console…" />}>
+              <TechSupportApp />
+            </Suspense>
+          </RequireTechSupport>
+        }
+      />
+      <Route path="/technician/*" element={<Navigate to="/tech-support" replace />} />
+      <Route path="/portal/*" element={<PortalRoute />} />
+      <Route path="/customer/*" element={<Navigate to="/portal" replace />} />
       <Route path="/admin/*" element={<AdminRoute />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     <ContactActions />
-  </>;
+  </AuthProvider>;
 }

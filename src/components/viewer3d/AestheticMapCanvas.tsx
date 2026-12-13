@@ -94,6 +94,12 @@ type AestheticMapCanvasProps = {
   brandLogoUrl?: string;
   /** Custom parcel display labels keyed by original plot id (Super Admin text edits). */
   labelOverrides?: Record<string, string>;
+  /** Optional plot ID to lock/focus onto (used by Customer Portal). */
+  focusPlotId?: string;
+  /** Optional owned plot IDs highlighted with an emerald/gold accent. */
+  ownedPlotIds?: string[];
+  /** Compact embedded mode for inside dashboard cards. */
+  embedded?: boolean;
 };
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
@@ -648,6 +654,9 @@ export default function AestheticMapCanvas({
   blocks = [],
   brandLogoUrl,
   labelOverrides = {},
+  focusPlotId,
+  ownedPlotIds,
+  embedded = false,
 }: AestheticMapCanvasProps) {
   const mapNode = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -1187,12 +1196,12 @@ export default function AestheticMapCanvas({
         );
       }
 
-      // Apply initial URL plot focus if present
-      const initialPlotId = new URLSearchParams(window.location.search).get('plot');
+      // Apply initial URL or prop plot focus if present
+      const initialPlotId = focusPlotId ?? new URLSearchParams(window.location.search).get('plot');
       if (initialPlotId) {
         const match = Array.from(plotByFeatureIdRef.current.values()).find((p) => p.id === initialPlotId);
         if (match) {
-          window.setTimeout(() => selectPlotRef.current(match, true), 120);
+          window.setTimeout(() => selectPlotRef.current(match, true), 160);
         }
       }
     };

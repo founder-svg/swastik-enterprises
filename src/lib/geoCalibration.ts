@@ -67,7 +67,7 @@ export const isValidBlocks = (value: unknown): value is DrawnBlock[] =>
  * this are ignored in favour of the baked quads, so a stale experimental
  * calibration can never permanently override a newer baked alignment.
  */
-export const GEO_CORNERS_BAKED_AT = '2026-12-10T00:00:00.000Z';
+export const GEO_CORNERS_BAKED_AT = '2026-12-14T00:00:00.000Z';
 
 const STORAGE_KEY = 'swastik_geo_calibrations_v1';
 const SYNC_CHANNEL = 'swastik_geo_calibration_sync';

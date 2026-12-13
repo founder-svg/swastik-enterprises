@@ -45,7 +45,18 @@ export const clientProjects: ClientProject[] = [
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
     summary: 'Commercial plots on a 12 m internal road — tap any parcel for its size and availability. Green is available, amber is on hold, blue is reserved and red is sold.',
     highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site'],
-    cadPreview: { asset: 'cad-previews/regal-commercial.svg', widthMeters: 218, heightMeters: 136, rotationDeg: 0 },
+    cadPreview: {
+      asset: 'cad-previews/regal-commercial.svg',
+      widthMeters: 218,
+      heightMeters: 136,
+      rotationDeg: 0,
+      geoCorners: [
+        [70.14083, 23.06764],
+        [70.14296, 23.06764],
+        [70.14296, 23.06641],
+        [70.14083, 23.06641],
+      ],
+    },
     nearbyFallback: [
       { id: 'regal-modern-school', name: 'Modern Preprimary School', category: 'School', coordinates: [70.1367429, 23.0679475], distanceMeters: 537 },
       { id: 'regal-sanjeevani-hospital', name: "Sanjeevani Women's Hospital", category: 'Hospital', coordinates: [70.1346584, 23.0664326], distanceMeters: 743 },
@@ -59,20 +70,20 @@ export const clientProjects: ClientProject[] = [
     category: 'Residential project',
     location: 'Shinay · Gujarat 370205',
     // Centre/rotation calibrated against satellite boundary & Mathak-Shinay Road frontage.
-    center: [70.062175, 23.033689],
+    center: [70.06204, 23.0338],
     mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
     summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
     cadPreview: {
       asset: 'cad-previews/riva-residency.svg',
       widthMeters: 82,
       heightMeters: 168,
-      rotationDeg: -13,
-      // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
+      rotationDeg: -20,
+      // Calibrated 2026-12-14 against satellite compound walls north of Mathak-Shinay Road:
       geoCorners: [
-        [70.0614013, 23.0344128],
-        [70.0624051, 23.0345047],
-        [70.062454, 23.0329172],
-        [70.061662, 23.0328405],
+        [70.06138, 23.03438],
+        [70.06214, 23.03465],
+        [70.06269, 23.03322],
+        [70.06193, 23.03295],
       ],
     },
     nearbyFallback: [
@@ -87,7 +98,7 @@ export const clientProjects: ClientProject[] = [
     category: 'Farm villas',
     location: 'Mathak · Anjar · Gujarat 370205',
     // Centre/rotation calibrated against the paved main road & graded road grid on satellite.
-    center: [70.036046, 22.997015],
+    center: [70.03659, 22.99736],
     mapUrl: 'https://maps.app.goo.gl/jSno6y2aDHE5g52C8?g_st=awb',
     summary: 'A countryside villa retreat designed around community, leisure, and open space.',
     highlights: ['157 villas', '36 amenities', '6 villa types', '1 hotel'],
@@ -95,13 +106,13 @@ export const clientProjects: ClientProject[] = [
       asset: 'cad-previews/riva-farms.svg',
       widthMeters: 285,
       heightMeters: 490,
-      rotationDeg: -7.5,
-      // Calibrated 2026-12-10 against satellite compound walls (visual pin + edge snap):
+      rotationDeg: -10,
+      // Calibrated 2026-12-14 against satellite compound walls, gate & spine road:
       geoCorners: [
-        [70.0345749, 22.9989256],
-        [70.0372303, 22.9991478],
-        [70.0376058, 22.9949406],
-        [70.0346285, 22.994595],
+        [70.03472, 22.99938],
+        [70.03765, 22.99985],
+        [70.03845, 22.99535],
+        [70.03555, 22.99485],
       ],
     },
     nearbyFallback: [
