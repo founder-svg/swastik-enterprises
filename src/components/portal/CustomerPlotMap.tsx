@@ -1,4 +1,4 @@
-import { Compass, ExternalLink, Layers, MapPin, Maximize2, Ruler } from 'lucide-react';
+import { Compass, ExternalLink, Layers, MapPin, Maximize2, Pencil, Ruler } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { clientProjects } from '../../lib/clientProjects';
 import AestheticMapCanvas from '../viewer3d/AestheticMapCanvas';
@@ -110,6 +110,13 @@ export default function CustomerPlotMap({ plots, selectedPlot, onSelectPlot }: P
               style={{ textDecoration: 'none' }}
             >
               <Maximize2 size={14} /> Open Fullscreen 3D Map
+            </Link>
+            <Link
+              to={`/viewer/${selectedPlot.projectSlug}?edit=1`}
+              className="portal-btn is-gold"
+              style={{ textDecoration: 'none' }}
+            >
+              <Pencil size={14} /> Edit Map &amp; Geo-Align
             </Link>
             <a
               href={project.mapUrl}

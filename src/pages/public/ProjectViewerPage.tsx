@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Eye, Layers, MapPin, Pencil } from 'lucide-react';
 import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
+import { homeRouteForRole, useAuth } from '../../context/AuthContext';
+import { isCustomerAuthenticated } from '../../services/customerPortalApi';
 import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findClientProject } from '../../lib/clientProjects';
+
+const GeoCalibrationMap = lazy(() => import('../../components/viewer3d/GeoCalibrationMap'));
+const PlotLayoutEngine = lazy(() => import('../../components/shared/PlotLayoutEngine'));
 import type { Coordinates } from '../../lib/autoDetectArea';
 import { applyPlotStatusOverrides, subscribeToInventoryChanges } from '../../lib/plotStatusOverrides';
 import {
@@ -30,8 +35,21 @@ const plotData = plotDataJson as unknown as Record<string, SvgProjectPlotData>;
 export default function ProjectViewerPage() {
   const { slug = DEFAULT_PROJECT_SLUG } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { effectiveRole } = useAuth();
+  const canEditMap =
+    Boolean(effectiveRole) ||
+    isCustomerAuthenticated() ||
+    (typeof window !== 'undefined' && window.localStorage.getItem('swastik_admin_auth_v1') === '1');
+  const wantsEdit = new URLSearchParams(location.search).get('edit') === '1';
+  const [editMode, setEditMode] = useState<boolean>(() => wantsEdit);
+  const [editTab, setEditTab] = useState<'geo' | 'cad'>('geo');
   const isTenantRoute = location.pathname.startsWith('/p/');
   const [inventoryVersion, setInventoryVersion] = useState(0);
+
+  useEffect(() => {
+    if (wantsEdit && canEditMap) setEditMode(true);
+  }, [wantsEdit, canEditMap]);
 
   useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((version) => version + 1)), []);
 
@@ -249,22 +267,154 @@ export default function ProjectViewerPage() {
   const center: Coordinates | undefined = project.center;
 
   return (
-    <AestheticMapCanvas
-      projectName={projectName}
-      projectSlug={project.slug}
-      center={center}
-      plots={[]}
-      locationLabel={project.location}
-      mapUrl={project.mapUrl}
-      summary={project.summary}
-      highlights={project.highlights}
-      nearbyFallback={project.nearbyFallback}
-      cadPreview={project.cadPreview}
-      documents={documents}
-      svgPlotData={svgPlotData}
-      geoCorners={geoCorners}
-      blocks={blocks}
-      labelOverrides={labelOverrides}
-    />
+    <div style={{ position: 'relative', width: '100%', minHeight: '100dvh', background: '#0b0f14' }}>
+      {canEditMap && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 14,
+            right: 16,
+            zIndex: 80,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          {effectiveRole && (
+            <Link
+              to={homeRouteForRole(effectiveRole)}
+              style={{
+                padding: '8px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(251, 146, 60, 0.35)',
+                background: 'rgba(15, 20, 28, 0.9)',
+                color: '#fed7aa',
+                fontSize: 12,
+                fontWeight: 700,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <ArrowLeft size={13} /> Back to Portal
+            </Link>
+          )}
+          {editMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => setEditTab('geo')}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(251, 146, 60, 0.45)',
+                  background: editTab === 'geo' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
+                  color: '#ffffff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Geo-Align &amp; Blocks
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditTab('cad')}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(251, 146, 60, 0.45)',
+                  background: editTab === 'cad' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
+                  color: '#ffffff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Layers size={13} /> CAD &amp; Plot Studio
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !editMode;
+              setEditMode(next);
+              if (!next && wantsEdit) navigate(location.pathname, { replace: true });
+            }}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              border: '1px solid rgba(254, 215, 170, 0.5)',
+              background: editMode ? 'rgba(15, 23, 42, 0.92)' : 'linear-gradient(135deg, #f97316, #ea580c)',
+              color: '#ffffff',
+              fontSize: 12.5,
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+            }}
+          >
+            {editMode ? (
+              <>
+                <Eye size={14} /> View Live 3D Map
+              </>
+            ) : (
+              <>
+                <Pencil size={14} /> Edit Map
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {editMode && canEditMap ? (
+        <Suspense fallback={<div style={{ padding: 32, color: '#fed7aa' }}>Loading Map Editor…</div>}>
+          {editTab === 'geo' ? (
+            <div style={{ paddingTop: 58, height: '100dvh', boxSizing: 'border-box' }}>
+              <GeoCalibrationMap
+                projectSlug={project.slug}
+                projectName={projectName}
+                center={project.center}
+                cadPreview={project.cadPreview}
+                svgPlotData={svgPlotData}
+              />
+            </div>
+          ) : (
+            <div style={{ padding: '68px 20px 32px', maxWidth: 1320, margin: '0 auto' }}>
+              <PlotLayoutEngine
+                companySlug={project.slug}
+                actorRoleLabel={effectiveRole ? `${effectiveRole.replace('_', ' ').toUpperCase()} Map Editor` : 'Portal Map Editor'}
+              />
+            </div>
+          )}
+        </Suspense>
+      ) : (
+        <AestheticMapCanvas
+          projectName={projectName}
+          projectSlug={project.slug}
+          center={center}
+          plots={[]}
+          locationLabel={project.location}
+          mapUrl={project.mapUrl}
+          summary={project.summary}
+          highlights={project.highlights}
+          nearbyFallback={project.nearbyFallback}
+          cadPreview={project.cadPreview}
+          documents={documents}
+          svgPlotData={svgPlotData}
+          geoCorners={geoCorners}
+          blocks={blocks}
+          labelOverrides={labelOverrides}
+        />
+      )}
+    </div>
   );
 }

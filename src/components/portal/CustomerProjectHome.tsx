@@ -9,6 +9,7 @@ import {
   Instagram,
   MapPin,
   MessageCircle,
+  Pencil,
   Plus,
   Search,
   Share2,
@@ -287,6 +288,14 @@ export default function CustomerProjectHome({ companySlug, onSelectProjectSlug }
                 aria-label="Preview Live 3D Map"
               >
                 <Eye size={16} />
+              </Link>
+              <Link
+                to={`/viewer/${companySlug}?edit=1`}
+                className="portal-icon-circle"
+                title="Edit Map & Geo-Align"
+                aria-label="Edit Map & Geo-Align"
+              >
+                <Pencil size={15} />
               </Link>
               <button
                 type="button"

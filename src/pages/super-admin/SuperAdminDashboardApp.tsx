@@ -209,6 +209,9 @@ export default function SuperAdminDashboardApp() {
                           >
                             Inspect Portal
                           </button>
+                          <Link to={`/viewer/${c.companySlug}?edit=1`} className="portal-btn" style={{ padding: '6px 10px', fontSize: 11.5, textDecoration: 'none' }}>
+                            Edit Map
+                          </Link>
                           <Link to={`/view/${c.companySlug}`} className="portal-ghost-btn" style={{ padding: '6px 10px', fontSize: 11.5 }}>
                             <ExternalLink size={12} />
                           </Link>

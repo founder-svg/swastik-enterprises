@@ -219,7 +219,7 @@ export default function TechSupportApp() {
                         <tr key={c.id}>
                           <td><strong>{c.companyName}</strong><br /><small style={{ color: '#94a3b8' }}>{c.cadFileName || 'No CAD'}</small></td>
                           <td>{c.plotCount} plots<br /><small style={{ color: c.calibrated ? '#6ee7b7' : '#fca5a5' }}>{c.calibrated ? 'Calibrated' : 'Needs GPS'}</small></td>
-                          <td>
+                          <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button
                               type="button"
                               className="portal-btn"
@@ -228,6 +228,13 @@ export default function TechSupportApp() {
                             >
                               <MonitorCheck size={12} /> Remote Access
                             </button>
+                            <Link
+                              to={`/viewer/${c.companySlug}?edit=1`}
+                              className="portal-btn is-gold"
+                              style={{ padding: '6px 10px', fontSize: 11.5, textDecoration: 'none' }}
+                            >
+                              Edit Map
+                            </Link>
                           </td>
                         </tr>
                       ))}
