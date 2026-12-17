@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import ImpersonationBanner from '../../components/shared/ImpersonationBanner';
 import PlotLayoutEngine from '../../components/shared/PlotLayoutEngine';
+import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 import { useAuth } from '../../context/AuthContext';
 import { formatInr } from '../../services/customerPortalApi';
 import {
@@ -317,6 +318,8 @@ export default function SuperAdminDashboardApp() {
           {tab === 'studio' && (
             <PlotLayoutEngine companySlug={studioSlug} actorRoleLabel="Super Admin Full Access" />
           )}
+
+          <PortalPartnerFooter />
         </main>
       </div>
     </>

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { getUser, logout } from '../store';
 import { AdminToaster } from '../ui';
+import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 
 const groups = [
   {
@@ -162,6 +163,7 @@ export default function AdminLayout() {
 
       <div className="a-main">
         <Outlet />
+        <PortalPartnerFooter />
         <AdminToaster />
       </div>
     </div>

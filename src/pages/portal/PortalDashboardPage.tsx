@@ -25,6 +25,7 @@ import CompanyBrandingStudio from '../../components/portal/CompanyBrandingStudio
 import CustomerProjectHome from '../../components/portal/CustomerProjectHome';
 import PlotLayoutEngine from '../../components/shared/PlotLayoutEngine';
 import ImpersonationBanner from '../../components/shared/ImpersonationBanner';
+import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 import { useAuth } from '../../context/AuthContext';
 import { usePanelHealthMonitor } from '../../hooks/usePanelHealthMonitor';
 import { getPlatformState } from '../../services/platformStore';
@@ -367,6 +368,8 @@ export default function PortalDashboardPage() {
               }
             />
           )}
+
+          <PortalPartnerFooter />
         </main>
 
         {/* Mobile Bottom Navigation */}

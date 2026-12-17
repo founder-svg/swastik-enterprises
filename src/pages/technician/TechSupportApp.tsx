@@ -10,6 +10,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import ImpersonationBanner from '../../components/shared/ImpersonationBanner';
+import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 import { useAuth } from '../../context/AuthContext';
 import { usePanelHealthMonitor } from '../../hooks/usePanelHealthMonitor';
 import { getPlatformState, subscribePlatformState, type IssueSeverity } from '../../services/platformStore';
@@ -280,6 +281,8 @@ export default function TechSupportApp() {
               </div>
             </div>
           </div>
+
+          <PortalPartnerFooter />
         </main>
       </div>
     </>
