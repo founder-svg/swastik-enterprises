@@ -1,12 +1,12 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-13T19:57:32.168Z",
+  "updatedAt": "2026-12-17T06:49:03.884Z",
   "storyId": null,
   "direction": {
     "activeRoles": [],
     "activeFiles": [],
     "domain": "general",
-    "lastActivityAt": "2026-12-13T19:56:51.411Z"
+    "lastActivityAt": "2026-12-17T06:48:15.929Z"
   },
   "rules": {
     "code_quality": [
