@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  Menu,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -67,6 +68,57 @@ export default function PortalDashboardPage() {
   const [data, setData] = useState<CustomerDashboardPayload | null>(null);
   const [selectedPlot, setSelectedPlot] = useState<OwnedPlot | null>(null);
 
+  // Adjustable left sidebar: 3-line toggle + click-and-drag resize
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('swastik_portal_sidebar_w'));
+      return saved >= 76 && saved <= 400 ? saved : 272;
+    } catch {
+      return 272;
+    }
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const dragStartRef = useRef<{ x: number; w: number } | null>(null);
+
+  useEffect(() => {
+    if (!isDragging) return undefined;
+    const onMove = (e: MouseEvent) => {
+      if (!dragStartRef.current) return;
+      const next = Math.min(400, Math.max(76, dragStartRef.current.w + (e.clientX - dragStartRef.current.x)));
+      setSidebarWidth(next);
+      setSidebarCollapsed(next < 130);
+    };
+    const onUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+      try {
+        window.localStorage.setItem('swastik_portal_sidebar_w', String(sidebarWidth));
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [isDragging, sidebarWidth]);
+
+  const toggleSidebarMenu = () => {
+    if (window.innerWidth <= 820) {
+      setMobileMenuOpen((v) => !v);
+      return;
+    }
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      setSidebarWidth(next ? 78 : 272);
+      return next;
+    });
+  };
+
   // Floating Issue Reporter Widget
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [issueMsg, setIssueMsg] = useState('');
@@ -121,19 +173,35 @@ export default function PortalDashboardPage() {
     );
   }
 
+  const effectiveWidth = sidebarCollapsed ? 78 : sidebarWidth;
+
   return (
     <>
       <ImpersonationBanner />
-      <div className="portal-shell">
-        {/* Desktop Sidebar */}
+      <div
+        className={`portal-shell ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileMenuOpen ? 'is-mobile-open' : ''}`}
+        style={{ '--portal-sidebar-w': `${effectiveWidth}px` } as CSSProperties}
+      >
+        {/* Desktop & Mobile Adjustable Sidebar */}
         <aside className="portal-sidebar" aria-label="Customer Portal navigation">
-          <Link to="/" className="portal-brand">
-            <img src={company?.logoUrl || `${import.meta.env.BASE_URL}swastik-logo.png`} alt={company?.companyName || 'Swastik Enterprises'} />
-            <div>
-              <strong>{company?.companyName || 'SWASTIK PORTAL'}</strong>
-              <span>swastiklands.online</span>
-            </div>
-          </Link>
+          <div className="portal-sidebar-top">
+            <Link to="/" className="portal-brand">
+              <img src={company?.logoUrl || `${import.meta.env.BASE_URL}swastik-logo.png`} alt={company?.companyName || 'Swastik Enterprises'} />
+              <div>
+                <strong>{company?.companyName || 'SWASTIK PORTAL'}</strong>
+                <span>swastiklands.online</span>
+              </div>
+            </Link>
+            <button
+              type="button"
+              className="portal-menu-btn"
+              onClick={toggleSidebarMenu}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label="Toggle sidebar navigation"
+            >
+              <Menu size={18} />
+            </button>
+          </div>
 
           <nav className="portal-nav">
             {NAV_ITEMS.map((item) => {
@@ -143,10 +211,14 @@ export default function PortalDashboardPage() {
                   key={item.id}
                   type="button"
                   className={`portal-nav-btn ${activeTab === item.id ? 'is-active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  title={item.label}
                 >
                   <Icon size={17} />
-                  {item.label}
+                  <span className="portal-nav-label">{item.label}</span>
                 </button>
               );
             })}
@@ -160,23 +232,50 @@ export default function PortalDashboardPage() {
           </div>
 
           <div className="portal-sidebar-actions">
-            <Link to="/" className="portal-ghost-btn">
-              <ArrowLeft size={14} /> Main Website
+            <Link to="/" className="portal-ghost-btn" title="Main Website">
+              <ArrowLeft size={14} /> <span>Main Website</span>
             </Link>
-            <button type="button" className="portal-ghost-btn" onClick={handleLogout}>
-              <LogOut size={14} /> Sign out
+            <button type="button" className="portal-ghost-btn" onClick={handleLogout} title="Sign out">
+              <LogOut size={14} /> <span>Sign out</span>
             </button>
+          </div>
+
+          {/* Click-and-drag resizer handle */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Drag to resize sidebar"
+            className={`portal-resize-handle ${isDragging ? 'is-dragging' : ''}`}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              dragStartRef.current = { x: e.clientX, w: effectiveWidth };
+              setIsDragging(true);
+            }}
+            title="Click and drag to adjust sidebar width"
+          >
+            <span className="portal-resize-grip" />
           </div>
         </aside>
 
         {/* Main Content */}
         <main className="portal-main">
           <header className="portal-topbar">
-            <div>
-              <span className="portal-kicker">
-                <ShieldCheck size={13} /> {company?.companyName ?? 'Customer Workspace'} · {companySlug}
-              </span>
-              <h1>Welcome back, {user?.name ?? data.customer.fullName}</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                type="button"
+                className="portal-menu-btn"
+                onClick={toggleSidebarMenu}
+                aria-label="Toggle left menu"
+                title="Toggle left menu"
+              >
+                <Menu size={18} />
+              </button>
+              <div>
+                <span className="portal-kicker">
+                  <ShieldCheck size={13} /> {company?.companyName ?? 'Customer Workspace'} · {companySlug}
+                </span>
+                <h1>Welcome back, {user?.name ?? data.customer.fullName}</h1>
+              </div>
             </div>
             <div className="portal-topbar-meta">
               <span className="portal-pill is-gold">KYC: {data.customer.kycStatus}</span>

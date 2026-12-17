@@ -6,12 +6,12 @@
 .portal-shell {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: var(--portal-sidebar-w, 272px) minmax(0, 1fr);
   background:
-    radial-gradient(circle at 82% 8%, rgba(16, 185, 129, 0.14), transparent 36rem),
-    radial-gradient(circle at 12% 88%, rgba(245, 158, 11, 0.1), transparent 32rem),
-    #07110e;
-  color: #eff7f2;
+    radial-gradient(circle at 82% 8%, rgba(249, 115, 22, 0.14), transparent 36rem),
+    radial-gradient(circle at 12% 88%, rgba(234, 88, 12, 0.1), transparent 32rem),
+    #0b0f14;
+  color: #f8fafc;
   font-family: Manrope, system-ui, sans-serif;
 }
 
@@ -21,11 +21,78 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 24px 18px;
-  border-right: 1px solid rgba(167, 216, 139, 0.14);
-  background: rgba(9, 21, 18, 0.88);
+  gap: 16px;
+  padding: 20px 14px;
+  border-right: 1px solid rgba(251, 146, 60, 0.18);
+  background: rgba(15, 20, 28, 0.94);
   backdrop-filter: blur(18px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.portal-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.portal-resize-handle:hover,
+.portal-resize-handle.is-dragging {
+  background: rgba(249, 115, 22, 0.35);
+}
+
+.portal-resize-grip {
+  width: 3px;
+  height: 44px;
+  border-radius: 99px;
+  background: rgba(251, 146, 60, 0.45);
+}
+
+.portal-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.portal-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 146, 60, 0.35);
+  background: rgba(249, 115, 22, 0.12);
+  color: #fed7aa;
+  cursor: pointer;
+}
+
+.portal-menu-btn:hover {
+  background: rgba(249, 115, 22, 0.24);
+  color: #ffffff;
+}
+
+.portal-shell.is-collapsed .portal-brand > div,
+.portal-shell.is-collapsed .portal-nav-label,
+.portal-shell.is-collapsed .portal-rm-card,
+.portal-shell.is-collapsed .portal-sidebar-actions span {
+  display: none;
+}
+
+.portal-shell.is-collapsed .portal-nav-btn,
+.portal-shell.is-collapsed .portal-ghost-btn {
+  justify-content: center;
+  padding: 11px 8px;
 }
 
 .portal-brand {
@@ -55,7 +122,7 @@
   font: 500 10px 'DM Mono', monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fbbf24;
+  color: #fb923c;
 }
 
 .portal-nav {
@@ -73,7 +140,7 @@
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
-  color: #a8bbb0;
+  color: #94a3b8;
   font-size: 13.5px;
   font-weight: 600;
   text-align: left;
@@ -82,26 +149,26 @@
 }
 
 .portal-nav-btn:hover {
-  background: rgba(16, 185, 129, 0.08);
-  color: #eff7f2;
+  background: rgba(249, 115, 22, 0.1);
+  color: #fff7ed;
 }
 
 .portal-nav-btn.is-active {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(245, 158, 11, 0.12));
-  border-color: rgba(167, 216, 139, 0.35);
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.24), rgba(234, 88, 12, 0.14));
+  border-color: rgba(251, 146, 60, 0.5);
   color: #ffffff;
 }
 
 .portal-nav-btn.is-active svg {
-  color: #fbbf24;
+  color: #fb923c;
 }
 
 .portal-rm-card {
   margin-top: auto;
   padding: 14px;
   border-radius: 14px;
-  border: 1px solid rgba(167, 216, 139, 0.18);
-  background: rgba(15, 36, 28, 0.72);
+  border: 1px solid rgba(251, 146, 60, 0.24);
+  background: rgba(23, 28, 38, 0.8);
   font-size: 12px;
 }
 
@@ -110,7 +177,7 @@
   font: 500 10px 'DM Mono', monospace;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #34d399;
+  color: #fb923c;
   margin-bottom: 6px;
 }
 
@@ -175,7 +242,7 @@
   font: 500 11px 'DM Mono', monospace;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fbbf24;
+  color: #fb923c;
 }
 
 .portal-topbar h1 {
@@ -231,16 +298,16 @@
 
 .portal-card {
   border-radius: 18px;
-  border: 1px solid rgba(167, 216, 139, 0.16);
-  background: rgba(13, 28, 23, 0.78);
+  border: 1px solid rgba(251, 146, 60, 0.18);
+  background: rgba(17, 24, 39, 0.82);
   backdrop-filter: blur(14px);
   padding: 20px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
 
 .portal-card.is-highlight {
-  border-color: rgba(251, 191, 36, 0.45);
-  background: linear-gradient(155deg, rgba(245, 158, 11, 0.12), rgba(13, 28, 23, 0.85));
+  border-color: rgba(249, 115, 22, 0.55);
+  background: linear-gradient(155deg, rgba(249, 115, 22, 0.16), rgba(17, 24, 39, 0.9));
 }
 
 .portal-stat-label {
@@ -297,7 +364,7 @@
 .portal-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #10b981, #fbbf24);
+  background: linear-gradient(90deg, #ea580c, #fb923c);
   transition: width 0.45s ease;
 }
 
@@ -310,8 +377,8 @@
   padding: 10px 16px;
   border-radius: 11px;
   border: 1px solid transparent;
-  background: linear-gradient(135deg, #10b981, #059669);
-  color: #052e16;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
@@ -324,14 +391,14 @@
 }
 
 .portal-btn.is-gold {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  color: #1c1917;
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  color: #ffffff;
 }
 
 .portal-btn.is-outline {
-  background: rgba(15, 23, 42, 0.6);
-  border-color: rgba(167, 216, 139, 0.3);
-  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(251, 146, 60, 0.34);
+  color: #fed7aa;
 }
 
 /* Plot Locator Layout */
@@ -345,17 +412,20 @@
 .portal-map-stage {
   position: relative;
   min-height: 540px;
+  height: 540px;
   border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(167, 216, 139, 0.22);
+  border: 1px solid rgba(251, 146, 60, 0.28);
   background: #0b1220;
+  isolation: isolate;
 }
 
 .portal-map-stage .viewer-shell {
-  position: relative;
-  width: 100%;
-  height: 540px;
-  min-height: 540px;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 540px !important;
+  min-height: 540px !important;
 }
 
 .portal-spec-list {
@@ -629,6 +699,19 @@
   .portal-sidebar {
     display: none;
   }
+  .portal-shell.is-mobile-open .portal-sidebar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(290px, 84vw);
+    z-index: 70;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.65);
+  }
+  .portal-resize-handle {
+    display: none;
+  }
   .portal-main {
     padding: 18px 14px 92px;
   }
@@ -637,8 +720,8 @@
   }
   .portal-map-stage,
   .portal-map-stage .viewer-shell {
-    height: 430px;
-    min-height: 430px;
+    height: 430px !important;
+    min-height: 430px !important;
   }
   .portal-mobile-nav {
     position: fixed;
@@ -691,7 +774,7 @@
   font-size: clamp(22px, 2.5vw, 28px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #34d399;
+  color: #fb923c;
 }
 
 .portal-home-quick-links {
@@ -700,7 +783,7 @@
   gap: 8px;
   margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px solid rgba(167, 216, 139, 0.14);
+  border-top: 1px solid rgba(251, 146, 60, 0.16);
 }
 
 .portal-home-map-card {
@@ -715,8 +798,8 @@
   min-height: 185px;
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid rgba(251, 191, 36, 0.3);
-  background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.22), #07110e);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  background: radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.18), #0b0f14);
   display: grid;
   place-items: center;
 }
@@ -801,9 +884,9 @@
   width: 52px;
   height: 52px;
   border-radius: 999px;
-  border: 1px solid rgba(254, 243, 199, 0.5);
-  background: linear-gradient(135deg, #10b981, #fbbf24);
-  color: #052e16;
+  border: 1px solid rgba(254, 215, 170, 0.55);
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+  color: #ffffff;
   display: grid;
   place-items: center;
   cursor: pointer;
