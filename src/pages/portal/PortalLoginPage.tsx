@@ -1,7 +1,8 @@
 import { FormEvent, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Mail, Phone, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { clientProjects } from '../../lib/clientProjects';
+import { getPlatformState } from '../../services/platformStore';
 import {
   isCustomerAuthenticated,
   loginWithEmailPassword,
@@ -14,7 +15,11 @@ import './portal.css';
 export default function PortalLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = (location.state as { from?: string } | null)?.from || '/portal';
+  const { companySlug: paramSlug } = useParams();
+  const state = location.state as { from?: string; companySlug?: string } | null;
+  const scopedSlug = paramSlug || state?.companySlug || new URLSearchParams(location.search).get('company') || undefined;
+  const scopedCompany = scopedSlug ? getPlatformState().companies.find((c) => c.companySlug === scopedSlug) : undefined;
+  const redirectTo = state?.from || (scopedSlug ? `/portal/${scopedSlug}` : '/portal');
 
   const [authTab, setAuthTab] = useState<'password' | 'otp'>('password');
   const [email, setEmail] = useState('nilesh@kumarestates.in');
@@ -101,8 +106,10 @@ export default function PortalLoginPage() {
           </Link>
         </div>
 
-        <span className="portal-kicker"><ShieldCheck size={13} /> Customer Estate Access</span>
-        <h1 style={{ margin: '6px 0 4px', fontSize: 24, color: '#fff' }}>Sign in to your plot portal</h1>
+        <span className="portal-kicker"><ShieldCheck size={13} /> {scopedCompany ? scopedCompany.companyName : 'Customer Estate Access'}</span>
+        <h1 style={{ margin: '6px 0 4px', fontSize: 24, color: '#fff' }}>
+          {scopedCompany ? `Sign in — ${scopedCompany.companyName}` : 'Sign in to your plot portal'}
+        </h1>
         <p style={{ margin: 0, fontSize: 13, color: '#94a3b8' }}>
           Track your Riva Farms & Riva Residency plots, payment ledger, KYC vault, and site visits.
         </p>

@@ -1,3 +1,5 @@
+import { supabaseClient } from '../lib/supabaseClient';
+
 // ---------------------------------------------------------------------------
 // 4-Tier Multi-Tenant Platform Store (Companies, Staff, Payments, Telemetry)
 // ---------------------------------------------------------------------------
@@ -356,7 +358,95 @@ export const upsertCompanyWorkspace = (company: CompanyWorkspace): PlatformState
   }
   const next = { ...s, companies };
   writeState(next);
+  void pushTenantToSupabase(company);
   return next;
+};
+
+export async function pushTenantToSupabase(company: CompanyWorkspace): Promise<void> {
+  if (!supabaseClient) return;
+  try {
+    await supabaseClient.from('tenant_workspaces').upsert(
+      {
+        company_slug: company.companySlug,
+        company_name: company.companyName,
+        contact_name: company.contactName,
+        phone: company.phone,
+        email: company.email,
+        address: company.address,
+        logo_url: company.logoUrl ?? null,
+        whatsapp_number: company.whatsappNumber,
+        instagram_url: company.instagramUrl,
+        status: company.status,
+        payment_ref: company.paymentRef,
+        amount_paid: company.amountPaid,
+        cad_file_name: company.cadFileName ?? null,
+        cad_file_format: company.cadFileFormat ?? null,
+        plot_count: company.plotCount,
+        calibrated: company.calibrated,
+        published: company.published,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'company_slug' },
+    );
+  } catch {
+    // fallback to localStorage
+  }
+}
+
+export async function syncTenantsFromSupabase(): Promise<CompanyWorkspace[] | null> {
+  if (!supabaseClient) return null;
+  try {
+    const { data, error } = await supabaseClient
+      .from('tenant_workspaces')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (error || !data) return null;
+    const mapped: CompanyWorkspace[] = data.map((row) => ({
+      id: String(row.id),
+      companyName: String(row.company_name),
+      companySlug: String(row.company_slug),
+      contactName: String(row.contact_name),
+      phone: String(row.phone),
+      email: String(row.email),
+      address: String(row.address ?? ''),
+      logoUrl: row.logo_url ? String(row.logo_url) : undefined,
+      whatsappNumber: String(row.whatsapp_number ?? ''),
+      instagramUrl: String(row.instagram_url ?? ''),
+      status: row.status as WorkspaceStatus,
+      paymentRef: String(row.payment_ref ?? ''),
+      amountPaid: Number(row.amount_paid ?? 0),
+      cadFileName: row.cad_file_name ? String(row.cad_file_name) : undefined,
+      cadFileFormat: row.cad_file_format as CompanyWorkspace['cadFileFormat'],
+      plotCount: Number(row.plot_count ?? 0),
+      calibrated: Boolean(row.calibrated),
+      published: Boolean(row.published),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+    if (mapped.length > 0) {
+      const s = readState();
+      writeState({ ...s, companies: mapped });
+    }
+    return mapped;
+  } catch {
+    return null;
+  }
+}
+
+export const clientPortalUrl = (companySlug: string): string => {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.swastiklands.online';
+  return `${origin}/portal/${companySlug}`;
+};
+
+export const clientWhatsappInviteUrl = (company: Pick<CompanyWorkspace, 'companyName' | 'companySlug' | 'phone' | 'email'>): string => {
+  const portalLink = clientPortalUrl(company.companySlug);
+  const publicMapLink = `${typeof window !== 'undefined' ? window.location.origin : 'https://www.swastiklands.online'}/view/${company.companySlug}`;
+  const digits = company.phone.replace(/[^\d]/g, '');
+  const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
+  const msg = `Hello ${company.companyName},\n\nYour Swastik Enterprises Customer Portal is active!\n\nPortal Link: ${portalLink}\nLogin Email: ${company.email}\nPublic 3D Map: ${publicMapLink}\n\nYou can upload your logo, AutoCAD drawing, pin GPS coordinates, and manage plot availability directly from your portal.`;
+  return cleanPhone
+    ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
 };
 
 export const updateCompanyStatus = (companySlug: string, status: WorkspaceStatus, actorEmail: string, actorRole: UserRole): PlatformState => {

@@ -1,5 +1,5 @@
 import { FormEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Bug,
@@ -28,7 +28,7 @@ import ImpersonationBanner from '../../components/shared/ImpersonationBanner';
 import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 import { useAuth } from '../../context/AuthContext';
 import { usePanelHealthMonitor } from '../../hooks/usePanelHealthMonitor';
-import { getPlatformState } from '../../services/platformStore';
+import { getPlatformState, syncTenantsFromSupabase } from '../../services/platformStore';
 import {
   CustomerDashboardPayload,
   fetchCustomerDashboard,
@@ -53,11 +53,23 @@ const NAV_ITEMS: Array<{ id: PortalTab; label: string; shortLabel: string; icon:
 export default function PortalDashboardPage() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { companySlug: routeSlug } = useParams();
   const { user, effectiveCompanySlug, logout } = useAuth();
-  const [selectedCompanySlug, setSelectedCompanySlug] = useState(effectiveCompanySlug || 'riva-farms');
+  const validRouteSlug = routeSlug && !['branding', 'map-builder', 'login'].includes(routeSlug) ? routeSlug : undefined;
+  const [selectedCompanySlug, setSelectedCompanySlug] = useState(validRouteSlug || effectiveCompanySlug || 'riva-farms');
   const companySlug = selectedCompanySlug;
   const company = getPlatformState().companies.find((c) => c.companySlug === companySlug);
   const { reportError } = usePanelHealthMonitor(companySlug);
+
+  useEffect(() => {
+    void syncTenantsFromSupabase();
+  }, []);
+
+  useEffect(() => {
+    if (validRouteSlug && validRouteSlug !== selectedCompanySlug) {
+      setSelectedCompanySlug(validRouteSlug);
+    }
+  }, [validRouteSlug, selectedCompanySlug]);
 
   const initialTab: PortalTab = pathname.endsWith('/branding')
     ? 'branding'

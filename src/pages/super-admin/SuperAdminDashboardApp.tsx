@@ -3,11 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   CreditCard,
   ExternalLink,
   Layers,
   LogOut,
+  MessageCircle,
   ShieldCheck,
   UserPlus,
   Users,
@@ -19,8 +22,11 @@ import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 import { useAuth } from '../../context/AuthContext';
 import { formatInr } from '../../services/customerPortalApi';
 import {
+  clientPortalUrl,
+  clientWhatsappInviteUrl,
   getPlatformState,
   subscribePlatformState,
+  syncTenantsFromSupabase,
   updateCompanyStatus,
   upsertStaffMember,
   verifyPlatformPayment,
@@ -36,12 +42,26 @@ export default function SuperAdminDashboardApp() {
   const [state, setState] = useState(() => getPlatformState());
   const [tab, setTab] = useState<SuperTab>('overview');
   const [studioSlug, setStudioSlug] = useState<string>(() => getPlatformState().companies[0]?.companySlug ?? 'riva-farms');
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffRole, setStaffRole] = useState<'admin' | 'technician'>('admin');
 
-  useEffect(() => subscribePlatformState(() => setState(getPlatformState())), []);
+  useEffect(() => {
+    void syncTenantsFromSupabase();
+    return subscribePlatformState(() => setState(getPlatformState()));
+  }, []);
+
+  const handleCopyPortalLink = async (slug: string) => {
+    try {
+      await navigator.clipboard.writeText(clientPortalUrl(slug));
+      setCopiedSlug(slug);
+      window.setTimeout(() => setCopiedSlug(null), 2000);
+    } catch {
+      window.open(clientPortalUrl(slug), '_blank');
+    }
+  };
 
   const activeCompanies = state.companies.filter((c) => c.status === 'Active').length;
   const totalRevenue = state.payments.filter((p) => p.status === 'Verified').reduce((s, p) => s + p.amount, 0);
@@ -213,6 +233,24 @@ export default function SuperAdminDashboardApp() {
                           <Link to={`/viewer/${c.companySlug}?edit=1`} className="portal-btn" style={{ padding: '6px 10px', fontSize: 11.5, textDecoration: 'none' }}>
                             Edit Map
                           </Link>
+                          <button
+                            type="button"
+                            className="portal-ghost-btn"
+                            style={{ padding: '6px 10px', fontSize: 11.5 }}
+                            onClick={() => handleCopyPortalLink(c.companySlug)}
+                            title={`Copy ${clientPortalUrl(c.companySlug)}`}
+                          >
+                            {copiedSlug === c.companySlug ? <><Check size={12} color="#34d399" /> Copied</> : <><Copy size={12} /> Copy Portal Link</>}
+                          </button>
+                          <a
+                            href={clientWhatsappInviteUrl(c)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="portal-btn"
+                            style={{ padding: '6px 10px', fontSize: 11.5, textDecoration: 'none' }}
+                          >
+                            <MessageCircle size={12} /> Send on WhatsApp
+                          </a>
                           <Link to={`/view/${c.companySlug}`} className="portal-ghost-btn" style={{ padding: '6px 10px', fontSize: 11.5 }}>
                             <ExternalLink size={12} />
                           </Link>

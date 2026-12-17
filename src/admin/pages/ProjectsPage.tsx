@@ -1,11 +1,24 @@
-import { ArrowRight, MapPin, Search, Plus } from 'lucide-react';
+import { ArrowRight, Check, Copy, MapPin, MessageCircle, Search, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
+import { clientPortalUrl, clientWhatsappInviteUrl, getPlatformState } from '../../services/platformStore';
 import { getProjects } from '../store';
 
 export default function ProjectsPage() {
   const projects = getProjects();
   const [q, setQ] = useState('');
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const companies = getPlatformState().companies;
+
+  const copyPortal = async (slug: string) => {
+    try {
+      await navigator.clipboard.writeText(clientPortalUrl(slug));
+      setCopiedSlug(slug);
+      window.setTimeout(() => setCopiedSlug(null), 2000);
+    } catch {
+      window.open(clientPortalUrl(slug), '_blank');
+    }
+  };
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -68,14 +81,41 @@ export default function ProjectsPage() {
                         <span className="a-meta-pill">{available} available</span>
                         {sold > 0 && <span className="a-meta-pill">{sold} sold</span>}
                       </div>
-                      <div className="a-project-foot">
+                      <div className="a-project-foot" style={{ flexWrap: 'wrap', gap: 8 }}>
                         <div className="a-project-stats">
                           <span><b>{p.plotCount}</b>total</span>
                           <span><b>{available}</b>open</span>
                         </div>
-                        <Link className="a-arrow-link" to={`/admin/projects/${p.slug}`}>
-                          Manage <ArrowRight size={14} />
-                        </Link>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className="a-btn a-btn-ghost"
+                            style={{ padding: '6px 9px', fontSize: 11.5 }}
+                            onClick={() => copyPortal(p.slug)}
+                            title="Copy Client Portal Link"
+                          >
+                            {copiedSlug === p.slug ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy Portal Link</>}
+                          </button>
+                          <a
+                            className="a-btn a-btn-ghost"
+                            style={{ padding: '6px 9px', fontSize: 11.5 }}
+                            href={clientWhatsappInviteUrl(
+                              companies.find((c) => c.companySlug === p.slug) ?? {
+                                companyName: p.name,
+                                companySlug: p.slug,
+                                phone: '919825799754',
+                                email: 'care@swastiklands.online',
+                              },
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <MessageCircle size={12} /> WhatsApp
+                          </a>
+                          <Link className="a-arrow-link" to={`/admin/projects/${p.slug}`}>
+                            Manage <ArrowRight size={14} />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </article>
