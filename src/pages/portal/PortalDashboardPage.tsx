@@ -6,6 +6,7 @@ import {
   Building2,
   FolderLock,
   Headphones,
+  Home,
   IndianRupee,
   Layers,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import PaymentLedger from '../../components/portal/PaymentLedger';
 import DocumentVault from '../../components/portal/DocumentVault';
 import SupportConcierge from '../../components/portal/SupportConcierge';
 import CompanyBrandingStudio from '../../components/portal/CompanyBrandingStudio';
+import CustomerProjectHome from '../../components/portal/CustomerProjectHome';
 import PlotLayoutEngine from '../../components/shared/PlotLayoutEngine';
 import ImpersonationBanner from '../../components/shared/ImpersonationBanner';
 import { useAuth } from '../../context/AuthContext';
@@ -33,10 +35,11 @@ import {
 } from '../../services/customerPortalApi';
 import './portal.css';
 
-type PortalTab = 'overview' | 'map' | 'map-builder' | 'branding' | 'payments' | 'documents' | 'concierge';
+type PortalTab = 'home' | 'overview' | 'map' | 'map-builder' | 'branding' | 'payments' | 'documents' | 'concierge';
 
 const NAV_ITEMS: Array<{ id: PortalTab; label: string; shortLabel: string; icon: typeof LayoutDashboard }> = [
-  { id: 'overview', label: 'Portfolio Overview', shortLabel: 'Overview', icon: LayoutDashboard },
+  { id: 'home', label: 'Project Home & Plots', shortLabel: 'Home', icon: Home },
+  { id: 'overview', label: 'Portfolio Overview', shortLabel: 'Portfolio', icon: LayoutDashboard },
   { id: 'map', label: 'My Plot on Map', shortLabel: '3D Map', icon: MapPin },
   { id: 'map-builder', label: 'CAD & GPS Studio', shortLabel: 'Studio', icon: Layers },
   { id: 'branding', label: 'Company Branding', shortLabel: 'Brand', icon: Building2 },
@@ -49,7 +52,8 @@ export default function PortalDashboardPage() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { user, effectiveCompanySlug, logout } = useAuth();
-  const companySlug = effectiveCompanySlug || 'riva-farms';
+  const [selectedCompanySlug, setSelectedCompanySlug] = useState(effectiveCompanySlug || 'riva-farms');
+  const companySlug = selectedCompanySlug;
   const company = getPlatformState().companies.find((c) => c.companySlug === companySlug);
   const { reportError } = usePanelHealthMonitor(companySlug);
 
@@ -57,7 +61,7 @@ export default function PortalDashboardPage() {
     ? 'branding'
     : pathname.endsWith('/map-builder')
       ? 'map-builder'
-      : 'overview';
+      : 'home';
 
   const [activeTab, setActiveTab] = useState<PortalTab>(initialTab);
   const [data, setData] = useState<CustomerDashboardPayload | null>(null);
@@ -188,6 +192,13 @@ export default function PortalDashboardPage() {
             </div>
           </header>
 
+          {activeTab === 'home' && (
+            <CustomerProjectHome
+              companySlug={companySlug}
+              onSelectProjectSlug={(slug) => setSelectedCompanySlug(slug)}
+            />
+          )}
+
           {activeTab === 'overview' && (
             <div className="portal-section">
               <PortfolioStats
@@ -260,7 +271,7 @@ export default function PortalDashboardPage() {
         </main>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="portal-mobile-nav" aria-label="Mobile portal navigation" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
+        <nav className="portal-mobile-nav" aria-label="Mobile portal navigation" style={{ gridTemplateColumns: 'repeat(8, 1fr)' }}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
