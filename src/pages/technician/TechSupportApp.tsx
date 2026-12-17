@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertOctagon,
   AlertTriangle,
   CheckCircle2,
   LogOut,
+  Menu,
   MonitorCheck,
   Terminal,
   Wrench,
@@ -24,8 +25,45 @@ export default function TechSupportApp() {
   const [severityFilter, setSeverityFilter] = useState<'ALL' | IssueSeverity>('ALL');
   const [companyFilter, setCompanyFilter] = useState<string>('ALL');
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(issues[0]?.id ?? null);
+  const [sidebarWidth, setSidebarWidth] = useState(272);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef<{ x: number; w: number } | null>(null);
 
   useEffect(() => subscribePlatformState(() => setPlatform(getPlatformState())), []);
+
+  useEffect(() => {
+    if (!isDragging) return undefined;
+    const onMove = (e: MouseEvent) => {
+      if (!dragStartRef.current) return;
+      const next = Math.min(400, Math.max(76, dragStartRef.current.w + (e.clientX - dragStartRef.current.x)));
+      setSidebarWidth(next);
+      setSidebarCollapsed(next < 130);
+    };
+    const onUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [isDragging]);
+
+  const toggleMenu = () => {
+    if (window.innerWidth <= 820) {
+      setMobileMenuOpen((v) => !v);
+      return;
+    }
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      setSidebarWidth(next ? 78 : 272);
+      return next;
+    });
+  };
 
   const filteredIssues = issues.filter((i) => {
     if (severityFilter !== 'ALL' && i.severity !== severityFilter) return false;
@@ -44,21 +82,31 @@ export default function TechSupportApp() {
     else navigate('/super-admin');
   };
 
+  const effectiveWidth = sidebarCollapsed ? 78 : sidebarWidth;
+
   return (
     <>
       <ImpersonationBanner />
-      <div className="portal-shell">
+      <div
+        className={`portal-shell ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileMenuOpen ? 'is-mobile-open' : ''}`}
+        style={{ '--portal-sidebar-w': `${effectiveWidth}px` } as CSSProperties}
+      >
         <aside className="portal-sidebar">
-          <Link to="/" className="portal-brand">
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
-            <div>
-              <strong>TECH SUPPORT</strong>
-              <span>Remote Diagnostics</span>
-            </div>
-          </Link>
+          <div className="portal-sidebar-top">
+            <Link to="/" className="portal-brand">
+              <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+              <div>
+                <strong>TECH SUPPORT</strong>
+                <span>Remote Diagnostics</span>
+              </div>
+            </Link>
+            <button type="button" className="portal-menu-btn" onClick={toggleMenu} aria-label="Toggle menu">
+              <Menu size={18} />
+            </button>
+          </div>
 
-          <div className="portal-card" style={{ padding: 14 }}>
-            <span className="portal-kicker">System Telemetry</span>
+          <div className="portal-rm-card" style={{ marginTop: 0 }}>
+            <span>System Telemetry</span>
             <div style={{ marginTop: 8, display: 'grid', gap: 6, fontSize: 12.5 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Critical Alerts</span>
@@ -70,7 +118,7 @@ export default function TechSupportApp() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>Monitored Tenants</span>
-                <strong style={{ color: '#6ee7b7' }}>{platform.companies.length}</strong>
+                <strong style={{ color: '#fed7aa' }}>{platform.companies.length}</strong>
               </div>
             </div>
           </div>
@@ -81,30 +129,48 @@ export default function TechSupportApp() {
               className="portal-btn is-gold"
               onClick={() => launchRemoteSupport('admin', undefined, 'Admin Operations Desk')}
             >
-              <MonitorCheck size={14} /> Inspect Admin Panel
+              <MonitorCheck size={14} /> <span>Inspect Admin Panel</span>
             </button>
             <button
               type="button"
               className="portal-ghost-btn"
               onClick={() => launchRemoteSupport('super_admin', undefined, 'Super Admin Console')}
             >
-              Inspect Super Admin
+              <span>Inspect Super Admin</span>
             </button>
             <button
               type="button"
               className="portal-ghost-btn"
               onClick={() => { logout(); navigate('/login', { replace: true }); }}
             >
-              <LogOut size={14} /> Sign out
+              <LogOut size={14} /> <span>Sign out</span>
             </button>
+          </div>
+
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            className={`portal-resize-handle ${isDragging ? 'is-dragging' : ''}`}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              dragStartRef.current = { x: e.clientX, w: effectiveWidth };
+              setIsDragging(true);
+            }}
+          >
+            <span className="portal-resize-grip" />
           </div>
         </aside>
 
         <main className="portal-main">
           <header className="portal-topbar">
-            <div>
-              <span className="portal-kicker"><Wrench size={13} /> Engineering & Diagnostics · {user?.email}</span>
-              <h1>Technician Remote Support Console</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button type="button" className="portal-menu-btn" onClick={toggleMenu} aria-label="Toggle left menu">
+                <Menu size={18} />
+              </button>
+              <div>
+                <span className="portal-kicker"><Wrench size={13} /> Engineering &amp; Diagnostics · {user?.email}</span>
+                <h1>Technician Remote Support Console</h1>
+              </div>
             </div>
             <div className="portal-topbar-meta">
               <span className="portal-pill is-danger">{criticalCount} Critical</span>

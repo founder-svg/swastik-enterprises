@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Layers,
   LogOut,
+  Menu,
   MessageCircle,
   ShieldCheck,
   UserPlus,
@@ -43,6 +44,11 @@ export default function SuperAdminDashboardApp() {
   const [tab, setTab] = useState<SuperTab>('overview');
   const [studioSlug, setStudioSlug] = useState<string>(() => getPlatformState().companies[0]?.companySlug ?? 'riva-farms');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(272);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartRef = useRef<{ x: number; w: number } | null>(null);
 
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -52,6 +58,38 @@ export default function SuperAdminDashboardApp() {
     void syncTenantsFromSupabase();
     return subscribePlatformState(() => setState(getPlatformState()));
   }, []);
+
+  useEffect(() => {
+    if (!isDragging) return undefined;
+    const onMove = (e: MouseEvent) => {
+      if (!dragStartRef.current) return;
+      const next = Math.min(400, Math.max(76, dragStartRef.current.w + (e.clientX - dragStartRef.current.x)));
+      setSidebarWidth(next);
+      setSidebarCollapsed(next < 130);
+    };
+    const onUp = () => {
+      setIsDragging(false);
+      dragStartRef.current = null;
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [isDragging]);
+
+  const toggleMenu = () => {
+    if (window.innerWidth <= 820) {
+      setMobileMenuOpen((v) => !v);
+      return;
+    }
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      setSidebarWidth(next ? 78 : 272);
+      return next;
+    });
+  };
 
   const handleCopyPortalLink = async (slug: string) => {
     try {
@@ -80,57 +118,96 @@ export default function SuperAdminDashboardApp() {
     setStaffEmail('');
   };
 
+  const effectiveWidth = sidebarCollapsed ? 78 : sidebarWidth;
+  const navItems = [
+    { id: 'overview' as const, label: 'Executive KPIs', short: 'KPIs', icon: Activity },
+    { id: 'companies' as const, label: 'B2B Companies', short: 'Clients', icon: Building2 },
+    { id: 'team' as const, label: 'Team & Roles', short: 'Team', icon: Users },
+    { id: 'payments' as const, label: 'Payment Ledger', short: 'Pay', icon: CreditCard },
+    { id: 'studio' as const, label: 'Plot Layout Studio', short: 'Studio', icon: Layers },
+  ];
+
   return (
     <>
       <ImpersonationBanner />
-      <div className="portal-shell">
+      <div
+        className={`portal-shell ${sidebarCollapsed ? 'is-collapsed' : ''} ${mobileMenuOpen ? 'is-mobile-open' : ''}`}
+        style={{ '--portal-sidebar-w': `${effectiveWidth}px` } as CSSProperties}
+      >
         <aside className="portal-sidebar">
-          <Link to="/" className="portal-brand">
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
-            <div>
-              <strong>SUPER ADMIN</strong>
-              <span>Owner Control · swastiklands.online</span>
-            </div>
-          </Link>
+          <div className="portal-sidebar-top">
+            <Link to="/" className="portal-brand">
+              <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+              <div>
+                <strong>SUPER ADMIN</strong>
+                <span>Owner Control · swastiklands.online</span>
+              </div>
+            </Link>
+            <button type="button" className="portal-menu-btn" onClick={toggleMenu} aria-label="Toggle menu">
+              <Menu size={18} />
+            </button>
+          </div>
 
           <nav className="portal-nav">
-            {[
-              { id: 'overview' as const, label: 'Executive KPIs', icon: Activity },
-              { id: 'companies' as const, label: 'B2B Companies', icon: Building2 },
-              { id: 'team' as const, label: 'Team & Roles', icon: Users },
-              { id: 'payments' as const, label: 'Payment Ledger', icon: CreditCard },
-              { id: 'studio' as const, label: 'Plot Layout Studio', icon: Layers },
-            ].map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   type="button"
                   className={`portal-nav-btn ${tab === item.id ? 'is-active' : ''}`}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
                 >
-                  <Icon size={17} /> {item.label}
+                  <Icon size={17} /> <span className="portal-nav-label">{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
           <div className="portal-sidebar-actions" style={{ marginTop: 'auto' }}>
-            <Link to="/admin" className="portal-ghost-btn">Admin Panel →</Link>
-            <Link to="/tech-support" className="portal-ghost-btn"><Wrench size={14} /> Tech Console →</Link>
+            <Link to="/admin" className="portal-ghost-btn" onClick={() => setMobileMenuOpen(false)}>
+              <span>Admin Panel →</span>
+            </Link>
+            <Link to="/tech-support" className="portal-ghost-btn" onClick={() => setMobileMenuOpen(false)}>
+              <Wrench size={14} /> <span>Tech Console →</span>
+            </Link>
             <button type="button" className="portal-ghost-btn" onClick={() => { logout(); navigate('/login', { replace: true }); }}>
-              <LogOut size={14} /> Sign out
+              <LogOut size={14} /> <span>Sign out</span>
             </button>
+          </div>
+
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            className={`portal-resize-handle ${isDragging ? 'is-dragging' : ''}`}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              dragStartRef.current = { x: e.clientX, w: effectiveWidth };
+              setIsDragging(true);
+            }}
+          >
+            <span className="portal-resize-grip" />
           </div>
         </aside>
 
         <main className="portal-main">
           <header className="portal-topbar">
-            <div>
-              <span className="portal-kicker"><ShieldCheck size={13} /> Owner Level · {user?.email}</span>
-              <h1>Swastik Platform Command Center</h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button type="button" className="portal-menu-btn" onClick={toggleMenu} aria-label="Toggle left menu">
+                <Menu size={18} />
+              </button>
+              <div>
+                <span className="portal-kicker"><ShieldCheck size={13} /> Owner Level · {user?.email}</span>
+                <h1>Swastik Platform Command Center</h1>
+              </div>
             </div>
             <div className="portal-topbar-meta">
+              <Link to="/admin" className="portal-btn is-gold" style={{ padding: '6px 12px', fontSize: 12, textDecoration: 'none' }}>
+                Admin Panel →
+              </Link>
               <span className="portal-pill is-gold">{activeCompanies} Active Companies</span>
               <span className="portal-pill">{formatInr(totalRevenue)} Verified Revenue</span>
             </div>
@@ -359,6 +436,23 @@ export default function SuperAdminDashboardApp() {
 
           <PortalPartnerFooter />
         </main>
+
+        <nav className="portal-mobile-nav" aria-label="Super Admin mobile navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={tab === item.id ? 'is-active' : ''}
+                onClick={() => setTab(item.id)}
+              >
+                <Icon size={17} />
+                <span>{item.short}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </>
   );

@@ -14,8 +14,8 @@ const QUICK_ACCOUNTS = [
 export default function UnifiedLoginPage() {
   const { user, effectiveRole, login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('owner@swastiklands.online');
-  const [password, setPassword] = useState('owner@123');
+  const [email, setEmail] = useState('admin@swastiklands.online');
+  const [password, setPassword] = useState('swastik@123');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
