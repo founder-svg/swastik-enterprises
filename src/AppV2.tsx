@@ -308,24 +308,27 @@ function NotFoundPage() {
 }
 
 /**
- * Subdomain entry routing: each staff subdomain lands directly on its portal.
- *  admin.swastiklands.online      -> /admin
- *  superadmin.swastiklands.online -> /super-admin
- *  create.swastiklands.online     -> /onboard
- * Deep paths on those hosts are left untouched (e.g. admin.../admin/layouts).
+ * Role-based subdomain routing: each staff subdomain is locked to its portal.
+ *  admin.swastiklands.online      -> Workspace (/admin/* only; anything else goes to /admin)
+ *  superadmin.swastiklands.online -> Super Admin (/super-admin/* only; anything else goes to /super-admin)
+ *  create.swastiklands.online     -> Builder Onboarding (/onboard, /create; anything else goes to /onboard)
+ * Client-facing hosts (apex, www, *.netlify.app) are unaffected.
  */
+const SUBDOMAIN_RULES: Array<{ host: string; home: string; allowed: (p: string) => boolean }> = [
+  { host: 'admin.swastiklands.online', home: '/admin', allowed: (p) => p === '/admin' || p.startsWith('/admin/') },
+  { host: 'superadmin.swastiklands.online', home: '/super-admin', allowed: (p) => p === '/super-admin' || p.startsWith('/super-admin/') },
+  {
+    host: 'create.swastiklands.online',
+    home: '/onboard',
+    allowed: (p) => p === '/onboard' || p === '/create' || p.startsWith('/onboard/') || p.startsWith('/create/'),
+  },
+];
+
 function SubdomainEntry() {
   const { pathname } = useLocation();
   const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  const target =
-    host === 'admin.swastiklands.online' && pathname === '/'
-      ? '/admin'
-      : host === 'superadmin.swastiklands.online' && pathname === '/'
-        ? '/super-admin'
-        : host === 'create.swastiklands.online' && pathname === '/'
-          ? '/onboard'
-          : null;
-  if (target) return <Navigate to={target} replace />;
+  const rule = SUBDOMAIN_RULES.find((r) => r.host === host);
+  if (rule && !rule.allowed(pathname)) return <Navigate to={rule.home} replace />;
   return null;
 }
 

@@ -6,6 +6,26 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# Role-locked subdomains: each staff host serves only its own portal.
+# (Applied before the SPA fallback; paths already on the correct host pass through.)
+[[redirects]]
+  from = "/"
+  to = "/admin"
+  status = 302
+  conditions = { Domain = "admin.swastiklands.online" }
+
+[[redirects]]
+  from = "/"
+  to = "/super-admin"
+  status = 302
+  conditions = { Domain = "superadmin.swastiklands.online" }
+
+[[redirects]]
+  from = "/"
+  to = "/onboard"
+  status = 302
+  conditions = { Domain = "create.swastiklands.online" }
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
