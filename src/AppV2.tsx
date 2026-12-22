@@ -270,6 +270,7 @@ function RouteMeta() {
   useEffect(() => {
     let title = 'Swastik Enterprises — Interactive Plot Experiences';
     if (pathname === '/plans') title = 'Customer Plans — Swastik Enterprises';
+    else if (pathname === '/onboard' || pathname === '/create') title = 'Create Your 3D Project Viewer — Swastik Enterprises';
     else if (pathname.startsWith('/portal') || pathname.startsWith('/customer')) title = 'Buyer Portal — Swastik Enterprises';
     else if (pathname.startsWith('/tech-support') || pathname.startsWith('/technician')) title = 'Technician Console — Swastik Enterprises';
     else if (pathname.startsWith('/super-admin')) title = 'Super Admin — Swastik Enterprises';
@@ -306,10 +307,33 @@ function NotFoundPage() {
   </div>;
 }
 
+/**
+ * Subdomain entry routing: each staff subdomain lands directly on its portal.
+ *  admin.swastiklands.online      -> /admin
+ *  superadmin.swastiklands.online -> /super-admin
+ *  create.swastiklands.online     -> /onboard
+ * Deep paths on those hosts are left untouched (e.g. admin.../admin/layouts).
+ */
+function SubdomainEntry() {
+  const { pathname } = useLocation();
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const target =
+    host === 'admin.swastiklands.online' && pathname === '/'
+      ? '/admin'
+      : host === 'superadmin.swastiklands.online' && pathname === '/'
+        ? '/super-admin'
+        : host === 'create.swastiklands.online' && pathname === '/'
+          ? '/onboard'
+          : null;
+  if (target) return <Navigate to={target} replace />;
+  return null;
+}
+
 export default function AppV2() {
   return <AuthProvider>
     <ScrollManager />
     <RouteMeta />
+    <SubdomainEntry />
     <Routes>
       <Route path="/" element={<HomeV2 />} />
       <Route path="/plans" element={<PlansPage />} />
