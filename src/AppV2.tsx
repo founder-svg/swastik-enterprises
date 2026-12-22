@@ -309,10 +309,12 @@ function NotFoundPage() {
 
 /**
  * Role-based subdomain routing: each staff subdomain is locked to its portal.
+ * Primary host is GitHub Pages (Option 3 — free, auto-deploys on push);
+ * the same SPA serves every host, so the hostname decides the entry portal.
  *  admin.swastiklands.online      -> Workspace (/admin/* only; anything else goes to /admin)
  *  superadmin.swastiklands.online -> Super Admin (/super-admin/* only; anything else goes to /super-admin)
  *  create.swastiklands.online     -> Builder Onboarding (/onboard, /create; anything else goes to /onboard)
- * Client-facing hosts (apex, www, *.netlify.app) are unaffected.
+ * Client-facing hosts (apex, www) are unaffected.
  */
 const SUBDOMAIN_RULES: Array<{ host: string; home: string; allowed: (p: string) => boolean }> = [
   { host: 'admin.swastiklands.online', home: '/admin', allowed: (p) => p === '/admin' || p.startsWith('/admin/') },
