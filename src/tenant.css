@@ -109,3 +109,23 @@
   .tenant-actions .a-btn { flex: 1 1 auto; justify-content: center; }
   .tenant-linkcard { flex-wrap: wrap; }
 }
+
+/* --- Professional dark theme pass for tenant pages (no white boxes) --- */
+.tenant-formgrid input, .tenant-formgrid select, .tenant-field input, .tenant-field select, .tenant-field textarea,
+.tenant-search input, .tenant-coord input, .tenant-table input, .tenant-table select {
+  background: #0a101d !important; border-color: rgba(255,255,255,0.18) !important; color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important; caret-color: #fbbf24;
+}
+.tenant-formgrid input::placeholder, .tenant-field input::placeholder, .tenant-field textarea::placeholder, .tenant-search input::placeholder { color: #64748b !important; -webkit-text-fill-color: #64748b !important; }
+.tenant-formgrid input:focus, .tenant-field input:focus, .tenant-field select:focus, .tenant-field textarea:focus,
+.tenant-table input:focus, .tenant-table select:focus { border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); outline: none; }
+.tenant-formgrid select option, .tenant-field select option, .tenant-table select option { background: #0a101d; color: #f1f5f9; }
+.tenant-pin-input { background: #0a101d !important; border-color: rgba(245,158,11,0.5) !important; color: #fff !important; -webkit-text-fill-color: #fff !important; }
+.company-branding { display: flex; align-items: center; gap: 14px; }
+.company-branding-logo { width: 54px; height: 54px; border-radius: 13px; flex: none; box-shadow: 0 8px 22px rgba(0,0,0,0.4); }
+.company-branding-text { display: grid; gap: 2px; line-height: 1.35; }
+.company-branding-text strong { font-size: 17px; color: #fff; }
+.company-branding-text > span { font-size: 12px; color: #9fb0c3; }
+.company-branding-eyebrow { font-size: 9.5px !important; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: #f59e0b !important; }
+.company-branding-contact a { color: #fbbf24; text-decoration: none; font-weight: 600; }
+.company-branding-contact a:hover { text-decoration: underline; }

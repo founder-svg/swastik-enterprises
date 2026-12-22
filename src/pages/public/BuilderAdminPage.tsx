@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import CompanyBranding from '../../components/shared/CompanyBranding';
 import { ArrowLeft, Copy, Eye, EyeOff, Lock, Plus, Save, Trash2 } from 'lucide-react';
 import GeoCalibrationMap from '../../components/viewer3d/GeoCalibrationMap';
 import type { Coordinates } from '../../lib/autoDetectArea';
@@ -14,6 +15,7 @@ import {
   type TenantProject,
 } from '../../lib/tenantStore';
 import { BLOCK_COLOR_PALETTE } from '../../components/viewer3d/GeoCalibrationMap';
+import { AREA_UNITS, formatAreaInUnit, type AreaUnitKey } from '../../lib/areaUnits';
 import '../../tenant.css';
 
 const STATUSES = ['Available', 'Hold', 'Reserved', 'Sold'] as const;
@@ -39,6 +41,7 @@ export default function BuilderAdminPage() {
   const [saving, setSaving] = useState(false);
   const [zoneName, setZoneName] = useState('');
   const [zoneColor, setZoneColor] = useState('#3b82f6');
+  const [areaUnit, setAreaUnit] = useState<AreaUnitKey>('sqft');
   const galleryRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
   const brochureRef = useRef<HTMLInputElement>(null);
@@ -274,9 +277,15 @@ export default function BuilderAdminPage() {
         <section className="tenant-card tenant-section">
           <h2>Live Plot &amp; Inventory</h2>
           <p className="tenant-muted">Click any coloured plot on the demo map in the calibration section below to pop up its actions, or edit rows here. Status changes sync to the live viewer instantly; Save publishes everything.</p>
+          <label className="a-area-unit-label" style={{ maxWidth: 220 }}>
+            Area unit for this table
+            <select className="tenant-field" value={areaUnit} onChange={(e) => setAreaUnit(e.target.value as AreaUnitKey)} aria-label="Area unit" style={{ background: '#0a101d', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 9, color: '#fff', padding: '8px 10px', fontSize: 13 }}>
+              {AREA_UNITS.map((u) => <option key={u.key} value={u.key}>{u.label} ({u.short})</option>)}
+            </select>
+          </label>
           <div className="tenant-tablewrap">
             <table className="tenant-table">
-              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>Area Sq.Ft</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
+              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
               <tbody>
                 {draft.plots.map((p) => (
                   <tr key={p.id}>
@@ -302,7 +311,10 @@ export default function BuilderAdminPage() {
                         {p.zone && !draft.zones.some((z) => z.name === p.zone) && <option value={p.zone}>{p.zone}</option>}
                       </select>
                     </td>
-                    <td><input type="number" min={0} value={p.areaSqFt || ''} onChange={(e) => patchPlot(p.id, { areaSqFt: Number(e.target.value) || 0 })} aria-label={`Area ${p.name}`} /></td>
+                    <td><input type="number" min={0} value={areaUnit === 'sqft' ? (p.areaSqFt || '') : Number(formatAreaInUnit(p.areaSqFt, areaUnit).split(' ')[0].replace(/,/g, '')) || ''} onChange={(e) => {
+                      const v = Number(e.target.value) || 0;
+                      patchPlot(p.id, { areaSqFt: areaUnit === 'sqft' ? v : Math.round(v * (AREA_UNITS.find((u) => u.key === areaUnit)?.sqftPerUnit ?? 1)) });
+                    }} aria-label={`Area ${p.name}`} /></td>
                     <td>
                       <select value={p.facing} onChange={(e) => patchPlot(p.id, { facing: e.target.value })} aria-label={`Facing ${p.name}`}>
                         {FACINGS.map((f) => <option key={f || 'none'} value={f}>{f || '—'}</option>)}
@@ -418,6 +430,10 @@ export default function BuilderAdminPage() {
             onLabelOverridesChange={(o) => setDraft((d) => (d && d.labelOverrides !== o ? { ...d, labelOverrides: o } : d))}
             onSaved={(m) => setStatus(m)}
           />
+        </section>
+
+        <section className="tenant-card">
+          <CompanyBranding />
         </section>
 
         <section className="tenant-card tenant-section">

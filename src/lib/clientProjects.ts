@@ -33,6 +33,10 @@ export type ClientProject = {
   highlights?: string[];
   nearbyFallback: NearbyPlace[];
   cadPreview?: CadPreview;
+  /** When false, the project is kept safely in code/data but hidden from the public web (restore by setting true). */
+  published?: boolean;
+  /** Marks the single flagship project showcased across the site. */
+  featured?: boolean;
 };
 
 export const clientProjects: ClientProject[] = [
@@ -40,11 +44,13 @@ export const clientProjects: ClientProject[] = [
     slug: 'regal-commercial-plot',
     name: 'Regal Commercial Plot',
     category: 'Commercial land',
+    published: true,
+    featured: true,
     location: 'Gandhidham · Kachchh · Gujarat',
     center: [70.1418956, 23.0670268],
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
-    summary: 'Commercial plots on a 12 m internal road — tap any parcel for its size and availability. Green is available, amber is on hold, blue is reserved and red is sold.',
-    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site'],
+    summary: 'Premium commercial plots on a 12 m internal road near Gandhidham — tap any parcel to see its exact area (Sq.Ft / Sq.Yd / Acre / Katha / Bigha), length × width and live availability. Green is available, amber is on hold, blue is reserved and red is sold.',
+    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site', 'Areas in Acre · Katha · Bigha'],
     cadPreview: {
       asset: 'cad-previews/regal-commercial.svg',
       widthMeters: 218,
@@ -68,6 +74,7 @@ export const clientProjects: ClientProject[] = [
     slug: 'riva-residency',
     name: 'Riva Residency',
     category: 'Residential project',
+    published: false,
     location: 'Shinay · Gujarat 370205',
     // Centre/rotation measured directly from Google Satellite z18 tiles (21.8° SSE axis).
     center: [70.06212, 23.03374],
@@ -95,6 +102,7 @@ export const clientProjects: ClientProject[] = [
     slug: 'riva-farms',
     name: 'Riva Farms',
     category: 'Farm villas',
+    published: false,
     location: 'Mathak · Anjar · Gujarat 370205',
     // Centre/rotation measured directly from Google Satellite z17 compound wall pixels.
     center: [70.03622, 22.99672],
@@ -165,7 +173,14 @@ export const documentsForProject = (slug: string) =>
   clientDocuments.filter((document) => document.projectSlug === slug);
 
 /** Flagship project used whenever a viewer link does not include a slug. */
-export const DEFAULT_PROJECT_SLUG = 'riva-residency';
+export const DEFAULT_PROJECT_SLUG = 'regal-commercial-plot';
+
+/** Projects visible on the public website (unpublished ones stay in admin/data only). */
+export const publishedProjects: ClientProject[] = clientProjects.filter((project) => project.published !== false);
 
 export const findClientProject = (slug?: string) =>
   clientProjects.find((project) => project.slug === slug);
+
+/** Public lookup: unpublished projects behave as if they don't exist on the web. */
+export const findPublishedProject = (slug?: string) =>
+  publishedProjects.find((project) => project.slug === slug);

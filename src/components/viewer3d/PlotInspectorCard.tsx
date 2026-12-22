@@ -12,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { whatsappUrl } from '../../lib/contact';
+import { formatAreaInUnit, type AreaUnitKey } from '../../lib/areaUnits';
+import CompanyBranding from '../shared/CompanyBranding';
+import PlotDimensionsPanel from './PlotDimensionsPanel';
 import {
   AreaUnit,
   formatArea,
@@ -30,6 +33,7 @@ type PlotInspectorCardProps = {
   onStepPlot: (direction: -1 | 1) => void;
   hasMultiplePlots: boolean;
   isCadIndicative?: boolean;
+  whatsappNumber?: string;
 };
 
 export default function PlotInspectorCard({
@@ -42,6 +46,7 @@ export default function PlotInspectorCard({
   onStepPlot,
   hasMultiplePlots,
   isCadIndicative = false,
+  whatsappNumber,
 }: PlotInspectorCardProps) {
   const [copied, setCopied] = useState(false);
   const dragStartY = useRef<number | null>(null);
@@ -56,6 +61,9 @@ export default function PlotInspectorCard({
   };
 
   const whatsappMessage = `Hi, I am interested in Plot ${plot.id} (${plot.status}, ${formatArea(plot, areaUnit)}) at ${projectName}.`;
+  const inquiryUrl = whatsappNumber
+    ? `https://wa.me/${whatsappNumber.replace(/\D/g, '').replace(/^0/, '91')}?text=${encodeURIComponent(whatsappMessage)}`
+    : whatsappUrl(whatsappMessage);
 
   return (
     <aside
@@ -130,26 +138,28 @@ export default function PlotInspectorCard({
       <div className="inspector-unit-row">
         <span>Display unit</span>
         <div className="unit-switch" role="group" aria-label="Plot area unit">
-          {(['sqft', 'sqyd', 'sqm'] as AreaUnit[]).map((candidate) => (
+          {(['sqft', 'sqyd', 'sqm', 'acre', 'hectare', 'katha', 'bigha'] as AreaUnitKey[]).map((candidate) => (
             <button
               key={candidate}
               type="button"
               className={areaUnit === candidate ? 'active' : ''}
               aria-pressed={areaUnit === candidate}
-              onClick={() => onChangeAreaUnit(candidate)}
+              onClick={() => onChangeAreaUnit(candidate as AreaUnit)}
             >
-              {unitSuffix(candidate)}
+              {candidate === 'acre' ? 'Acre' : candidate === 'hectare' ? 'Hectare' : candidate === 'katha' ? 'Katha' : candidate === 'bigha' ? 'Bigha' : unitSuffix(candidate as AreaUnit)}
             </button>
           ))}
         </div>
       </div>
+
+      <PlotDimensionsPanel plot={plot} defaultUnit={areaUnit as AreaUnitKey} />
 
       <div className="inspector-metrics-grid">
         <div className="inspector-metric">
           <span>
             <Layers3 size={11} aria-hidden="true" /> Area
           </span>
-          <strong>{formatArea(plot, areaUnit)}</strong>
+          <strong>{formatAreaInUnit(plot.areaSqFt, areaUnit as AreaUnitKey)}</strong>
         </div>
         <div className="inspector-metric">
           <span>
@@ -180,7 +190,7 @@ export default function PlotInspectorCard({
       <div className="inspector-cta-row">
         <a
           className="inspector-whatsapp-btn"
-          href={whatsappUrl(whatsappMessage)}
+          href={inquiryUrl}
           target="_blank"
           rel="noreferrer"
         >
@@ -205,6 +215,10 @@ export default function PlotInspectorCard({
         >
           {copied ? <Check size={15} /> : <Copy size={15} />}
         </button>
+      </div>
+
+      <div className="inspector-company">
+        <CompanyBranding compact />
       </div>
     </aside>
   );

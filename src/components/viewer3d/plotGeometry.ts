@@ -8,7 +8,7 @@ import {
 } from '../../lib/geoCalibration';
 
 export type PlotStatus = 'Available' | 'Hold' | 'Reserved' | 'Sold';
-export type AreaUnit = 'sqft' | 'sqyd' | 'sqm';
+export type AreaUnit = 'sqft' | 'sqyd' | 'sqm' | 'acre' | 'hectare' | 'katha' | 'bigha';
 export type ColorMode = 'status' | 'zones' | 'layout';
 export type BackdropMode = 'satellite' | 'architectural';
 
@@ -90,6 +90,10 @@ export const ZONE_PALETTE: Record<string, string> = {
 
 const SQFT_PER_SQM = 10.7639104167;
 const SQYD_PER_SQM = 1.1959900463;
+const SQFT_PER_ACRE = 43560;
+const SQFT_PER_HECTARE = 107639.104167;
+const SQFT_PER_KATHA = 720;
+const SQFT_PER_BIGHA = 27225; // 20 katha (UP standard)
 const METERS_PER_LAT = 110540;
 
 const metersPerLng = (lat: number) => 111320 * Math.cos((lat * Math.PI) / 180);
@@ -665,24 +669,42 @@ export const buildMeasureGeoJson = (points: Coordinates[]) => {
 
 export const areaInUnit = (plot: NormalizedPlot, unit: AreaUnit): number => {
   if (unit === 'sqft') return plot.areaSqFt;
-  if (unit === 'sqyd') return plot.areaSqYards;
-  return plot.areaSqMeters;
+  if (unit === 'sqyd') return plot.areaSqFt / 9;
+  if (unit === 'sqm') return plot.areaSqMeters;
+  if (unit === 'acre') return plot.areaSqFt / SQFT_PER_ACRE;
+  if (unit === 'hectare') return plot.areaSqFt / SQFT_PER_HECTARE;
+  if (unit === 'katha') return plot.areaSqFt / SQFT_PER_KATHA;
+  return plot.areaSqFt / SQFT_PER_BIGHA;
 };
 
 export const unitSuffix = (unit: AreaUnit): string => {
   if (unit === 'sqft') return 'sq ft';
-  if (unit === 'sqyd') return 'yd²';
-  return 'm²';
+  if (unit === 'sqyd') return 'sq yd';
+  if (unit === 'sqm') return 'm²';
+  if (unit === 'acre') return 'acre';
+  if (unit === 'hectare') return 'ha';
+  if (unit === 'katha') return 'katha';
+  return 'bigha';
 };
 
 export const formatArea = (plot: NormalizedPlot, unit: AreaUnit): string => {
   const val = areaInUnit(plot, unit);
-  const formatted = val >= 100 ? Math.round(val).toLocaleString('en-IN') : val.toFixed(1);
+  const formatted =
+    val >= 100
+      ? Math.round(val).toLocaleString('en-IN')
+      : val >= 10
+        ? val.toFixed(1)
+        : val.toFixed(2).replace(/0$/, '');
   return `${formatted} ${unitSuffix(unit)}`;
 };
 
 export const formatNumericArea = (value: number, unit: AreaUnit): string => {
-  const formatted = value >= 100 ? Math.round(value).toLocaleString('en-IN') : value.toFixed(1);
+  const formatted =
+    value >= 100
+      ? Math.round(value).toLocaleString('en-IN')
+      : value >= 10
+        ? value.toFixed(1)
+        : value.toFixed(2).replace(/0$/, '');
   return `${formatted} ${unitSuffix(unit)}`;
 };
 

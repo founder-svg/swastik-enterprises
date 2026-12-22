@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Eye, Layers, MapPin, Pencil } from 'lucide-react
 import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
 import { homeRouteForRole, useAuth } from '../../context/AuthContext';
 import { isCustomerAuthenticated } from '../../services/customerPortalApi';
-import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findClientProject } from '../../lib/clientProjects';
+import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from '../../lib/clientProjects';
 
 const GeoCalibrationMap = lazy(() => import('../../components/viewer3d/GeoCalibrationMap'));
 const PlotLayoutEngine = lazy(() => import('../../components/shared/PlotLayoutEngine'));
@@ -53,7 +53,7 @@ export default function ProjectViewerPage() {
 
   useEffect(() => subscribeToInventoryChanges(() => setInventoryVersion((version) => version + 1)), []);
 
-  const project = findClientProject(slug);
+  const project = findPublishedProject(slug);
 
   // Super Admin calibrated WGS84 corner quad (local first, then Supabase).
   // Falls back to the project's baked-in geoCorners (calibrated 2026-12-10).
@@ -227,6 +227,7 @@ export default function ProjectViewerPage() {
         geoCorners={tenantCorners}
         blocks={effectiveBlocks}
         brandLogoUrl={tenant.project.logoUrl || undefined}
+        whatsappNumber={tenant.project.whatsapp || tenant.builder.mobile || undefined}
         labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
       />
     );
@@ -243,7 +244,7 @@ export default function ProjectViewerPage() {
             the main website.
           </p>
           <div className="viewer-missing-links">
-            {clientProjects.map((item) => (
+            {publishedProjects.map((item) => (
               <Link key={item.slug} to={`/viewer/${item.slug}`}>
                 <span>{item.category}</span>
                 <strong>{item.name}</strong>

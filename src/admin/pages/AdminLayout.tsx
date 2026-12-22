@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { getUser, logout } from '../store';
 import { AdminToaster } from '../ui';
+import CompanyBranding from '../../components/shared/CompanyBranding';
 import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 
 const groups = [
@@ -147,6 +148,10 @@ export default function AdminLayout() {
               Open 3D map <ExternalLink size={13} />
             </Link>
           </div>
+        </div>
+
+        <div className="a-sidebar-branding">
+          <CompanyBranding compact />
         </div>
 
         <div className="a-user">

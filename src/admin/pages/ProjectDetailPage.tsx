@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Lin
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
+import { AREA_UNITS, formatAreaInUnit, formatLengthMeters, type AreaUnitKey } from '../../lib/areaUnits';
 import type { PlotStatus, AdminPlot } from '../store';
 import { getLayoutMeta } from '../workspace';
 import { notify } from '../ui';
@@ -23,6 +24,8 @@ export default function ProjectDetailPage() {
   const [filter, setFilter] = useState<'all' | PlotStatus>('all');
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<'inventory' | 'share'>('inventory');
+  const [areaUnit, setAreaUnit] = useState<AreaUnitKey>('sqft');
+  const [lenUnit, setLenUnit] = useState<'m' | 'ft' | 'yd'>('m');
 
   const project = initial;
   const layoutMeta = getLayoutMeta(slug);
@@ -128,6 +131,20 @@ export default function ProjectDetailPage() {
                   <Search size={16} />
                   <input placeholder="Search plot number..." value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
+                <label className="a-area-unit-label">
+                  Area unit
+                  <select className="a-select" value={areaUnit} onChange={(e) => setAreaUnit(e.target.value as AreaUnitKey)} aria-label="Area unit">
+                    {AREA_UNITS.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+                  </select>
+                </label>
+                <label className="a-area-unit-label">
+                  Length
+                  <select className="a-select" value={lenUnit} onChange={(e) => setLenUnit(e.target.value as 'm' | 'ft' | 'yd')} aria-label="Length unit">
+                    <option value="m">Metres</option>
+                    <option value="ft">Feet</option>
+                    <option value="yd">Yards</option>
+                  </select>
+                </label>
               </div>
             </div>
 
@@ -143,14 +160,14 @@ export default function ProjectDetailPage() {
 
             <div className="a-table-wrap">
               <table className="a-table">
-                <thead><tr><th>Plot No.</th><th>Zone</th><th>Area (sq ft)</th><th>Dimensions</th><th>Status</th><th>Update Status</th></tr></thead>
+                <thead><tr><th>Plot No.</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Dimensions (L × W)</th><th>Status</th><th>Update Status</th></tr></thead>
                 <tbody>
                   {filtered.map((plot) => (
                     <tr key={plot.id}>
                       <td><span className="a-plot-name">{plot.plotNumber}</span></td>
                       <td className="a-muted">{plot.zone}</td>
-                      <td>{plot.areaSqft.toLocaleString('en-IN')}</td>
-                      <td className="a-muted">{plot.width} × {plot.height} m</td>
+                      <td>{formatAreaInUnit(plot.areaSqft, areaUnit)}</td>
+                      <td className="a-muted">{formatLengthMeters(Math.max(plot.width, plot.height), lenUnit)} × {formatLengthMeters(Math.min(plot.width, plot.height), lenUnit)}</td>
                       <td><span className={`a-status ${plot.status}`}><span className="dot" />{formatStatus(plot.status)}</span></td>
                       <td>
                         <select className="a-select" value={plot.status} onChange={(e) => onStatusChange(plot.id, e.target.value as PlotStatus)} aria-label={`Update status for ${plot.plotNumber}`}>

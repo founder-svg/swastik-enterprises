@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import CompanyBranding from '../../components/shared/CompanyBranding';
 import { ArrowUpRight, Eye, EyeOff, Lock, MessageCircle } from 'lucide-react';
-import { clientProjects } from '../../lib/clientProjects';
+import { clientProjects, publishedProjects } from '../../lib/clientProjects';
 import {
   fetchCloudTenant,
   listCloudLeads,
@@ -192,17 +193,23 @@ export default function SuperAdminPage() {
           )}
         </section>
 
+        <section className="tenant-card">
+          <CompanyBranding />
+        </section>
+
         <section className="tenant-card tenant-section">
           <h2>Built-in Showcase Projects (legacy, intact)</h2>
+          <p className="tenant-muted">Published projects appear on the public website. Unpublished ones stay safely in admin/data only — flip Published to bring them back. (Code-level flag: <code>published</code> in <code>clientProjects.ts</code>.)</p>
           <div className="tenant-tablewrap">
             <table className="tenant-table">
-              <thead><tr><th>Project</th><th>Location</th><th>Viewer</th></tr></thead>
+              <thead><tr><th>Project</th><th>Location</th><th>Web status</th><th>Viewer</th></tr></thead>
               <tbody>
                 {clientProjects.map((p) => (
                   <tr key={p.slug}>
                     <td><strong style={{ color: '#fff' }}>{p.name}</strong><div style={{ color: '#94a3b8' }}>{p.slug}</div></td>
                     <td>{p.location}</td>
-                    <td><Link className="a-btn a-btn-sm" to={`/viewer/${p.slug}`}><Eye size={13} aria-hidden="true" /> Open viewer</Link></td>
+                    <td><span className={`tenant-badge ${p.published === false ? 'off' : 'on'}`}>{p.published === false ? 'OFFLINE (hidden from web)' : 'PUBLISHED'}</span></td>
+                    <td>{p.published === false ? <span className="tenant-muted">—</span> : <Link className="a-btn a-btn-sm" to={`/viewer/${p.slug}`}><Eye size={13} aria-hidden="true" /> Open viewer</Link>}</td>
                   </tr>
                 ))}
               </tbody>

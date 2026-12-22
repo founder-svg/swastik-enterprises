@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, UserRound, X } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
-import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findClientProject } from './lib/clientProjects';
+import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from './lib/clientProjects';
+import CompanyBranding from './components/shared/CompanyBranding';
 import { formatDistance } from './lib/autoDetectArea';
 import plotDataJson from './lib/plotData.json';
 import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
@@ -92,7 +93,7 @@ function HomeV2() {
         <p>Each preview shows the project layout and its nearby surroundings. Open a map for detailed context.</p>
       </div>
       <div className="project-list">
-        {clientProjects.map((project, index) => {
+        {publishedProjects.map((project, index) => {
           const plotCount = plotCountsBySlug[project.slug] ?? 0;
           return (
             <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
@@ -145,7 +146,7 @@ function HomeV2() {
     <section className="feature-band home-section" id="features"><div className="section-lead centered"><span className="kicker">A complete sales system</span><h2>From drawing to<br /><em>decision day.</em></h2><p>Every module is designed to help owners, sales teams, and buyers move with more confidence.</p></div><div className="feature-matrix">{['Satellite & live GPS', 'Plot search & filters', 'Gallery & walkthroughs', '3-tier role access', 'Dynamic dimensions', 'Zones & phases', 'Custom plot labels', 'Live inventory updates', 'Public / private links', 'WhatsApp deep-links', 'Var / sq ft / sq m', 'Project info panels'].map((name, index) => <div className="feature-chip" key={name}><span>{String(index + 1).padStart(2, '0')}</span><strong>{name}</strong><ArrowRight size={14} /></div>)}</div></section>
     <section className="home-section requirement-row" id="requirements"><div><span className="kicker">Start with what you have</span><h2>Bring a drawing.<br /><em>Leave with a map.</em></h2><p>Approved CAD/PDF layout, GPS location, and brand assets are enough to begin building the digital project experience.</p><Link className="primary-button" to="/admin">Prepare a project <ArrowRight size={16} /></Link></div><div className="requirements-steps"><div><b>01</b><span><strong>Layout file</strong><small>DXF, GeoJSON, or vector PDF</small></span></div><div><b>02</b><span><strong>Project location</strong><small>GPS pin and surrounding context</small></span></div><div><b>03</b><span><strong>Brand system</strong><small>Logo, colour, imagery, and story</small></span></div></div></section>
     <section className="faq-v2" id="faq"><span className="kicker">Questions, answered</span><h2>A smooth start<br /><em>for every project.</em></h2><Faq /></section>
-    <section className="closing-cta"><div><span className="kicker">Your next project starts here</span><h2>Make the map<br /><em>the first meeting.</em></h2></div><Link className="light-button" to="/viewer/riva-farms">View the experience <ArrowRight size={16} /></Link></section>
+    <section className="closing-cta"><div><span className="kicker">Your next project starts here</span><h2>Make the map<br /><em>the first meeting.</em></h2></div><Link className="light-button" to={DEFAULT_VIEWER_PATH}>View the experience <ArrowRight size={16} /></Link></section>
   </main><AppFooter /></div>;
 }
 
@@ -188,7 +189,7 @@ function AdminRoute() {
     <AdminApp />
   </Suspense>;
 }
-function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p></div><div className="footer-links"><Link to="/#projects">Projects</Link><Link to="/plans">Customer plans</Link><Link to="/#features">Capabilities</Link><Link to="/onboard">Create your project</Link><Link to="/super-admin">Super Admin</Link><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Powered by Wixfox Technologies</small></footer>; }
+function AppFooter() { return <footer className="app-footer"><div><Logo /><p>Interactive land experiences for teams who build places people believe in.</p><CompanyBranding compact /></div><div className="footer-links"><Link to="/#projects">Projects</Link><Link to="/plans">Customer plans</Link><Link to="/#features">Capabilities</Link><Link to="/onboard">Create your project</Link><Link to="/super-admin">Super Admin</Link><Link to="/admin">Workspace</Link><a href={INSTAGRAM_URL} target="_blank" rel="noreferrer"><Instagram size={12} /> Instagram</a><a href={spacerUrl} target="_blank" rel="noreferrer">Reference demo <ExternalLink size={11} /></a></div><small>© 2026 Swastik Enterprises · Designed &amp; Developed by Wixfox Technologies · <a href="tel:+918511083277" style={{ color: '#fbbf24' }}>+91 85110 83277</a> · <a href="https://www.wixfox.com" target="_blank" rel="noreferrer" style={{ color: '#fbbf24' }}>www.wixfox.com</a></small></footer>; }
 
 function ScrollManager() {
   const { pathname, hash } = useLocation();
@@ -274,7 +275,7 @@ function RouteMeta() {
     else if (pathname.startsWith('/super-admin')) title = 'Super Admin — Swastik Enterprises';
     else if (pathname.startsWith('/admin')) title = 'Estate Workspace — Swastik Enterprises';
     else if (pathname.startsWith('/viewer')) {
-      const project = findClientProject(pathname.split('/')[2]);
+      const project = findPublishedProject(pathname.split('/')[2]);
       title = project ? `${project.name} — Swastik Enterprises` : 'Project Map — Swastik Enterprises';
     }
     document.title = title;
@@ -294,7 +295,7 @@ function NotFoundPage() {
         <Link className="secondary-button" to={DEFAULT_VIEWER_PATH}>Open live viewer</Link>
       </div>
       <div className="not-found-projects">
-        {clientProjects.map((project) => <Link key={project.slug} to={`/viewer/${project.slug}`}>
+        {publishedProjects.map((project) => <Link key={project.slug} to={`/viewer/${project.slug}`}>
           <span>{project.category}</span>
           <strong>{project.name}</strong>
           <MapPin size={12} /> {project.location}

@@ -1925,3 +1925,30 @@
   .geo-cal-bar { bottom: 168px; }
   .geo-cal-handle { width: 52px; height: 52px; font-size: 17px; }
 }
+
+/* --- Plot dimensions panel (customer viewer) --- */
+.plot-dims { margin-top: 12px; background: rgba(2,6,23,0.55); border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 12px 13px; display: grid; gap: 10px; }
+.plot-dims-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.plot-dims-head strong { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #fbbf24; }
+.plot-dims-selects { display: flex; gap: 8px; flex-wrap: wrap; }
+.plot-dims-selects label { display: grid; gap: 3px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; }
+.plot-dims-selects select { background: #0a101d; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; padding: 6px 8px; font-size: 12px; font-weight: 700; }
+.plot-dims-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.plot-dims-cell { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 11px; padding: 9px 11px; display: grid; gap: 2px; }
+.plot-dims-cell span { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: #94a3b8; }
+.plot-dims-cell strong { font-size: 15px; color: #fff; }
+.plot-dims-cell small { font-size: 10.5px; color: #64748b; }
+.plot-dims-cell.is-primary { grid-column: span 2; background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); }
+.plot-dims-cell.is-primary strong { font-size: 19px; color: #fde68a; }
+.plot-dims-conversions { display: flex; flex-wrap: wrap; gap: 5px; }
+.plot-dims-conversions span { font-size: 10.5px; font-weight: 700; color: #cbd5e1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; border-radius: 999px; }
+.plot-dims-conversions span.active { background: #f59e0b; color: #111827; border-color: #fbbf24; }
+.company-branding { display: flex; align-items: center; gap: 12px; }
+.company-branding-logo { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+.company-branding-text { display: grid; gap: 1px; line-height: 1.35; }
+.company-branding-text strong { font-size: 14px; color: #fff; }
+.company-branding-text > span { font-size: 11px; color: #9fb0c3; }
+.company-branding-eyebrow { font-size: 9px !important; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: #f59e0b !important; }
+.company-branding-contact a { color: #fbbf24; text-decoration: none; font-weight: 600; }
+.unit-switch { flex-wrap: wrap; }
+.inspector-company .company-branding { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 13px; padding: 10px 12px; }

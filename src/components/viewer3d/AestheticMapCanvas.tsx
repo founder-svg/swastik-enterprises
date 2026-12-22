@@ -94,6 +94,8 @@ type AestheticMapCanvasProps = {
   brandLogoUrl?: string;
   /** Custom parcel display labels keyed by original plot id (Super Admin text edits). */
   labelOverrides?: Record<string, string>;
+  /** Project WhatsApp inquiry number (tenant Builder Admin setting); defaults to platform number. */
+  whatsappNumber?: string;
   /** Optional plot ID to lock/focus onto (used by Customer Portal). */
   focusPlotId?: string;
   /** Optional owned plot IDs highlighted with an emerald/gold accent. */
@@ -654,6 +656,7 @@ export default function AestheticMapCanvas({
   blocks = [],
   brandLogoUrl,
   labelOverrides = {},
+  whatsappNumber,
   focusPlotId,
   ownedPlotIds,
   embedded = false,
@@ -2178,6 +2181,7 @@ export default function AestheticMapCanvas({
           onStepPlot={stepSelectedPlot}
           hasMultiplePlots={normalizedPlots.length > 1}
           isCadIndicative={Boolean(cadPreview)}
+          whatsappNumber={whatsappNumber}
         />
       )}
 
