@@ -11,6 +11,7 @@ type CalibrationPayload = {
   blocks?: unknown;
   hiddenPlotIds?: unknown;
   labelOverrides?: unknown;
+  dimensionOverrides?: unknown;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -107,6 +108,26 @@ export default async (req: Request, context: { params?: Record<string, string> }
     ) {
       return json({ error: 'labelOverrides must be an object of string labels (max 80 chars each).' }, 400);
     }
+    const dimensionOverrides = body.dimensionOverrides === undefined ? {} : body.dimensionOverrides;
+    if (
+      !dimensionOverrides ||
+      typeof dimensionOverrides !== 'object' ||
+      Array.isArray(dimensionOverrides) ||
+      Object.keys(dimensionOverrides as object).length > 5000 ||
+      !Object.values(dimensionOverrides as Record<string, unknown>).every(
+        (v) =>
+          !!v &&
+          typeof v === 'object' &&
+          Number.isFinite((v as { lengthM?: unknown }).lengthM) &&
+          Number.isFinite((v as { breadthM?: unknown }).breadthM) &&
+          Number.isFinite((v as { areaSqFt?: unknown }).areaSqFt) &&
+          ((v as { lengthM: number }).lengthM >= 0) &&
+          ((v as { breadthM: number }).breadthM >= 0) &&
+          ((v as { areaSqFt: number }).areaSqFt >= 0),
+      )
+    ) {
+      return json({ error: 'dimensionOverrides must map plot ids to {lengthM,breadthM,areaSqFt} numbers.' }, 400);
+    }
     const record = {
       slug,
       corners: body.corners,
@@ -114,6 +135,7 @@ export default async (req: Request, context: { params?: Record<string, string> }
       blocks,
       hiddenPlotIds,
       labelOverrides,
+      dimensionOverrides,
       updatedAt: body.updatedAt ?? new Date().toISOString(),
     };
     try {

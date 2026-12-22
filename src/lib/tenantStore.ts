@@ -15,6 +15,9 @@ export interface TenantPlot {
   facing: string;
   price: number;
   buyerNote: string;
+  /** Edited land dimensions in metres (shown in Admin/Customer panels). */
+  lengthM?: number;
+  breadthM?: number;
 }
 
 export interface TenantZone {
@@ -51,6 +54,8 @@ export interface TenantProject {
   hiddenPlotIds: string[];
   /** Custom parcel display labels keyed by original plot name/id (edited from the map popup). */
   labelOverrides?: Record<string, string>;
+  /** Edited land dimensions keyed by plot name (length/breadth metres + area sq ft). */
+  dimensionOverrides?: Record<string, import('./geoCalibration').PlotDimensions>;
   media: { gallery: TenantGalleryItem[]; brochure: { name: string; url: string } | null };
   payment: { status: 'draft' | 'pending' | 'paid' | 'demo-paid'; plan?: string; amount?: number; paidAt?: string };
   /** Builder Admin PIN — stored server-side (Blobs) and in this browser's local copy only; stripped on public reads. */

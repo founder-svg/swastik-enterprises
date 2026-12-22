@@ -2,7 +2,35 @@ import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Lin
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
-import { AREA_UNITS, formatAreaInUnit, formatLengthMeters, type AreaUnitKey } from '../../lib/areaUnits';
+import { loadGeoCalibration, saveGeoCalibrationLocal, isValidDimensionOverrides, type PlotDimensions } from '../../lib/geoCalibration';
+import { AREA_UNITS, areaToSqft, convertArea, formatAreaInUnit, formatLengthMeters, type AreaUnitKey } from '../../lib/areaUnits';
+
+const DIM_OVERRIDES_KEY = 'swastik_admin_dims_v1';
+
+function loadDimOverrides(slug: string): Record<string, PlotDimensions> {
+  const fromGeo = loadGeoCalibration(slug)?.dimensionOverrides;
+  if (isValidDimensionOverrides(fromGeo)) return fromGeo;
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DIM_OVERRIDES_KEY) || '{}') as Record<string, Record<string, PlotDimensions>>;
+    return parsed[slug] ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDimOverrides(slug: string, all: Record<string, PlotDimensions>) {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(DIM_OVERRIDES_KEY) || '{}') as Record<string, Record<string, PlotDimensions>>;
+    parsed[slug] = all;
+    window.localStorage.setItem(DIM_OVERRIDES_KEY, JSON.stringify(parsed));
+  } catch {}
+  // Also persist into the shared geo record so the viewer + Map Studio see the same values.
+  const geo = loadGeoCalibration(slug);
+  if (geo) saveGeoCalibrationLocal(slug, geo.corners, geo.blocks, geo.hiddenPlotIds, geo.labelOverrides, all);
+  try {
+    window.dispatchEvent(new CustomEvent('mae-store-updated', { detail: { key: 'mae_geo_dimensions' } }));
+  } catch {}
+}
 import type { PlotStatus, AdminPlot } from '../store';
 import { getLayoutMeta } from '../workspace';
 import { notify } from '../ui';
@@ -26,6 +54,20 @@ export default function ProjectDetailPage() {
   const [tab, setTab] = useState<'inventory' | 'share'>('inventory');
   const [areaUnit, setAreaUnit] = useState<AreaUnitKey>('sqft');
   const [lenUnit, setLenUnit] = useState<'m' | 'ft' | 'yd'>('m');
+  const [dimOverrides, setDimOverrides] = useState<Record<string, PlotDimensions>>(() => loadDimOverrides(slug));
+
+  const setPlotDims = (plotId: string, patch: Partial<PlotDimensions>) => {
+    const plot = plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    const base: PlotDimensions = dimOverrides[plotId] ?? {
+      lengthM: Math.max(plot.width, plot.height),
+      breadthM: Math.min(plot.width, plot.height),
+      areaSqFt: plot.areaSqft,
+    };
+    const nextAll = { ...dimOverrides, [plotId]: { ...base, ...patch } };
+    setDimOverrides(nextAll);
+    saveDimOverrides(slug, nextAll);
+  };
 
   const project = initial;
   const layoutMeta = getLayoutMeta(slug);
@@ -165,14 +207,41 @@ export default function ProjectDetailPage() {
 
             <div className="a-table-wrap">
               <table className="a-table">
-                <thead><tr><th>Plot No.</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Dimensions (L × W)</th><th>Status</th><th>Update Status</th></tr></thead>
+                <thead><tr><th>Plot No.</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length ({lenUnit})</th><th>Breadth ({lenUnit})</th><th>Status</th><th>Update Status</th></tr></thead>
                 <tbody>
                   {filtered.map((plot) => (
                     <tr key={plot.id}>
                       <td><span className="a-plot-name">{plot.plotNumber}</span></td>
                       <td className="a-muted">{plot.zone}</td>
-                      <td>{formatAreaInUnit(plot.areaSqft, areaUnit)}</td>
-                      <td className="a-muted">{formatLengthMeters(Math.max(plot.width, plot.height), lenUnit)} × {formatLengthMeters(Math.min(plot.width, plot.height), lenUnit)}</td>
+                      <td>{formatAreaInUnit(dimOverrides[plot.id]?.areaSqFt ?? plot.areaSqft, areaUnit)}</td>
+                      <td>
+                        <input
+                          type="number" min={0} step="0.1" className="a-dims-input"
+                          value={(() => {
+                            const m = dimOverrides[plot.id]?.lengthM ?? Math.max(plot.width, plot.height);
+                            return lenUnit === 'ft' ? Math.round(m * 3.28084 * 100) / 100 : lenUnit === 'yd' ? Math.round(m * 1.09361 * 100) / 100 : m;
+                          })()}
+                          onChange={(e) => {
+                            const v = Number(e.target.value) || 0;
+                            setPlotDims(plot.id, { lengthM: lenUnit === 'ft' ? v / 3.28084 : lenUnit === 'yd' ? v / 1.09361 : v });
+                          }}
+                          aria-label={`Length of ${plot.plotNumber} in ${lenUnit}`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number" min={0} step="0.1" className="a-dims-input"
+                          value={(() => {
+                            const m = dimOverrides[plot.id]?.breadthM ?? Math.min(plot.width, plot.height);
+                            return lenUnit === 'ft' ? Math.round(m * 3.28084 * 100) / 100 : lenUnit === 'yd' ? Math.round(m * 1.09361 * 100) / 100 : m;
+                          })()}
+                          onChange={(e) => {
+                            const v = Number(e.target.value) || 0;
+                            setPlotDims(plot.id, { breadthM: lenUnit === 'ft' ? v / 3.28084 : lenUnit === 'yd' ? v / 1.09361 : v });
+                          }}
+                          aria-label={`Breadth of ${plot.plotNumber} in ${lenUnit}`}
+                        />
+                      </td>
                       <td><span className={`a-status ${plot.status}`}><span className="dot" />{formatStatus(plot.status)}</span></td>
                       <td>
                         <select className="a-select" value={plot.status} onChange={(e) => onStatusChange(plot.id, e.target.value as PlotStatus)} aria-label={`Update status for ${plot.plotNumber}`}>

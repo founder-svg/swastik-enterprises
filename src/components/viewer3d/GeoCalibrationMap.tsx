@@ -15,6 +15,7 @@ import {
   GEO_CORNERS_BAKED_AT,
   isValidBlocks,
   isValidCorners,
+  isValidDimensionOverrides,
   isValidLabelOverrides,
   loadGeoCalibration,
   rotateCorners,
@@ -24,7 +25,16 @@ import {
   translateCorners,
   type DrawnBlock,
   type GeoCorners,
+  type PlotDimensions as GeoPlotDimensions,
 } from '../../lib/geoCalibration';
+import {
+  AREA_UNITS,
+  areaToSqft,
+  convertArea,
+  formatAreaInUnit,
+  summarizeDimensions,
+  type AreaUnitKey,
+} from '../../lib/areaUnits';
 import {
   buildNormalizedPlots,
   buildProjectGeoJson,
@@ -75,6 +85,10 @@ type GeoCalibrationMapProps = {
   onLabelOverridesChange?: (overrides: Record<string, string>) => void;
   /** Starting label overrides when no geo-store record exists yet. */
   initialLabelOverrides?: Record<string, string>;
+  /** Live dimension-override updates (tenant portal draft state). */
+  onDimensionOverridesChange?: (overrides: Record<string, GeoPlotDimensions>) => void;
+  /** Starting dimension overrides when no geo-store record exists yet. */
+  initialDimensionOverrides?: Record<string, GeoPlotDimensions>;
 };
 
 const fmtDeg = (v: number) => v.toFixed(6);
@@ -92,6 +106,8 @@ export default function GeoCalibrationMap({
   onBlocksChange,
   onLabelOverridesChange,
   initialLabelOverrides,
+  onDimensionOverridesChange,
+  initialDimensionOverrides,
 }: GeoCalibrationMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -138,6 +154,18 @@ export default function GeoCalibrationMap({
     return initialLabelOverrides && isValidLabelOverrides(initialLabelOverrides) ? initialLabelOverrides : {};
   });
   const [labelDraft, setLabelDraft] = useState('');
+  const [dimensionOverrides, setDimensionOverrides] = useState<Record<string, GeoPlotDimensions>>(() => {
+    const saved = loadGeoCalibration(projectSlug);
+    if (saved && isValidDimensionOverrides(saved.dimensionOverrides)) return saved.dimensionOverrides;
+    return initialDimensionOverrides && isValidDimensionOverrides(initialDimensionOverrides)
+      ? initialDimensionOverrides
+      : {};
+  });
+  const [dimLength, setDimLength] = useState('');
+  const [dimBreadth, setDimBreadth] = useState('');
+  const [dimArea, setDimArea] = useState('');
+  const [dimUnit, setDimUnit] = useState<AreaUnitKey>('sqft');
+  const [dimLenUnit, setDimLenUnit] = useState<'m' | 'ft'>('m');
   const [popup, setPopup] = useState<
     | { kind: 'block'; blockId: string; x: number; y: number }
     | { kind: 'parcel'; plotId: string; x: number; y: number }
@@ -173,10 +201,23 @@ export default function GeoCalibrationMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [labelOverrides]);
 
+  useEffect(() => {
+    onDimensionOverridesChange?.(dimensionOverrides);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dimensionOverrides]);
+
   // Seed the popup text editor whenever a parcel popup opens.
   useEffect(() => {
     if (popup?.kind === 'parcel') {
-      setLabelDraft(labelOverrides[popup.plotId] ?? popup.plotId);
+      const plot = normalizedPlotsRef.current.find((p) => p.id === popup.plotId);
+      const override = dimensionOverrides[popup.plotId];
+      const derived = plot ? summarizeDimensions(plot.edges.map((e) => e.lengthMeters), plot.areaSqFt) : null;
+      const lengthM = override?.lengthM ?? derived?.lengthM ?? 0;
+      const breadthM = override?.breadthM ?? derived?.widthM ?? 0;
+      const areaSqFt = override?.areaSqFt ?? plot?.areaSqFt ?? 0;
+      setDimLength(lengthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? lengthM * 3.28084 : lengthM) * 100) / 100) : '');
+      setDimBreadth(breadthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? breadthM * 3.28084 : breadthM) * 100) / 100) : '');
+      setDimArea(areaSqFt > 0 ? String(Math.round(convertArea(areaSqFt, dimUnit) * 100) / 100) : '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup?.kind === 'parcel' ? popup.plotId : null]);
@@ -197,6 +238,7 @@ export default function GeoCalibrationMap({
           setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
         }
         if (isValidLabelOverrides(cloud.labelOverrides)) setLabelOverrides(cloud.labelOverrides);
+        if (isValidDimensionOverrides(cloud.dimensionOverrides)) setDimensionOverrides(cloud.dimensionOverrides);
         setStatus('Loaded saved alignment from cloud storage.');
       }
     });
@@ -389,6 +431,40 @@ export default function GeoCalibrationMap({
         ? `Plot label changed to “${trimmed}” — press Save Alignment to publish it to the live website.`
         : `Plot label restored to ${plotId}. Press Save Alignment to publish.`,
     );
+  };
+
+  const applyDimensionEdit = (plotId: string) => {
+    const toMeters = (v: string) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return dimLenUnit === 'ft' ? n / 3.28084 : n;
+    };
+    const lengthM = Math.round(toMeters(dimLength) * 100) / 100;
+    const breadthM = Math.round(toMeters(dimBreadth) * 100) / 100;
+    const areaSqFt = areaToSqft(Number(dimArea) || 0, dimUnit);
+    setDimensionOverrides((prev) => {
+      const next = { ...prev };
+      if (lengthM <= 0 && breadthM <= 0 && areaSqFt <= 0) delete next[plotId];
+      else next[plotId] = { lengthM, breadthM, areaSqFt };
+      return next;
+    });
+    setStatus(
+      lengthM > 0 || breadthM > 0 || areaSqFt > 0
+        ? `Dimensions saved for ${plotId}: ${lengthM || '—'} × ${breadthM || '—'} m · ${formatAreaInUnit(areaSqFt, 'sqft')} — press Save Alignment to publish to the live website.`
+        : `Dimensions cleared for ${plotId} (back to CAD-measured values). Press Save Alignment to publish.`,
+    );
+  };
+
+  const clearDimensionEdit = (plotId: string) => {
+    setDimensionOverrides((prev) => {
+      const next = { ...prev };
+      delete next[plotId];
+      return next;
+    });
+    setDimLength('');
+    setDimBreadth('');
+    setDimArea('');
+    setStatus(`Dimensions cleared for ${plotId}. Press Save Alignment to publish.`);
   };
 
   // Keep draggable markers glued to programmatically changed corners (nudges),
@@ -1002,7 +1078,7 @@ export default function GeoCalibrationMap({
     setStatus('Saving alignment…');
     try {
       const baked = buildProjectGeoJson(projectName, normalizedPlots, corners);
-      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks, hiddenPlotIds, labelOverrides);
+      const result = await saveGeoCalibration(projectSlug, corners, baked, blocks, hiddenPlotIds, labelOverrides, dimensionOverrides);
       const message =
         result.cloud === 'netlify'
           ? `Alignment saved to Netlify Blobs — all views now load the calibrated coordinates (${normalizedPlots.length} parcels baked to GeoJSON).`
@@ -1177,8 +1253,47 @@ export default function GeoCalibrationMap({
               </button>
             </div>
             <p className="geo-block-popup-meta">
-              {popupPlot.zone} · {Math.round(popupPlot.areaSqFt).toLocaleString('en-IN')} sq ft · {popupPlot.status}
+              {popupPlot.zone} · {(() => {
+                const o = dimensionOverrides[popupPlot.id];
+                const area = o?.areaSqFt && o.areaSqFt > 0 ? o.areaSqFt : popupPlot.areaSqFt;
+                const L = o?.lengthM && o.lengthM > 0 ? o.lengthM : summarizeDimensions(popupPlot.edges.map((e) => e.lengthMeters), area).lengthM;
+                const B = o?.breadthM && o.breadthM > 0 ? o.breadthM : summarizeDimensions(popupPlot.edges.map((e) => e.lengthMeters), area).widthM;
+                return `${L ? `${L.toFixed(1)} × ${B.toFixed(1)} m · ` : ''}${Math.round(area).toLocaleString('en-IN')} sq ft`;
+              })()} · {popupPlot.status}
             </p>
+            <div className="geo-block-popup-dims">
+              <div className="geo-block-popup-dims-head">
+                <strong>Land dimensions — edit</strong>
+                <span>
+                  <label>Len unit{' '}
+                    <select value={dimLenUnit} onChange={(e) => setDimLenUnit(e.target.value as 'm' | 'ft')} aria-label="Length unit">
+                      <option value="m">Metres</option>
+                      <option value="ft">Feet</option>
+                    </select>
+                  </label>
+                  <label>Area unit{' '}
+                    <select value={dimUnit} onChange={(e) => setDimUnit(e.target.value as AreaUnitKey)} aria-label="Area unit">
+                      {AREA_UNITS.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+                    </select>
+                  </label>
+                </span>
+              </div>
+              <div className="geo-block-popup-dimrow">
+                <label>Length ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimLength} onChange={(e) => setDimLength(e.target.value)} placeholder="—" aria-label="Plot length" /></label>
+                <label>Breadth ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimBreadth} onChange={(e) => setDimBreadth(e.target.value)} placeholder="—" aria-label="Plot breadth" /></label>
+                <label>Area ({AREA_UNITS.find((u) => u.key === dimUnit)?.short})<input type="number" min={0} step="0.01" value={dimArea} onChange={(e) => setDimArea(e.target.value)} placeholder="—" aria-label="Plot area" /></label>
+              </div>
+              <div className="geo-block-popup-actions">
+                <button type="button" className="a-btn a-btn-sm a-btn-primary" onClick={() => applyDimensionEdit(popupPlot.id)}>
+                  Apply dimensions
+                </button>
+                {dimensionOverrides[popupPlot.id] && (
+                  <button type="button" className="a-btn a-btn-sm" onClick={() => clearDimensionEdit(popupPlot.id)}>
+                    Clear / use CAD values
+                  </button>
+                )}
+              </div>
+            </div>
             <div className="geo-block-popup-textrow">
               <label className="geo-block-popup-status" style={{ flex: 1 }}>
                 Plot No. text

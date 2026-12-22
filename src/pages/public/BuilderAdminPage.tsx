@@ -15,7 +15,7 @@ import {
   type TenantProject,
 } from '../../lib/tenantStore';
 import { BLOCK_COLOR_PALETTE } from '../../components/viewer3d/GeoCalibrationMap';
-import { AREA_UNITS, formatAreaInUnit, type AreaUnitKey } from '../../lib/areaUnits';
+import { AREA_UNITS, areaToSqft, convertArea, formatAreaInUnit, type AreaUnitKey } from '../../lib/areaUnits';
 import '../../tenant.css';
 
 const STATUSES = ['Available', 'Hold', 'Reserved', 'Sold'] as const;
@@ -286,7 +286,7 @@ export default function BuilderAdminPage() {
           </label>
           <div className="tenant-tablewrap">
             <table className="tenant-table">
-              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
+              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length (m)</th><th>Breadth (m)</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
               <tbody>
                 {draft.plots.map((p) => (
                   <tr key={p.id}>
@@ -312,10 +312,12 @@ export default function BuilderAdminPage() {
                         {p.zone && !draft.zones.some((z) => z.name === p.zone) && <option value={p.zone}>{p.zone}</option>}
                       </select>
                     </td>
-                    <td><input type="number" min={0} value={areaUnit === 'sqft' ? (p.areaSqFt || '') : Number(formatAreaInUnit(p.areaSqFt, areaUnit).split(' ')[0].replace(/,/g, '')) || ''} onChange={(e) => {
-                      const v = Number(e.target.value) || 0;
-                      patchPlot(p.id, { areaSqFt: areaUnit === 'sqft' ? v : Math.round(v * (AREA_UNITS.find((u) => u.key === areaUnit)?.sqftPerUnit ?? 1)) });
-                    }} aria-label={`Area ${p.name}`} /></td>
+                    <td><input type="text" size={10} value={formatAreaInUnit(p.areaSqFt, areaUnit).split(' ')[0]} onChange={(e) => {
+                      const numeric = Number(e.target.value.replace(/,/g, '')) || 0;
+                      patchPlot(p.id, { areaSqFt: areaToSqft(numeric, areaUnit) });
+                    }} aria-label={`Area ${p.name} in ${areaUnit}`} title={`= ${Math.round(p.areaSqFt).toLocaleString('en-IN')} sq ft`} /></td>
+                    <td><input type="number" min={0} step="0.1" value={p.lengthM ?? ''} placeholder="—" onChange={(e) => patchPlot(p.id, { lengthM: Number(e.target.value) || 0 })} aria-label={`Length (m) ${p.name}`} style={{ width: 84 }} /></td>
+                    <td><input type="number" min={0} step="0.1" value={p.breadthM ?? ''} placeholder="—" onChange={(e) => patchPlot(p.id, { breadthM: Number(e.target.value) || 0 })} aria-label={`Breadth (m) ${p.name}`} style={{ width: 84 }} /></td>
                     <td>
                       <select value={p.facing} onChange={(e) => patchPlot(p.id, { facing: e.target.value })} aria-label={`Facing ${p.name}`}>
                         {FACINGS.map((f) => <option key={f || 'none'} value={f}>{f || '—'}</option>)}
@@ -431,6 +433,10 @@ export default function BuilderAdminPage() {
             onLabelOverridesChange={(o) => setDraft((d) => (d && d.labelOverrides !== o ? { ...d, labelOverrides: o } : d))}
             onSaved={(m) => setStatus(m)}
           />
+        </section>
+
+        <section className="tenant-card">
+          <CompanyBranding />
         </section>
 
         <section className="tenant-card">

@@ -15,11 +15,13 @@ import {
   GEO_CORNERS_BAKED_AT,
   isValidBlocks,
   isValidCorners,
+  isValidDimensionOverrides,
   isValidLabelOverrides,
   loadGeoCalibration,
   subscribeToGeoCalibrationChanges,
   type DrawnBlock,
   type GeoCorners,
+  type PlotDimensions,
 } from '../../lib/geoCalibration';
 import plotDataJson from '../../lib/plotData.json';
 import {
@@ -77,6 +79,10 @@ export default function ProjectViewerPage() {
     const saved = loadGeoCalibration(slug);
     return saved && isValidLabelOverrides(saved.labelOverrides) ? saved.labelOverrides : {};
   });
+  const [dimensionOverrides, setDimensionOverrides] = useState<Record<string, PlotDimensions>>(() => {
+    const saved = loadGeoCalibration(slug);
+    return saved && isValidDimensionOverrides(saved.dimensionOverrides) ? saved.dimensionOverrides : {};
+  });
 
   useEffect(() => {
     let alive = true;
@@ -88,6 +94,7 @@ export default function ProjectViewerPage() {
         setHiddenPlotIds(saved.hiddenPlotIds.filter((x) => typeof x === 'string'));
       }
       if (saved && isValidLabelOverrides(saved.labelOverrides)) setLabelOverrides(saved.labelOverrides);
+      if (saved && isValidDimensionOverrides(saved.dimensionOverrides)) setDimensionOverrides(saved.dimensionOverrides);
     };
     refresh();
     const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
@@ -99,6 +106,7 @@ export default function ProjectViewerPage() {
         setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));
       }
       if (isValidLabelOverrides(cloud.labelOverrides)) setLabelOverrides(cloud.labelOverrides);
+      if (isValidDimensionOverrides(cloud.dimensionOverrides)) setDimensionOverrides(cloud.dimensionOverrides);
     });
     return () => {
       alive = false;
@@ -230,6 +238,19 @@ export default function ProjectViewerPage() {
         whatsappNumber={tenant.project.whatsapp || tenant.builder.mobile || undefined}
         instagram={tenant.project.instagram || undefined}
         googleMapsUrl={tenant.project.googleMapsUrl || undefined}
+        dimensionOverrides={(() => {
+          const fromOverrides = tenant.dimensionOverrides ?? {};
+          const merged: Record<string, import('../../lib/geoCalibration').PlotDimensions> = { ...fromOverrides };
+          for (const p of tenant.plots) {
+            const existing = merged[p.name];
+            const lengthM = p.lengthM && p.lengthM > 0 ? p.lengthM : existing?.lengthM ?? 0;
+            const breadthM = p.breadthM && p.breadthM > 0 ? p.breadthM : existing?.breadthM ?? 0;
+            if (lengthM || breadthM || p.areaSqFt) {
+              merged[p.name] = { lengthM, breadthM, areaSqFt: p.areaSqFt };
+            }
+          }
+          return merged;
+        })()}
         labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
       />
     );
@@ -417,6 +438,7 @@ export default function ProjectViewerPage() {
           blocks={blocks}
           labelOverrides={labelOverrides}
           googleMapsUrl={project.mapUrl}
+          dimensionOverrides={dimensionOverrides}
         />
       )}
     </div>

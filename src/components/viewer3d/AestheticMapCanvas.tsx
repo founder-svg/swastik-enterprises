@@ -95,6 +95,8 @@ type AestheticMapCanvasProps = {
   brandLogoUrl?: string;
   /** Custom parcel display labels keyed by original plot id (Super Admin text edits). */
   labelOverrides?: Record<string, string>;
+  /** Admin-edited land dimensions (length/breadth m + area sq ft) keyed by original plot id. */
+  dimensionOverrides?: Record<string, import('../../lib/geoCalibration').PlotDimensions>;
   /** Project WhatsApp inquiry number (tenant Builder Admin setting); defaults to platform number. */
   whatsappNumber?: string;
   /** Project Instagram handle or URL (tenant Builder Admin / platform setting); shows a floating Instagram button on the client map. */
@@ -662,6 +664,7 @@ export default function AestheticMapCanvas({
   brandLogoUrl,
   labelOverrides = {},
   whatsappNumber,
+  dimensionOverrides = {},
   instagram,
   googleMapsUrl,
   focusPlotId,
@@ -755,6 +758,29 @@ export default function AestheticMapCanvas({
     [displayCorners, plots, center, svgPlotData, cadPreview, normalizedPlots],
   );
 
+  // Apply admin-edited dimensions (length/breadth frontage + area) over CAD-derived values for display.
+  const displayPlotsWithDims = useMemo(() => {
+    if (Object.keys(dimensionOverrides).length === 0) return displayPlots;
+    return displayPlots.map((p) => {
+      const o = dimensionOverrides[p.id];
+      if (!o) return p;
+      const areaSqFt = o.areaSqFt > 0 ? o.areaSqFt : p.areaSqFt;
+      const areaSqMeters = areaSqFt / 10.7639104167;
+      return {
+        ...p,
+        areaSqFt,
+        areaSqMeters,
+        areaSqYards: areaSqFt / 9,
+        dimensionsSummary:
+          o.lengthM > 0 && o.breadthM > 0
+            ? `${o.breadthM.toFixed(1)} × ${o.lengthM.toFixed(1)} m`
+            : o.lengthM > 0
+              ? `${o.lengthM.toFixed(1)} m`
+              : p.dimensionsSummary,
+      };
+    });
+  }, [displayPlots, dimensionOverrides]);
+
   const initialPlotsRef = useRef(normalizedPlots);
   initialPlotsRef.current = normalizedPlots;
 
@@ -835,7 +861,7 @@ export default function AestheticMapCanvas({
       const slug =
         projectSlug ??
         projectName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      const baked = buildProjectGeoJson(projectName, displayPlots, calCorners);
+      const baked = buildProjectGeoJson(projectName, displayPlotsWithDims, calCorners);
       const result = await saveGeoCalibration(slug, calCorners, baked);
       const msg =
         result.cloud === 'netlify'
@@ -1437,10 +1463,10 @@ export default function AestheticMapCanvas({
     if (!map || !mapReady || !displayCorners) return;
     const applyWarp = () => {
       (map.getSource('plots') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
-        plotsToFeatureCollection(displayPlots, areaUnit, labelOverrides),
+        plotsToFeatureCollection(displayPlotsWithDims, areaUnit, labelOverrides),
       );
       (map.getSource('plot-centroids') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
-        plotCentroidsFeatureCollection(displayPlots, labelOverrides),
+        plotCentroidsFeatureCollection(displayPlotsWithDims, labelOverrides),
       );
       (map.getSource('site-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
         siteBoundaryFeature(displayCorners),
@@ -1455,7 +1481,7 @@ export default function AestheticMapCanvas({
     };
     if (map.isStyleLoaded()) applyWarp();
     else map.once('idle', applyWarp);
-  }, [displayPlots, displayCorners, mapReady, areaUnit, cadSvgText, labelOverrides]);
+  }, [displayPlotsWithDims, displayCorners, mapReady, areaUnit, cadSvgText, labelOverrides]);
 
   // Sync admin-drawn blocks (absolute [lng, lat] polygons, independent of the corner warp).
   useEffect(() => {
@@ -2189,6 +2215,7 @@ export default function AestheticMapCanvas({
           hasMultiplePlots={normalizedPlots.length > 1}
           isCadIndicative={Boolean(cadPreview)}
           whatsappNumber={whatsappNumber}
+          dimensionOverrides={dimensionOverrides}
         />
       )}
 

@@ -34,6 +34,8 @@ type PlotInspectorCardProps = {
   hasMultiplePlots: boolean;
   isCadIndicative?: boolean;
   whatsappNumber?: string;
+  /** Admin-edited land dimensions keyed by original plot id. */
+  dimensionOverrides?: Record<string, import('../../lib/geoCalibration').PlotDimensions>;
 };
 
 export default function PlotInspectorCard({
@@ -47,6 +49,7 @@ export default function PlotInspectorCard({
   hasMultiplePlots,
   isCadIndicative = false,
   whatsappNumber,
+  dimensionOverrides,
 }: PlotInspectorCardProps) {
   const [copied, setCopied] = useState(false);
   const dragStartY = useRef<number | null>(null);
@@ -152,7 +155,7 @@ export default function PlotInspectorCard({
         </div>
       </div>
 
-      <PlotDimensionsPanel plot={plot} defaultUnit={areaUnit as AreaUnitKey} />
+      <PlotDimensionsPanel plot={plot} defaultUnit={areaUnit as AreaUnitKey} dimensionOverrides={dimensionOverrides} />
 
       <div className="inspector-metrics-grid">
         <div className="inspector-metric">

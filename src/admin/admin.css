@@ -1121,3 +1121,16 @@ select.a-control option, select.a-select option { background: #101418; color: #e
 .inspector-company .company-branding-logo { width: 40px; height: 40px; }
 .inspector-company .company-branding-text strong { font-size: 13px; }
 .app-footer .company-branding { margin-top: 12px; }
+
+/* --- Editable dimensions (popup + inventory) --- */
+.geo-block-popup-dims { display: grid; gap: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.16); border-radius: 11px; padding: 9px 10px; }
+.geo-block-popup-dims-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.geo-block-popup-dims-head strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: #fbbf24; }
+.geo-block-popup-dims-head span { display: inline-flex; gap: 8px; font-size: 10.5px; color: #94a3b8; font-weight: 700; align-items: center; }
+.geo-block-popup-dims-head select { background: #101418; border: 1px solid rgba(255,255,255,0.25); border-radius: 7px; color: #fff; padding: 4px 6px; font-size: 11.5px; }
+.geo-block-popup-dimrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.geo-block-popup-dimrow label { display: grid; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+.geo-block-popup-dimrow input { background: #0a101d; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; color: #fff; padding: 7px 8px; font-size: 13px; font-weight: 700; width: 100%; box-sizing: border-box; }
+.geo-block-popup-dimrow input:focus { border-color: #f59e0b; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }
+.a-dims-input { width: 92px; background: #101418 !important; border: 1px solid #2c3540 !important; color: #eef2f6 !important; -webkit-text-fill-color: #eef2f6 !important; border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 600; }
+.a-dims-input:focus { border-color: #f59e0b !important; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }

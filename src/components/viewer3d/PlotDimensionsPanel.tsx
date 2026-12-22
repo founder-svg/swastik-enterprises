@@ -6,20 +6,32 @@ import './viewer3d.css';
 type Props = {
   plot: NormalizedPlot;
   defaultUnit?: AreaUnitKey;
+  dimensionOverrides?: Record<string, import('../../lib/geoCalibration').PlotDimensions>;
 };
 
 /**
  * Plot dimensions panel (customer viewer): area in any unit
  * (Sq.Ft / Sq.Yd / Sq.M / Acre / Hectare / Katha / Bigha) + length × width.
  */
-export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft' }: Props) {
+export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimensionOverrides }: Props) {
   const [unit, setUnit] = useState<AreaUnitKey>(defaultUnit);
   const [lenUnit, setLenUnit] = useState<'m' | 'ft' | 'yd'>('m');
 
-  const dims = useMemo(
-    () => summarizeDimensions(plot.edges.map((e) => e.lengthMeters), plot.areaSqFt),
-    [plot],
-  );
+  const dims = useMemo(() => {
+    const derived = summarizeDimensions(plot.edges.map((e) => e.lengthMeters), plot.areaSqFt);
+    const override = dimensionOverrides?.[plot.id];
+    if (!override) return derived;
+    return {
+      lengthM: override.lengthM > 0 ? override.lengthM : derived.lengthM,
+      breadthM: override.breadthM > 0 ? override.breadthM : derived.widthM,
+      widthM: override.breadthM > 0 ? override.breadthM : derived.widthM,
+      areaSqFt: override.areaSqFt > 0 ? override.areaSqFt : derived.areaSqFt,
+      summary:
+        override.lengthM > 0 && override.breadthM > 0
+          ? `${override.breadthM.toFixed(1)} × ${override.lengthM.toFixed(1)} m`
+          : derived.summary,
+    };
+  }, [plot, dimensionOverrides]);
 
   const fmtLen = (m: number) =>
     !Number.isFinite(m) || m <= 0

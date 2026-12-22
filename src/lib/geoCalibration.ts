@@ -27,6 +27,15 @@ export type GeoCalibration = {
   hiddenPlotIds?: string[];
   /** Custom display labels for parcels, keyed by the original plot id/name (e.g. {"RF-071":"RF-071A"}). */
   labelOverrides?: Record<string, string>;
+  /** Edited land dimensions per parcel, keyed by original plot id/name. Values are canonical: metres + sq ft. */
+  dimensionOverrides?: Record<string, PlotDimensions>;
+};
+
+/** Admin-edited plot dimensions (length/breadth in metres, area in sq ft canonical). */
+export type PlotDimensions = {
+  lengthM: number;
+  breadthM: number;
+  areaSqFt: number;
 };
 
 /** A freeform block polygon drawn by the Super Admin on the satellite map. */
@@ -246,6 +255,7 @@ export function saveGeoCalibrationLocal(
   blocks?: DrawnBlock[],
   hiddenPlotIds?: string[],
   labelOverrides?: Record<string, string>,
+  dimensionOverrides?: Record<string, PlotDimensions>,
 ): GeoCalibration {
   const existing = loadAll()[projectSlug];
   const record: GeoCalibration = {
@@ -254,6 +264,7 @@ export function saveGeoCalibrationLocal(
     blocks: blocks ?? existing?.blocks ?? [],
     hiddenPlotIds: hiddenPlotIds ?? existing?.hiddenPlotIds ?? [],
     labelOverrides: labelOverrides ?? existing?.labelOverrides ?? {},
+    dimensionOverrides: dimensionOverrides ?? existing?.dimensionOverrides ?? {},
   };
   const all = loadAll();
   all[projectSlug] = record;
@@ -288,6 +299,7 @@ async function netlifySaveCalibration(
   blocks?: DrawnBlock[],
   hiddenPlotIds?: string[],
   labelOverrides?: Record<string, string>,
+  dimensionOverrides?: Record<string, PlotDimensions>,
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const attempt = async (pin: string | null) => {
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`, {
@@ -296,7 +308,7 @@ async function netlifySaveCalibration(
         'content-type': 'application/json',
         ...(pin ? { 'x-geo-admin-pin': pin } : {}),
       },
-      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt, blocks: blocks ?? [], hiddenPlotIds: hiddenPlotIds ?? [], labelOverrides: labelOverrides ?? {} }),
+      body: JSON.stringify({ corners, geojson: geojson ?? null, updatedAt, blocks: blocks ?? [], hiddenPlotIds: hiddenPlotIds ?? [], labelOverrides: labelOverrides ?? {}, dimensionOverrides: dimensionOverrides ?? {} }),
     });
     return res;
   };
@@ -335,7 +347,7 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
     const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`);
     if (!res.ok) return undefined;
     if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
-    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown; hiddenPlotIds?: unknown; labelOverrides?: unknown };
+    const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown; hiddenPlotIds?: unknown; labelOverrides?: unknown; dimensionOverrides?: unknown };
     if (!data?.corners) return undefined;
     const corners = data.corners as GeoCorners;
     if (!Array.isArray(corners) || corners.length !== 4) return undefined;
@@ -347,6 +359,7 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
         ? (data.hiddenPlotIds.filter((x) => typeof x === 'string') as string[])
         : [],
       labelOverrides: isValidLabelOverrides(data.labelOverrides) ? data.labelOverrides : {},
+      dimensionOverrides: isValidDimensionOverrides(data.dimensionOverrides) ? data.dimensionOverrides : {},
     };
   } catch {
     return undefined;
@@ -360,10 +373,11 @@ export async function saveGeoCalibration(
   blocks?: DrawnBlock[],
   hiddenPlotIds?: string[],
   labelOverrides?: Record<string, string>,
+  dimensionOverrides?: Record<string, PlotDimensions>,
 ): Promise<GeoCalibrationSaveResult> {
-  const local = saveGeoCalibrationLocal(projectSlug, corners, blocks, hiddenPlotIds, labelOverrides);
+  const local = saveGeoCalibrationLocal(projectSlug, corners, blocks, hiddenPlotIds, labelOverrides, dimensionOverrides);
 
-  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt, local.blocks, local.hiddenPlotIds, local.labelOverrides);
+  const netlify = await netlifySaveCalibration(projectSlug, corners, bakedGeoJson, local.updatedAt, local.blocks, local.hiddenPlotIds, local.labelOverrides, local.dimensionOverrides);
   if (netlify.ok) return { local, cloud: 'netlify' };
 
   if (!supabaseClient) {
@@ -439,6 +453,23 @@ export const isValidLabelOverrides = (value: unknown): value is Record<string, s
   typeof value === 'object' &&
   !Array.isArray(value) &&
   Object.values(value as Record<string, unknown>).every((v) => typeof v === 'string');
+
+export const isValidDimensionOverrides = (value: unknown): value is Record<string, PlotDimensions> =>
+  !!value &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.values(value as Record<string, unknown>).every((v) => {
+    if (!v || typeof v !== 'object') return false;
+    const d = v as PlotDimensions;
+    return (
+      Number.isFinite(d.lengthM) &&
+      Number.isFinite(d.breadthM) &&
+      Number.isFinite(d.areaSqFt) &&
+      d.lengthM >= 0 &&
+      d.breadthM >= 0 &&
+      d.areaSqFt >= 0
+    );
+  });
 
 export const isValidCorners = (corners: unknown): corners is GeoCorners =>
   Array.isArray(corners) &&
