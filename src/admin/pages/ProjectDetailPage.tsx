@@ -87,9 +87,14 @@ export default function ProjectDetailPage() {
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy link'}
           </button>
-          <Link className="a-btn a-btn-primary a-btn-sm" to={`/viewer/${project.slug}`}>
+          <Link className="a-btn a-btn-sm" to={`/viewer/${project.slug}`}>
             Open map <ArrowUpRight size={14} />
           </Link>
+          {layoutMeta?.googleMapsUrl && (
+            <a className="a-btn a-btn-sm" href={layoutMeta.googleMapsUrl} target="_blank" rel="noreferrer">
+              Google Maps <ArrowUpRight size={14} />
+            </a>
+          )}
         </div>
       </header>
 

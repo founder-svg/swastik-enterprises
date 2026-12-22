@@ -228,6 +228,8 @@ export default function ProjectViewerPage() {
         blocks={effectiveBlocks}
         brandLogoUrl={tenant.project.logoUrl || undefined}
         whatsappNumber={tenant.project.whatsapp || tenant.builder.mobile || undefined}
+        instagram={tenant.project.instagram || undefined}
+        googleMapsUrl={tenant.project.googleMapsUrl || undefined}
         labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
       />
     );
@@ -414,6 +416,7 @@ export default function ProjectViewerPage() {
           geoCorners={geoCorners}
           blocks={blocks}
           labelOverrides={labelOverrides}
+          googleMapsUrl={project.mapUrl}
         />
       )}
     </div>

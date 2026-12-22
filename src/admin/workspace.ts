@@ -373,6 +373,7 @@ export type LayoutMeta = {
   fileType: string;
   rera: string;
   notes: string;
+  googleMapsUrl?: string;
   status: 'published' | 'draft';
   previewUrl?: string;
   updatedAt: string;

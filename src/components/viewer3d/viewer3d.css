@@ -1952,3 +1952,11 @@
 .company-branding-contact a { color: #fbbf24; text-decoration: none; font-weight: 600; }
 .unit-switch { flex-wrap: wrap; }
 .inspector-company .company-branding { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 13px; padding: 10px 12px; }
+
+/* --- Client map social/route pills --- */
+.pill-row .whatsapp-pill { background: #16a34a; border-color: #22c55e; color: #fff; }
+.pill-row .instagram-pill { background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888); border-color: rgba(255,255,255,0.35); color: #fff; }
+.pill-row .gmaps-pill { background: #2563eb; border-color: #60a5fa; color: #fff; }
+.pill-row .instagram-pill:hover, .pill-row .gmaps-pill:hover { filter: brightness(1.15); }
+.pill-row .instagram-pill span, .pill-row .gmaps-pill span, .pill-row .whatsapp-pill span { white-space: nowrap; }
+.cinematic-viewer .pill-row a { min-height: 44px; }

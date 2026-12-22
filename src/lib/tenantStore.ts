@@ -42,6 +42,7 @@ export interface TenantProject {
     logoUrl: string;
     whatsapp: string;
     instagram: string;
+    googleMapsUrl?: string;
   };
   geoCorners: GeoCorners | null;
   plots: TenantPlot[];

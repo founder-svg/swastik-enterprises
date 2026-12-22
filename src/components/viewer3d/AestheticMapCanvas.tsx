@@ -29,6 +29,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
+import { Instagram } from 'lucide-react';
 import { Marker } from 'maplibre-gl';
 import {
   autoDetectArea,
@@ -96,6 +97,10 @@ type AestheticMapCanvasProps = {
   labelOverrides?: Record<string, string>;
   /** Project WhatsApp inquiry number (tenant Builder Admin setting); defaults to platform number. */
   whatsappNumber?: string;
+  /** Project Instagram handle or URL (tenant Builder Admin / platform setting); shows a floating Instagram button on the client map. */
+  instagram?: string;
+  /** Google Maps directions URL for this project (Admin/Builder setting); enables “Route via Google Maps”. */
+  googleMapsUrl?: string;
   /** Optional plot ID to lock/focus onto (used by Customer Portal). */
   focusPlotId?: string;
   /** Optional owned plot IDs highlighted with an emerald/gold accent. */
@@ -657,6 +662,8 @@ export default function AestheticMapCanvas({
   brandLogoUrl,
   labelOverrides = {},
   whatsappNumber,
+  instagram,
+  googleMapsUrl,
   focusPlotId,
   ownedPlotIds,
   embedded = false,
@@ -2213,12 +2220,35 @@ export default function AestheticMapCanvas({
           )}
           <a
             className="whatsapp-pill"
-            href={whatsappUrl(ctaMessage)}
+            href={whatsappNumber ? `https://wa.me/${whatsappNumber.replace(/\D/g, '').replace(/^0/, '91')}?text=${encodeURIComponent(ctaMessage)}` : whatsappUrl(ctaMessage)}
             target="_blank"
             rel="noreferrer"
           >
             <MessageCircle size={15} aria-hidden="true" />
             <span>{selectedPlot ? `Inquire plot ${selectedPlot.id}` : 'WhatsApp — Inquire'}</span>
+          </a>
+          {instagram && (
+            <a
+              className="instagram-pill"
+              href={instagram.startsWith('http') ? instagram : `https://instagram.com/${instagram.replace(/^@/, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Open project Instagram"
+              title="Instagram"
+            >
+              <Instagram size={15} aria-hidden="true" />
+              <span>Instagram</span>
+            </a>
+          )}
+          <a
+            className="gmaps-pill"
+            href={googleMapsUrl || mapUrl || `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Route to this project on Google Maps"
+          >
+            <MapPin size={15} aria-hidden="true" />
+            <span>Google Maps</span>
           </a>
         </div>
         <div className="pill-row">

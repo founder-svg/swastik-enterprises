@@ -24,6 +24,7 @@ type LayoutForm = {
   fileType: string;
   rera: string;
   notes: string;
+  googleMapsUrl: string;
   status: 'published' | 'draft';
   previewUrl?: string;
 };
@@ -42,6 +43,7 @@ const defaultFormFor = (project: AdminProject | undefined, meta?: LayoutMeta): L
   fileType: meta?.fileType ?? (project?.cadPreview ? 'SVG layout' : ''),
   rera: meta?.rera ?? '',
   notes: meta?.notes ?? project?.summary ?? '',
+  googleMapsUrl: meta?.googleMapsUrl ?? project?.mapUrl ?? '',
   status: meta?.status ?? (project?.cadPreview ? 'published' : 'draft'),
   previewUrl: meta?.previewUrl,
 });
@@ -122,6 +124,7 @@ export default function MapStudioPage() {
       fileType: form.fileType,
       rera: form.rera.trim(),
       notes: form.notes.trim(),
+      googleMapsUrl: form.googleMapsUrl.trim(),
       status: form.status,
       previewUrl: form.previewUrl,
     });
@@ -312,6 +315,18 @@ export default function MapStudioPage() {
                     placeholder="Road widths, phases, zoning notes, and anything the sales team should know about this layout."
                     rows={4}
                   />
+                </div>
+
+                <div className="a-field">
+                  <label htmlFor="layout-gmaps">Google Maps location link</label>
+                  <input
+                    id="layout-gmaps"
+                    className="a-control"
+                    value={form.googleMapsUrl}
+                    onChange={(event) => setForm((previous) => ({ ...previous, googleMapsUrl: event.target.value }))}
+                    placeholder="Paste Google Maps share link — visitors tap “Google Maps” on the client map to route here"
+                  />
+                  <p className="a-panel-sub" style={{ marginTop: 6 }}>Visitors on the public map get a Google Maps button that opens directions to this exact pin.</p>
                 </div>
 
                 <div className="a-form-actions">

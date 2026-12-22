@@ -253,6 +253,7 @@ export default function BuilderAdminPage() {
             <label className="tenant-field">City / Location<input value={draft.project.city} onChange={(e) => patchProject({ city: e.target.value })} /></label>
             <label className="tenant-field">WhatsApp Inquiry Number<input value={draft.project.whatsapp} onChange={(e) => patchProject({ whatsapp: e.target.value })} placeholder="10-digit mobile with WhatsApp" inputMode="tel" /></label>
             <label className="tenant-field">Instagram Handle / Link<input value={draft.project.instagram} onChange={(e) => patchProject({ instagram: e.target.value })} placeholder="@yourbuilder or instagram.com/…" /></label>
+            <label className="tenant-field">Google Maps Location Link<input value={draft.project.googleMapsUrl ?? ''} onChange={(e) => patchProject({ googleMapsUrl: e.target.value })} placeholder="Paste Google Maps share link — visitors tap “Google Maps” to route here" /></label>
             <label className="tenant-field">Builder Contact (for portal record)<input value={draft.builder.mobile} onChange={(e) => patchBuilder({ mobile: e.target.value })} /></label>
           </div>
           <label className="tenant-field">Project Summary (shown in viewer)<textarea rows={3} value={draft.project.summary} onChange={(e) => patchProject({ summary: e.target.value })} placeholder="One or two lines buyers see under your project name…" /></label>
