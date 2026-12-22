@@ -192,6 +192,7 @@ const buildMapStyle = (
   colorMode: ColorMode,
   blocks: DrawnBlock[] = [],
   labelOverrides: Record<string, string> = {},
+  dimensionOverrides: Record<string, import('../../lib/geoCalibration').PlotDimensions> = {},
 ): StyleSpecification => ({
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -209,7 +210,7 @@ const buildMapStyle = (
     },
     'plot-centroids': {
       type: 'geojson',
-      data: plotCentroidsFeatureCollection(normalizedPlots, labelOverrides) as never,
+      data: plotCentroidsFeatureCollection(normalizedPlots, labelOverrides, dimensionOverrides, areaUnit) as never,
     },
     'admin-blocks': {
       type: 'geojson',
@@ -386,14 +387,16 @@ const buildMapStyle = (
       type: 'symbol',
       source: 'plot-centroids',
       // Declutter: parcel labels only appear once parcels are large on screen.
+      // Two-line labels: plot number on line 1, client-entered length×breadth · area on line 2.
       minzoom: 16.2,
       layout: {
-        'text-field': ['coalesce', ['get', 'label'], ['get', 'id']],
+        'text-field': ['coalesce', ['get', 'labelWithDims'], ['get', 'label'], ['get', 'id']],
         'text-font': ['Noto Sans Regular'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 16.2, 9, 18, 11.5, 19.5, 14],
+        'text-line-height': 1.25,
         'text-allow-overlap': false,
         'text-ignore-placement': false,
-        'text-padding': 3,
+        'text-padding': 4,
       },
       paint: {
         'text-color': '#ffffff',
@@ -1095,7 +1098,7 @@ export default function AestheticMapCanvas({
     if (!mapNode.current || mapRef.current) return undefined;
     const map = new MapLibreMap({
       container: mapNode.current,
-      style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks, labelOverrides),
+      style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks, labelOverrides, dimensionOverrides),
       center,
       zoom: cadPreview ? 16.2 : 14.8,
       pitch: cadPreview ? 32 : 52,
@@ -1466,7 +1469,7 @@ export default function AestheticMapCanvas({
         plotsToFeatureCollection(displayPlotsWithDims, areaUnit, labelOverrides),
       );
       (map.getSource('plot-centroids') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
-        plotCentroidsFeatureCollection(displayPlotsWithDims, labelOverrides),
+        plotCentroidsFeatureCollection(displayPlotsWithDims, labelOverrides, dimensionOverrides, areaUnit),
       );
       (map.getSource('site-boundary') as { setData?: (d: unknown) => void } | undefined)?.setData?.(
         siteBoundaryFeature(displayCorners),
@@ -1481,7 +1484,7 @@ export default function AestheticMapCanvas({
     };
     if (map.isStyleLoaded()) applyWarp();
     else map.once('idle', applyWarp);
-  }, [displayPlotsWithDims, displayCorners, mapReady, areaUnit, cadSvgText, labelOverrides]);
+  }, [displayPlotsWithDims, displayCorners, mapReady, areaUnit, cadSvgText, labelOverrides, dimensionOverrides]);
 
   // Sync admin-drawn blocks (absolute [lng, lat] polygons, independent of the corner warp).
   useEffect(() => {

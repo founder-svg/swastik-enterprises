@@ -1,5 +1,10 @@
 import type { Coordinates } from '../../lib/autoDetectArea';
 import type { CadPreview } from '../../lib/clientProjects';
+import { fmtDimsLabel } from '../../lib/areaUnits';
+import {
+  effectiveDimensions,
+  type PlotDimensions as GeoPlotDimensions,
+} from '../../lib/geoCalibration';
 import {
   applyHomography,
   cornersToRing,
@@ -349,6 +354,15 @@ const summarizeDimensions = (edges: PlotEdge[]): string => {
   return `${secondary.toFixed(1)} × ${primary.toFixed(1)} m`;
 };
 
+const summarizeDimensionsFromEdges = (edges: PlotEdge[]): { lengthM: number; widthM: number } => {
+  const valid = edges.map((e) => e.lengthMeters).filter((n) => Number.isFinite(n) && n > 1);
+  const sorted = [...valid].sort((a, b) => b - a);
+  return {
+    lengthM: sorted[0] ?? 0,
+    widthM: sorted.find((n) => Math.abs(n - (sorted[0] ?? 0)) > 0.3) ?? sorted[1] ?? 0,
+  };
+};
+
 const deriveZoneFromPosition = (plot: SvgPlotData, viewBox: { x: number; y: number; w: number; h: number }): string => {
   const relY = (-plot.center[1] - viewBox.y) / Math.max(viewBox.h, 1);
   const relX = (plot.center[0] - viewBox.x) / Math.max(viewBox.w, 1);
@@ -462,23 +476,37 @@ export const buildNormalizedPlots = (
 export const plotCentroidsFeatureCollection = (
   plots: NormalizedPlot[],
   labelOverrides: Record<string, string> = {},
+  dimensionOverrides: Record<string, GeoPlotDimensions> = {},
+  areaUnit: AreaUnit = 'sqft',
 ) => ({
   type: 'FeatureCollection' as const,
-  features: plots.map((plot) => ({
-    type: 'Feature' as const,
-    id: plot.featureId,
-    properties: {
-      featureId: plot.featureId,
-      id: plot.id,
-      label: labelOverrides[plot.id] ?? plot.id,
-      status: plot.status,
-      zone: plot.zone,
-    },
-    geometry: {
-      type: 'Point' as const,
-      coordinates: visualLabelPoint(plot.ring, plot.center, plot.bounds),
-    },
-  })),
+  features: plots.map((plot) => {
+    const derived = summarizeDimensionsFromEdges(plot.edges);
+    const eff = effectiveDimensions(dimensionOverrides[plot.id], {
+      lengthM: derived.lengthM,
+      widthM: derived.widthM,
+      areaSqFt: plot.areaSqFt,
+    });
+    const dimsLabel = fmtDimsLabel(eff.lengthM, eff.breadthM, eff.areaSqFt, areaUnit);
+    const labelText = labelOverrides[plot.id] ?? plot.id;
+    return {
+      type: 'Feature' as const,
+      id: plot.featureId,
+      properties: {
+        featureId: plot.featureId,
+        id: plot.id,
+        label: labelText,
+        dimsLabel,
+        labelWithDims: dimsLabel ? `${labelText}\n${dimsLabel}` : labelText,
+        status: plot.status,
+        zone: plot.zone,
+      },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: visualLabelPoint(plot.ring, plot.center, plot.bounds),
+      },
+    };
+  }),
 });
 
 export const plotsToFeatureCollection = (

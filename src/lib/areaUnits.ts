@@ -64,6 +64,23 @@ export interface PlotDimensions {
   summary: string;
 }
 
+const fmtTrimNum = (n: number) => {
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : String(r).replace(/0$/, '');
+};
+
+/** Compact map-label segment, e.g. "12.5m×9m · 1,208 sq ft" (parts omitted when unknown). */
+export function fmtDimsLabel(lengthM: number, breadthM: number, areaSqFt: number, areaUnit: AreaUnitKey): string {
+  const parts: string[] = [];
+  const lenTxt = Number.isFinite(lengthM) && lengthM > 0 ? `${fmtTrimNum(lengthM)}m` : '';
+  const brTxt = Number.isFinite(breadthM) && breadthM > 0 ? `${fmtTrimNum(breadthM)}m` : '';
+  if (lenTxt && brTxt) parts.push(`${lenTxt}×${brTxt}`);
+  else if (lenTxt) parts.push(lenTxt);
+  else if (brTxt) parts.push(brTxt);
+  if (Number.isFinite(areaSqFt) && areaSqFt > 0) parts.push(formatAreaInUnit(areaSqFt, areaUnit));
+  return parts.join(' · ');
+}
+
 /** Longest/shortest edge pair from a plot's normalized ring (meters via GIS bounds is handled by caller passing edge lengths). */
 export function summarizeDimensions(edgeLengthsM: number[], areaSqFt: number): PlotDimensions {
   const valid = edgeLengthsM.filter((n) => Number.isFinite(n) && n > 1);

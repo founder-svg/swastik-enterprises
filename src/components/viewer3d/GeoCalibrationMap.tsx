@@ -270,8 +270,8 @@ export default function GeoCalibrationMap({
     [normalizedPlots, labelOverrides],
   );
   const labelGeoJson = useMemo(
-    () => plotCentroidsFeatureCollection(normalizedPlots, labelOverrides),
-    [normalizedPlots, labelOverrides],
+    () => plotCentroidsFeatureCollection(normalizedPlots, labelOverrides, dimensionOverrides, 'sqft'),
+    [normalizedPlots, labelOverrides, dimensionOverrides],
   );
   const boundaryGeoJson = useMemo(() => siteBoundaryFeature(corners), [corners]);
 
@@ -890,9 +890,10 @@ export default function GeoCalibrationMap({
           source: 'cal-labels',
           minzoom: 16,
           layout: {
-            'text-field': ['coalesce', ['get', 'label'], ['get', 'id']],
+            'text-field': ['coalesce', ['get', 'labelWithDims'], ['get', 'label'], ['get', 'id']],
             'text-font': ['Noto Sans Regular'],
             'text-size': ['interpolate', ['linear'], ['zoom'], 16, 9, 19.5, 13],
+            'text-line-height': 1.25,
             'text-allow-overlap': false,
             'text-ignore-placement': false,
           },

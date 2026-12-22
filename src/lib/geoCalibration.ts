@@ -38,6 +38,16 @@ export type PlotDimensions = {
   areaSqFt: number;
 };
 
+/** Resolve effective dimensions for a plot: admin override → derived edge summary. */
+export const effectiveDimensions = (
+  override: PlotDimensions | undefined,
+  derived: { lengthM: number; widthM: number; areaSqFt: number },
+): { lengthM: number; breadthM: number; areaSqFt: number } => ({
+  lengthM: override?.lengthM && override.lengthM > 0 ? override.lengthM : derived.lengthM,
+  breadthM: override?.breadthM && override.breadthM > 0 ? override.breadthM : derived.widthM,
+  areaSqFt: override?.areaSqFt && override.areaSqFt > 0 ? override.areaSqFt : derived.areaSqFt,
+});
+
 /** A freeform block polygon drawn by the Super Admin on the satellite map. */
 export type DrawnBlock = {
   id: string;
