@@ -317,12 +317,12 @@ function NotFoundPage() {
  * Client-facing hosts (apex, www) are unaffected.
  */
 const SUBDOMAIN_RULES: Array<{ host: string; home: string; allowed: (p: string) => boolean }> = [
-  { host: 'admin.swastiklands.online', home: '/admin', allowed: (p) => p === '/admin' || p.startsWith('/admin/') },
-  { host: 'superadmin.swastiklands.online', home: '/super-admin', allowed: (p) => p === '/super-admin' || p.startsWith('/super-admin/') },
+  { host: 'admin.swastiklands.online', home: '/admin', allowed: (p) => p === '/admin' || p.startsWith('/admin/') || p === '/login' || p === '/signup' || p === '/verify-otp' },
+  { host: 'superadmin.swastiklands.online', home: '/super-admin', allowed: (p) => p === '/super-admin' || p.startsWith('/super-admin/') || p === '/login' || p === '/signup' || p === '/verify-otp' },
   {
     host: 'create.swastiklands.online',
     home: '/onboard',
-    allowed: (p) => p === '/onboard' || p === '/create' || p.startsWith('/onboard/') || p.startsWith('/create/'),
+    allowed: (p) => p === '/onboard' || p === '/create' || p.startsWith('/onboard/') || p.startsWith('/create/') || p === '/login',
   },
 ];
 
