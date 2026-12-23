@@ -29,7 +29,13 @@ function RequireAuth({ children }: { children: JSX.Element }) {
   if (effectiveRole === 'admin' || effectiveRole === 'super_admin' || isAuthed()) {
     return children;
   }
-  return <Navigate to="/admin/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+  const loginPath = location.pathname.startsWith('/admin') ? '/admin/login' : '/login';
+  return <Navigate to={loginPath} replace state={{ from: `${location.pathname}${location.search}` }} />;
+}
+
+function AdminFallback() {
+  const location = useLocation();
+  return <Navigate to={location.pathname.startsWith('/admin') ? '/admin' : '/'} replace />;
 }
 
 export default function AdminApp() {
@@ -38,6 +44,7 @@ export default function AdminApp() {
       <ImpersonationBanner />
       <Routes>
         <Route path="login" element={<LoginPage />} />
+        <Route path="admin/login" element={<LoginPage />} />
         <Route
           path="/*"
           element={
@@ -56,7 +63,7 @@ export default function AdminApp() {
           <Route path="map-studio/:projectId" element={<AdminCoPilotMapPage />} />
           <Route path="media" element={<MediaStudioPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/admin" replace />} />
+          <Route path="*" element={<AdminFallback />} />
         </Route>
       </Routes>
     </>
