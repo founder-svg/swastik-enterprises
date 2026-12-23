@@ -78,3 +78,27 @@
 @media (max-width: 420px) {
   .app-nav a { min-height: 44px; display: inline-flex; align-items: center; }
 }
+
+/* --- Overflow hardening: main website never spills horizontally --- */
+html, body { overflow-x: clip; }
+.app-shell img, .app-shell input, .app-shell select, .app-shell textarea { max-width: 100%; }
+.app-shell input, .app-shell select, .app-shell textarea { min-width: 0; }
+.app-shell .app-header-inner { flex-wrap: wrap; }
+.app-shell .app-nav { flex-wrap: wrap; }
+.app-shell .app-logo { min-width: 0; }
+.app-shell h1, .app-shell h2, .app-shell h3 { overflow-wrap: break-word; }
+.app-shell .hero-v2, .app-shell .hero-v2-copy, .app-shell .home-section { min-width: 0; }
+.app-shell .hero-v2-map { max-width: 100%; }
+.app-shell .project-list { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.app-shell .feature-matrix { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.app-shell .viewer-body { min-width: 0; }
+.app-shell .plot-sidebar, .app-shell .plot-inspector { min-width: 0; }
+.app-shell .search-box input { min-width: 0; }
+@media (max-width: 900px) {
+  .app-shell .app-header-inner { gap: 14px; }
+  .app-shell .hero-v2 h1 { font-size: clamp(40px, 10vw, 64px); }
+}
+@media (max-width: 680px) {
+  .app-shell .hero-v2 h1 { font-size: clamp(36px, 11vw, 55px); }
+  .app-shell .app-nav a { overflow-wrap: anywhere; }
+}

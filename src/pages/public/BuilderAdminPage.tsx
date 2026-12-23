@@ -344,7 +344,7 @@ export default function BuilderAdminPage() {
         <section className="tenant-card tenant-section">
           <h2>Zones &amp; Categories</h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Zone name — e.g. 2BHK, Villa, Commercial" aria-label="New zone name" style={{ background: '#020617', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 9, color: '#fff', padding: '8px 10px', fontSize: 13, minWidth: 220 }} />
+            <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Zone name — e.g. 2BHK, Villa, Commercial" aria-label="New zone name" style={{ background: '#020617', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 9, color: '#fff', padding: '8px 10px', fontSize: 13, flex: '1 1 220px', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }} />
             <input type="color" value={zoneColor} onChange={(e) => setZoneColor(e.target.value)} aria-label="Zone colour" style={{ width: 42, height: 36, padding: 0, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 9, background: '#020617', cursor: 'pointer' }} />
             <button
               type="button"

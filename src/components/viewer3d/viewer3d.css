@@ -2048,3 +2048,28 @@
   .plot-dims-grid { grid-template-columns: 1fr 1fr; }
   .pill-row button, .pill-row a { font-size: 11.5px; padding: 10px 11px; }
 }
+
+/* --- Overflow hardening: viewer panels/fields never spill --- */
+.cinematic-viewer .plot-inspector-card { width: min(312px, calc(100vw - 24px)); box-sizing: border-box; }
+.cinematic-viewer .glass-panel { width: min(326px, calc(100vw - 24px)); box-sizing: border-box; }
+.cinematic-viewer .viewer-brand-hud { max-width: calc(100vw - 24px); box-sizing: border-box; }
+.cinematic-viewer .viewer-brand-hud > div { min-width: 0; }
+.cinematic-viewer .viewer-legend-dock { max-width: min(260px, calc(100vw - 24px)); box-sizing: border-box; }
+.cinematic-viewer .present-caption { max-width: calc(100vw - 24px); box-sizing: border-box; }
+.cinematic-viewer .poi-panel { max-width: calc(100vw - 24px); box-sizing: border-box; }
+.cinematic-viewer .plot-inspector-card input,
+.cinematic-viewer .plot-inspector-card select,
+.cinematic-viewer .plot-inspector-card textarea,
+.cinematic-viewer .glass-panel input,
+.cinematic-viewer .glass-panel select,
+.cinematic-viewer .glass-panel textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.cinematic-viewer .plot-dims-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cinematic-viewer .plot-dims-grid > * { min-width: 0; }
+.cinematic-viewer .unit-switch { flex-wrap: wrap; }
+.cinematic-viewer .unit-switch button { min-width: 0; flex: 1 1 auto; }
+.cinematic-viewer .pill-row { max-width: 100%; }
+.cinematic-viewer .pill-row button, .cinematic-viewer .pill-row a { min-width: 0; }
+@media (max-width: 1040px) {
+  .cinematic-viewer .plot-inspector-card { width: min(304px, calc(100vw - 160px)); }
+  .cinematic-viewer .viewer-legend-dock { max-width: calc(100vw - 20px); }
+}

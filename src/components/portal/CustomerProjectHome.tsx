@@ -230,7 +230,7 @@ export default function CustomerProjectHome({ companySlug, onSelectProjectSlug }
             </div>
             <select
               className="portal-select"
-              style={{ width: 'auto', minWidth: 165, fontSize: 12 }}
+              style={{ width: 'auto', minWidth: 0, maxWidth: 'min(220px, 100%)', fontSize: 12 }}
               value={companySlug}
               onChange={(e) => onSelectProjectSlug?.(e.target.value)}
               aria-label="Switch project"
@@ -327,7 +327,7 @@ export default function CustomerProjectHome({ companySlug, onSelectProjectSlug }
             </h3>
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: 220 }}>
+            <div style={{ position: 'relative', width: 'min(220px, 100%)', flex: '1 1 180px', minWidth: 0 }}>
               <Search size={14} style={{ position: 'absolute', left: 10, top: 11, color: '#94a3b8' }} />
               <input
                 type="search"

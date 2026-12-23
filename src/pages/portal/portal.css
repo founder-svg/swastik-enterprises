@@ -910,3 +910,14 @@
   }
 }
 
+
+/* --- Overflow hardening: customer portal fields/panels never spill --- */
+.portal-shell > * { min-width: 0; }
+.portal-shell input, .portal-shell select, .portal-shell textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.portal-shell .portal-main, .portal-shell main { min-width: 0; max-width: 100%; }
+.portal-shell table { max-width: 100%; }
+.portal-shell [class*="table"] { max-width: 100%; overflow-x: auto; }
+@media (max-width: 900px) {
+  .portal-shell { grid-template-columns: minmax(0, 1fr); }
+  .portal-sidebar { position: relative; height: auto; max-height: 42dvh; }
+}

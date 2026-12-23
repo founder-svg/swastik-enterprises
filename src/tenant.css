@@ -154,3 +154,31 @@
   .tenant-statgrid { grid-template-columns: repeat(2, 1fr); }
   .tenant-badge { white-space: nowrap; }
 }
+
+/* --- Overflow hardening: fields never spill (builder/superadmin/create) --- */
+.tenant-main, .tenant-card, .tenant-section, .tenant-hero { min-width: 0; max-width: 100%; }
+.tenant-topbar { flex-wrap: wrap; gap: 10px 16px; }
+.tenant-topbar-links { flex-wrap: wrap; gap: 10px 16px; min-width: 0; }
+.tenant-formgrid { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.tenant-formgrid > *, .tenant-field { min-width: 0; }
+.tenant-coord { flex-wrap: wrap; min-width: 0; }
+.tenant-coord input { flex: 1 1 110px; width: auto; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.tenant-search { min-width: 0; }
+.tenant-search input { min-width: 0; }
+.tenant-tablewrap { max-width: 100%; }
+.tenant-table { min-width: 640px; }
+.tenant-table input, .tenant-table select { width: 100%; min-width: 0; max-width: 160px; box-sizing: border-box; }
+.tenant-table input[type='number'] { width: 100%; }
+.tenant-linkcard, .tenant-pin-lock, .tenant-pin-lock form { max-width: 100%; box-sizing: border-box; }
+.tenant-pin-input { width: 100%; box-sizing: border-box; }
+.tenant-steps li { min-width: 0; }
+.tenant-steps li > div, .tenant-steps li small { overflow-wrap: anywhere; }
+.company-branding { flex-wrap: wrap; min-width: 0; }
+.company-branding-text { min-width: 0; overflow-wrap: anywhere; }
+.tenant-gallery-actions button { min-width: 0; }
+.tenant-footer-links { flex-wrap: wrap; }
+.tenant-dropzone strong, .tenant-dropzone span { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .tenant-coord input { flex-basis: 100px; }
+  .tenant-table { min-width: 600px; }
+}

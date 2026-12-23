@@ -266,3 +266,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Overflow hardening: project tiles & file grids --- */
+.project-tile, .tile-copy { min-width: 0; }
+.tile-copy h3, .tile-copy p, .tile-copy span, .tile-copy small { overflow-wrap: anywhere; }
+.client-files-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.tile-surroundings p span { white-space: normal; }
+.tile-surroundings p { min-width: 0; }
+@media (max-width: 680px) {
+  .client-files-grid { grid-template-columns: minmax(0, 1fr); }
+}

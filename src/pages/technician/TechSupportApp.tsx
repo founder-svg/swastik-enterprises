@@ -200,7 +200,7 @@ export default function TechSupportApp() {
                   ))}
                   <select
                     className="portal-select"
-                    style={{ width: 190, padding: '6px 10px', fontSize: 12 }}
+                    style={{ width: 'min(190px, 100%)', maxWidth: '100%', padding: '6px 10px', fontSize: 12, boxSizing: 'border-box' }}
                     value={companyFilter}
                     onChange={(e) => setCompanyFilter(e.target.value)}
                   >

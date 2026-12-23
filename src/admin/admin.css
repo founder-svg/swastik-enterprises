@@ -1166,3 +1166,45 @@ select.a-control option, select.a-select option { background: #101418; color: #e
   .geo-cal-btnrow .a-btn { min-height: 44px; }
   .geo-drawbtn, .geo-drawswatch { min-height: 40px; }
 }
+
+/* --- Overflow hardening: fields & panels never spill (all panels) --- */
+.admin-root input, .admin-root select, .admin-root textarea { max-width: 100%; }
+.admin-root .a-topbar { flex-wrap: wrap; height: auto; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
+.admin-root .a-topbar-left { min-width: 0; flex: 1 1 auto; }
+.admin-root .a-topbar-right { flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+.admin-root .a-search { min-width: 0; flex: 0 1 300px; }
+.admin-root .a-search input { min-width: 0; }
+.admin-root .a-page-title { overflow: hidden; text-overflow: ellipsis; }
+.admin-root .a-breadcrumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.admin-root .a-content, .admin-root .a-panel, .admin-root .a-panel-body, .admin-root .a-panel-head { min-width: 0; max-width: 100%; }
+.admin-root .a-table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.admin-root .a-table td { white-space: normal; overflow-wrap: anywhere; }
+.admin-root .a-table input, .admin-root .a-table select { width: 100%; min-width: 0; max-width: 150px; box-sizing: border-box; }
+.admin-root .a-table .a-select { width: 100%; }
+.admin-root .a-dims-input { width: 100%; max-width: 110px; min-width: 0; box-sizing: border-box; }
+.admin-root .a-form-grid > *, .admin-root .a-field { min-width: 0; }
+.admin-root .a-field input, .admin-root .a-field select, .admin-root .a-field textarea,
+.admin-root .a-form-grid input, .admin-root .a-form-grid select, .admin-root .a-form-grid textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.admin-root .a-project-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.admin-root .a-project-card, .admin-root .a-project-name, .admin-root .a-project-loc { min-width: 0; overflow-wrap: anywhere; }
+.admin-root .a-btn { max-width: 100%; }
+.admin-root .geo-block-popup { box-sizing: border-box; }
+.admin-root .geo-block-popup-dimrow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-root .geo-block-popup-dimrow label, .admin-root .geo-block-popup-dimrow input { min-width: 0; }
+.admin-root .geo-cal-block-name input { min-width: 0; width: 100%; box-sizing: border-box; }
+.admin-root .geo-cal-rot-slider { min-width: 0; }
+@media (max-width: 1280px) {
+  .admin-root .a-sidebar { width: 228px; min-width: 228px; }
+  .admin-root .a-search { flex-basis: 220px; }
+}
+@media (max-width: 900px) {
+  .admin-root .a-topbar { padding: 10px 16px; }
+  .admin-root .a-page-title { font-size: 19px; white-space: normal; }
+  .admin-root .a-search { flex: 1 1 100%; }
+  .admin-root .a-topbar-right { flex: 1 1 100%; }
+}
+@media (max-width: 640px) {
+  .admin-root .a-content { padding: 16px; }
+  .admin-root .a-table { min-width: 620px; }
+  .admin-root .geo-block-popup-dimrow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
