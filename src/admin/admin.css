@@ -1134,3 +1134,35 @@ select.a-control option, select.a-select option { background: #101418; color: #e
 .geo-block-popup-dimrow input:focus { border-color: #f59e0b; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }
 .a-dims-input { width: 92px; background: #101418 !important; border: 1px solid #2c3540 !important; color: #eef2f6 !important; -webkit-text-fill-color: #eef2f6 !important; border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 600; }
 .a-dims-input:focus { border-color: #f59e0b !important; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }
+
+/* --- Smartphone interface (<=900px): desktop untouched --- */
+@media (max-width: 900px) {
+  .a-topbar-left { flex: 1 1 100%; min-width: 0; }
+  .a-topbar-right { flex: 1 1 100%; flex-wrap: wrap; }
+  .a-topbar-right .a-btn, .a-topbar-right .a-btn-sm { min-height: 44px; }
+  .a-search { order: 3; flex: 1 1 100%; }
+  .a-filter-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .a-filter-tabs::-webkit-scrollbar { display: none; }
+  .a-filter-tab { flex: 0 0 auto; min-height: 42px; }
+  .a-table th, .a-table td { padding: 10px 10px; }
+  .a-table input, .a-table select, .a-dims-input { min-height: 42px; font-size: 16px; }
+  .a-toolbar, .a-panel-toolbar { flex-wrap: wrap; }
+  .a-panel-head { flex-wrap: wrap; }
+  .geo-cal-map { height: min(52dvh, 460px); min-height: 300px; }
+  .geo-drawbar { top: 8px; left: 8px; right: 8px; }
+  .geo-cal-marker { width: 42px; height: 42px; }
+  .geo-cal-move, .geo-cal-rotate-handle { width: 48px; height: 48px; }
+  .geo-block-popup { max-width: calc(100vw - 28px); }
+  .geo-block-popup .a-btn { min-height: 44px; }
+  .geo-block-popup-dimrow input { font-size: 16px; min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .a-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .a-stat { padding: 14px; }
+  .a-stat-value { font-size: 22px; }
+  .a-detail-actions .a-btn { flex: 1 1 auto; justify-content: center; }
+  .a-form-actions .a-btn { min-height: 48px; }
+  .geo-cal-rotate .a-btn { min-height: 44px; }
+  .geo-cal-btnrow .a-btn { min-height: 44px; }
+  .geo-drawbtn, .geo-drawswatch { min-height: 40px; }
+}

@@ -60,3 +60,21 @@
 @media (max-width: 680px) {
   .not-found-page { padding: 52px 20px 70px; }
 }
+
+/* --- Smartphone interface (<=720px): desktop untouched --- */
+@media (max-width: 720px) {
+  .app-header-inner { padding: 12px 14px; gap: 12px; }
+  .hero-v2 { padding: 26px 16px 34px; gap: 22px; }
+  .hero-v2-copy h1 { font-size: clamp(34px, 10vw, 48px); }
+  .hero-v2-actions { flex-direction: column; align-items: stretch; }
+  .hero-v2-actions .primary-button, .hero-v2-actions .secondary-button { justify-content: center; min-height: 50px; }
+  .home-pricing-grid, .plans-grid { grid-template-columns: 1fr; }
+  .project-tile .tile-copy { padding: 16px; }
+  .closing-cta { padding: 34px 20px; margin: 0 12px 28px; }
+  .app-footer { padding: 30px 18px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 18px; }
+  .footer-links { flex-wrap: wrap; }
+  .footer-links a { min-height: 40px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 420px) {
+  .app-nav a { min-height: 44px; display: inline-flex; align-items: center; }
+}

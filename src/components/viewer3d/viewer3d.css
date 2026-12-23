@@ -1960,3 +1960,91 @@
 .pill-row .instagram-pill:hover, .pill-row .gmaps-pill:hover { filter: brightness(1.15); }
 .pill-row .instagram-pill span, .pill-row .gmaps-pill span, .pill-row .whatsapp-pill span { white-space: nowrap; }
 .cinematic-viewer .pill-row a { min-height: 44px; }
+
+/* ========================================================================
+   SMARTPHONE INTERFACE (<=720px) — desktop untouched. Phone-first layout:
+   bottom-anchored controls, 44px+ touch targets, bottom-sheet inspector,
+   horizontally scrollable action rail, safe-area aware, no clipped pills.
+   ======================================================================== */
+@media (max-width: 720px) {
+  .cinematic-viewer { -webkit-tap-highlight-color: transparent; }
+
+  /* Brand HUD: compact single row, never clipped */
+  .viewer-brand-hud { max-width: calc(100vw - 76px); }
+  .viewer-brand-hud strong { max-width: 150px; }
+
+  /* Right tool rail becomes a horizontal, thumb-friendly strip under the HUD */
+  .viewer-action-stack {
+    top: auto; bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+    right: 10px; left: auto;
+    flex-direction: row; flex-wrap: nowrap;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto; scrollbar-width: none;
+    padding: 4px; border-radius: 16px;
+    background: rgba(23,23,25,0.82); border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .viewer-action-stack::-webkit-scrollbar { display: none; }
+  .viewer-action-stack button,
+  .viewer-action-stack a {
+    width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 auto;
+    border-radius: 12px;
+  }
+
+  /* Bottom pill cluster: full-width, safe-area padded, 44px pills, WhatsApp dominant */
+  .bottom-pill-cluster {
+    left: 0; right: 0; bottom: 0;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-radius: 18px 18px 0 0;
+    background: rgba(15,17,20,0.88);
+    border-top: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  }
+  .pill-row { gap: 7px; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .pill-row button,
+  .pill-row a {
+    min-height: 44px; padding: 10px 13px; font-size: 12px; border-radius: 12px; flex: 0 0 auto;
+  }
+  .pill-row .whatsapp-pill { flex: 1 1 auto; justify-content: center; font-size: 13px; }
+  .pill-row .instagram-pill, .pill-row .gmaps-pill { flex: 0 0 auto; }
+
+  /* Inspector = true bottom sheet (scrollable, sheet grip, sticky CTAs) */
+  .plot-inspector-card {
+    max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -18px 50px rgba(0,0,0,0.55);
+  }
+  .plot-inspector-card .inspector-title-row h2 { font-size: 24px; }
+  .inspector-whatsapp-btn { min-height: 48px; font-size: 14px; }
+  .inspector-icon-btn { width: 44px; height: 44px; min-width: 44px; }
+  .inspector-stepper button { width: 36px; height: 36px; }
+  .inspector-close-btn { width: 40px; height: 40px; }
+  .unit-switch button { min-height: 38px; padding: 8px 10px; }
+
+  /* Panels become bottom sheets too */
+  .glass-panel { max-height: 68dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+  /* Legend docks above bottom bar, compact */
+  .viewer-legend-dock {
+    top: auto; bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+    left: 10px; max-width: calc(100vw - 20px);
+  }
+
+  /* Compass stays left, under HUD, 44px target */
+  .compass-rose { width: 44px; height: 44px; top: 60px; }
+
+  /* Touch: no hover-only affordances on phones */
+  .plot-hover-tooltip { display: none !important; }
+  .live-poi { min-width: 44px; min-height: 44px; }
+  .poi-panel { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+
+  /* Map labels slightly smaller on phones to reduce clutter */
+  .present-caption { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 420px) {
+  .viewer-brand-hud img { width: 92px; height: 23px; }
+  .viewer-brand-hud strong { max-width: 118px; }
+  .plot-dims-grid { grid-template-columns: 1fr 1fr; }
+  .pill-row button, .pill-row a { font-size: 11.5px; padding: 10px 11px; }
+}

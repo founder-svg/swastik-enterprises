@@ -129,3 +129,28 @@
 .company-branding-eyebrow { font-size: 9.5px !important; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: #f59e0b !important; }
 .company-branding-contact a { color: #fbbf24; text-decoration: none; font-weight: 600; }
 .company-branding-contact a:hover { text-decoration: underline; }
+
+/* --- Smartphone interface (<=900px): desktop untouched --- */
+@media (max-width: 900px) {
+  .tenant-main { padding: 16px 12px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .tenant-card { padding: 16px; border-radius: 16px; }
+  .tenant-steps { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tenant-steps li { padding: 9px 6px; justify-content: center; }
+  .tenant-dropzone { padding: 22px 14px; }
+  .tenant-searchrow { flex-direction: column; align-items: stretch; }
+  .tenant-searchrow .a-btn { min-height: 46px; justify-content: center; }
+  .tenant-coord { justify-content: space-between; }
+  .tenant-coord input { flex: 1; min-height: 44px; }
+  .tenant-actions { flex-direction: column; }
+  .tenant-actions .a-btn { width: 100%; justify-content: center; min-height: 48px; }
+  .tenant-linkcard { flex-direction: column; align-items: stretch; }
+  .tenant-table input, .tenant-table select { min-height: 42px; }
+  .tenant-pin-input { min-height: 56px; }
+  .tenant-footer { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 640px) {
+  .tenant-hero h1 { font-size: 26px; }
+  .tenant-formgrid { grid-template-columns: 1fr; }
+  .tenant-statgrid { grid-template-columns: repeat(2, 1fr); }
+  .tenant-badge { white-space: nowrap; }
+}
