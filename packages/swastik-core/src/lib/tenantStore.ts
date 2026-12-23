@@ -1,5 +1,6 @@
 import type { Coordinates } from './autoDetectArea';
 import type { DrawnBlock, GeoCorners } from './geoCalibration';
+import { apiUrl } from './apiBase';
 import { isValidCorners } from './geoCalibration';
 
 export type TenantPlotStatus = 'Available' | 'Hold' | 'Reserved' | 'Sold';
@@ -143,7 +144,7 @@ export function saveLocalLead(lead: BuilderLead) {
 
 export async function fetchCloudTenant(slug: string): Promise<TenantProject | undefined> {
   try {
-    const res = await fetch(`/api/tenant-projects?slug=${encodeURIComponent(slug)}`);
+    const res = await fetch(apiUrl(`/api/tenant-projects?slug=${encodeURIComponent(slug)}`));
     if (!res.ok || !isJsonResponse(res)) return undefined;
     const data = (await res.json()) as TenantProject;
     if (!data || typeof data !== 'object' || !data.slug) return undefined;
@@ -157,7 +158,7 @@ export async function saveCloudTenant(
   project: TenantProject,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const res = await fetch(`/api/tenant-projects?slug=${encodeURIComponent(project.slug)}`, {
+    const res = await fetch(apiUrl(`/api/tenant-projects?slug=${encodeURIComponent(project.slug)}`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(project),
@@ -175,7 +176,7 @@ export async function saveCloudTenant(
 
 export async function verifyTenantPinCloud(slug: string, pin: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/tenant-projects?slug=${encodeURIComponent(slug)}&action=verify-pin`, {
+    const res = await fetch(apiUrl(`/api/tenant-projects?slug=${encodeURIComponent(slug)}&action=verify-pin`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pin }),
@@ -190,7 +191,7 @@ export async function verifyTenantPinCloud(slug: string, pin: string): Promise<b
 
 export async function saveCloudLead(lead: BuilderLead): Promise<{ ok: boolean; error?: string }> {
   try {
-    const res = await fetch('/api/tenant-leads', {
+    const res = await fetch(apiUrl('/api/tenant-leads'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(lead),
@@ -220,7 +221,7 @@ export interface TenantSummary {
 
 export async function listCloudTenants(): Promise<TenantSummary[]> {
   try {
-    const res = await fetch('/api/tenant-projects');
+    const res = await fetch(apiUrl('/api/tenant-projects'));
     if (!res.ok || !isJsonResponse(res)) return [];
     const body = (await res.json()) as { projects?: TenantSummary[] };
     return Array.isArray(body.projects) ? body.projects : [];
@@ -231,7 +232,7 @@ export async function listCloudTenants(): Promise<TenantSummary[]> {
 
 export async function listCloudLeads(): Promise<BuilderLead[]> {
   try {
-    const res = await fetch('/api/tenant-leads');
+    const res = await fetch(apiUrl('/api/tenant-leads'));
     if (!res.ok || !isJsonResponse(res)) return [];
     const body = (await res.json()) as { leads?: BuilderLead[] };
     return Array.isArray(body.leads) ? body.leads : [];

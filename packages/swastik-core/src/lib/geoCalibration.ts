@@ -15,6 +15,7 @@
 
 import type { Coordinates } from './autoDetectArea';
 import { supabaseClient } from './supabaseClient';
+import { apiUrl } from './apiBase';
 
 export type GeoCorners = [Coordinates, Coordinates, Coordinates, Coordinates]; // TL, TR, BR, BL
 
@@ -312,7 +313,7 @@ async function netlifySaveCalibration(
   dimensionOverrides?: Record<string, PlotDimensions>,
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const attempt = async (pin: string | null) => {
-    const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`, {
+    const res = await fetch(apiUrl(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`), {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -354,7 +355,7 @@ async function netlifySaveCalibration(
 
 async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibration | undefined> {
   try {
-    const res = await fetch(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`);
+    const res = await fetch(apiUrl(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`));
     if (!res.ok) return undefined;
     if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
     const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown; hiddenPlotIds?: unknown; labelOverrides?: unknown; dimensionOverrides?: unknown };
