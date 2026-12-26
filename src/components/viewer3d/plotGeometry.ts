@@ -74,10 +74,10 @@ export type AreaHistogramBin = {
 export const STATUS_ORDER: PlotStatus[] = ['Available', 'Hold', 'Reserved', 'Sold'];
 
 export const STATUS_COLORS: Record<PlotStatus, { fill: string; border: string; badgeBg: string; badgeText: string }> = {
-  Available: { fill: '#22c55e', border: '#86efac', badgeBg: '#14532d', badgeText: '#bbf7d0' },
-  Hold: { fill: '#f59e0b', border: '#fcd34d', badgeBg: '#78350f', badgeText: '#fde68a' },
-  Reserved: { fill: '#3b82f6', border: '#93c5fd', badgeBg: '#1e3a8a', badgeText: '#bfdbfe' },
-  Sold: { fill: '#ef4444', border: '#fca5a5', badgeBg: '#7f1d1d', badgeText: '#fecaca' },
+  Available: { fill: '#1e88e5', border: '#64b5f6', badgeBg: '#12325b', badgeText: '#dbeafe' },
+  Hold: { fill: '#f9a825', border: '#fdd835', badgeBg: '#573f00', badgeText: '#fde68a' },
+  Reserved: { fill: '#9b7bd4', border: '#c4b5fd', badgeBg: '#35275a', badgeText: '#ede9fe' },
+  Sold: { fill: '#e53935', border: '#ef9a9a', badgeBg: '#5c1512', badgeText: '#fecaca' },
 };
 
 export const ZONE_PALETTE: Record<string, string> = {

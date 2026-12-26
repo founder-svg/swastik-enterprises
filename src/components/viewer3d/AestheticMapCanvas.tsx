@@ -8,18 +8,18 @@ import {
   StyleSpecification,
 } from 'maplibre-gl';
 import {
-  Compass,
+  BookOpen,
   Crosshair,
-  Download,
   ExternalLink,
   Eye,
   FileText,
-  Gauge,
   Home,
+  Image as ImageIcon,
+  Info,
   LocateFixed,
   MapPin,
-  Maximize2,
   MessageCircle,
+  Navigation,
   Play,
   RotateCcw,
   Ruler,
@@ -113,7 +113,7 @@ type AestheticMapCanvasProps = {
 
 type MarkerPosition = { place: NearbyPlace; left: number; top: number; underHud?: boolean };
 type HoverPreview = { plot: NormalizedPlot; x: number; y: number };
-type ActivePanel = 'search' | 'filters' | 'info' | 'layers' | 'gallery' | 'documents' | null;
+type ActivePanel = 'filters' | 'info' | 'layers' | 'gallery' | 'documents' | null;
 
 const DEFAULT_CENTER: Coordinates = [69.634778, 23.254746];
 const EMPTY_PLACES: NearbyPlace[] = [];
@@ -715,6 +715,7 @@ export default function AestheticMapCanvas({
   const [selectedPlace, setSelectedPlace] = useState<NearbyPlace | null>(null);
   const [panel, setPanel] = useState<ActivePanel>(null);
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [bearing, setBearing] = useState(0);
@@ -1584,6 +1585,11 @@ export default function AestheticMapCanvas({
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
 
       if (event.key === 'Escape') {
+        if (inInput) {
+          (target as HTMLElement).blur();
+          setSearchOpen(false);
+          return;
+        }
         if (presentingRef.current) {
           presentingRef.current = false;
           setPresenting(false);
@@ -1781,12 +1787,40 @@ export default function AestheticMapCanvas({
 
   const userPoint = userLocation && mapRef.current ? mapRef.current.project(userLocation) : null;
   const availableCount = statusCounts.Available;
+  const statusModeOn = colorMode === 'status';
+  const modalPanel = panel === 'info' || panel === 'gallery' || panel === 'documents' || panel === 'layers';
   const ctaMessage = selectedPlot
     ? `Hi, I am interested in Plot ${selectedPlot.id} (${selectedPlot.status}, ${formatArea(selectedPlot, areaUnit)}) at ${projectName}.`
     : `I want to inquire about ${projectName}.`;
+  const whatsappHref = whatsappNumber
+    ? `https://wa.me/${whatsappNumber.replace(/\D/g, '').replace(/^0/, '91')}?text=${encodeURIComponent(ctaMessage)}`
+    : whatsappUrl(ctaMessage);
+  const instagramHref = instagram
+    ? instagram.startsWith('http')
+      ? instagram
+      : `https://instagram.com/${instagram.replace(/^@/, '')}`
+    : null;
+  const mapsHref =
+    googleMapsUrl || mapUrl || `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`;
+  const toggleStatusMode = () => {
+    if (statusModeOn) {
+      setColorMode('layout');
+    } else {
+      setColorMode('status');
+      setShowLegend(true);
+    }
+  };
+  const pickSearchPlot = (plot: NormalizedPlot) => {
+    selectPlot(plot, true);
+    setSearch('');
+    setSearchOpen(false);
+  };
 
   return (
-    <main className="cinematic-viewer" onPointerDownCapture={handleMapPointerDown}>
+    <main
+      className={`cinematic-viewer${embedded ? ' is-embedded' : ''}`}
+      onPointerDownCapture={handleMapPointerDown}
+    >
       <div
         ref={mapNode}
         className="maplibre-canvas"
@@ -1819,43 +1853,52 @@ export default function AestheticMapCanvas({
         </div>
       )}
 
-      {/* Top-Left Brand HUD */}
-      <section className="viewer-brand-hud" aria-label="Project overview">
-        <img
-          src={brandLogoUrl || `${import.meta.env.BASE_URL}logo-full-hd.svg`}
-          alt="Shreeji Estate by Swastik Enterprises"
-        />
-        <div>
-          <strong>{projectName}</strong>
-          <span>{locationLabel ?? area?.displayName ?? 'Detecting project area…'}</span>
-          <small>
-            {normalizedPlots.length > 0
-              ? `${normalizedPlots.length} parcels · ${availableCount} available`
-              : cadPreview
-                ? 'Indicative CAD overlay · commercial layout'
-                : 'Interactive site context'}
-          </small>
-        </div>
+      {/* Top-Left Brand (reference: plain bold title + quiet subline) */}
+      <section className="viewer-brand" aria-label="Project overview">
+        <strong>{projectName}</strong>
+        <span>
+          {locationLabel ?? area?.displayName ?? 'Detecting project area…'}
+          {normalizedPlots.length > 0
+            ? ` · ${normalizedPlots.length} plots · ${availableCount} available`
+            : cadPreview
+              ? ' · CAD commercial layout'
+              : ''}
+        </span>
       </section>
 
-      {/* Interactive Compass North Reset */}
+      {/* Compass widget — top-left below brand, rotates with bearing */}
       <button
         type="button"
-        className="compass-rose"
-        style={{ transform: `rotate(${-bearing}deg)` }}
+        className="viewer-compass"
         onClick={resetNorth}
         aria-label="Reset map orientation to North"
-        title="Reset to North"
+        title="Reset North"
       >
-        <Compass size={42} aria-hidden="true" />
-        <span>N</span>
+        <span className="viewer-compass-dial" style={{ transform: `rotate(${-bearing}deg)` }}>
+          <span className="vc-cardinal vc-n">N</span>
+          <span className="vc-cardinal vc-e">E</span>
+          <span className="vc-cardinal vc-s">S</span>
+          <span className="vc-cardinal vc-w">W</span>
+          <span className="vc-needle">
+            <i className="vc-needle-n" />
+            <i className="vc-needle-s" />
+            <i className="vc-pivot" />
+          </span>
+        </span>
       </button>
 
-      {/* Top-Right Brand Mark */}
-      <section className="viewer-brand-badge" aria-hidden="true">
-        <span>SE</span>
-        <small>ESTATE</small>
-      </section>
+      {/* Top-Right circular brand / website button */}
+      <div className="viewer-top-right">
+        <Link
+          to="/"
+          className="viewer-top-btn"
+          aria-label="Swastik Enterprises main website"
+          title="Swastik Enterprises"
+        >
+          <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" />
+          <span className="viewer-top-tooltip">Swastik Enterprises</span>
+        </Link>
+      </div>
 
       {canCalibrate && (
         <button
@@ -1869,99 +1912,129 @@ export default function AestheticMapCanvas({
         </button>
       )}
 
-      {/* Right-Edge Tool Stack */}
+      {/* Right-Edge Circular Tool Stack (reference: pairs of round buttons) */}
       <nav className="viewer-action-stack" aria-label="Map actions">
-        <Link
-          to="/"
-          aria-label="Back to Swastik Enterprises website"
-          title="Back to website"
-        >
-          <Home aria-hidden="true" />
-        </Link>
-        <button
-          type="button"
-          className={measureMode ? 'active' : ''}
-          aria-pressed={measureMode}
-          onClick={toggleMeasure}
-          aria-label="Measure distance on map"
-          title="Measure distance (M)"
-        >
-          <Ruler aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={is3d ? 'active' : ''}
-          aria-pressed={is3d}
-          onClick={toggleTilt}
-          aria-label={is3d ? 'Switch to 2D top-down view' : 'Switch to 3D tilted view'}
-          title={is3d ? '2D view' : '3D view'}
-        >
-          <Gauge aria-hidden="true" />
-        </button>
-        {normalizedPlots.length > 0 && (
+        <div className="viewer-stack-row">
+          {normalizedPlots.length > 0 && (
+            <button
+              type="button"
+              className={panel === 'filters' ? 'active' : ''}
+              aria-expanded={panel === 'filters'}
+              onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
+              aria-label="Open plot filters"
+              title="Filters (F)"
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              {hasActiveFilters && <span className="action-badge-dot" aria-hidden="true" />}
+            </button>
+          )}
           <button
             type="button"
-            className={presenting ? 'active' : ''}
-            aria-pressed={presenting}
-            onClick={() => (presenting ? stopPresenting() : startPresenting())}
-            aria-label={presenting ? 'Stop guided demo tour' : 'Play guided demo tour'}
-            title={presenting ? 'Stop demo' : 'Present demo tour'}
+            className={is3d ? 'active' : ''}
+            aria-pressed={is3d}
+            onClick={toggleTilt}
+            aria-label={is3d ? 'Switch to 2D top-down view' : 'Switch to 3D tilted view'}
+            title={is3d ? 'Switch to 2D view' : 'Switch to 3D view'}
           >
-            {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+            <span className="viewer-tool-glyph">{is3d ? '2D' : '3D'}</span>
           </button>
-        )}
-        {canCalibrate && (
+        </div>
+
+        <div className="viewer-stack-row">
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            className="viewer-whatsapp-btn"
+            aria-label="Chat on WhatsApp"
+            title="Chat on WhatsApp"
+          >
+            <MessageCircle aria-hidden="true" />
+          </a>
           <button
             type="button"
-            className={calibrateOn ? 'active' : ''}
-            aria-pressed={calibrateOn}
-            onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
-            aria-label="Calibrate Map — 4-corner pin and warp"
-            title="Calibrate Map — align layout to satellite"
+            onClick={resetHome}
+            aria-label="Reset view to full project extent"
+            title="Reset view"
           >
-            <Crosshair aria-hidden="true" />
+            <Home aria-hidden="true" />
           </button>
-        )}
-        <button
-          type="button"
-          onClick={resetHome}
-          aria-label="Reset camera to full project extent"
-          title="Reset view"
-        >
-          <Maximize2 aria-hidden="true" />
-        </button>
-        {normalizedPlots.length > 0 && (
+        </div>
+
+        <div className="viewer-stack-row">
+          {instagramHref && (
+            <a
+              href={instagramHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Open project Instagram"
+              title="Instagram"
+            >
+              <Instagram aria-hidden="true" />
+            </a>
+          )}
           <button
             type="button"
-            className={panel === 'filters' ? 'active' : ''}
-            aria-expanded={panel === 'filters'}
-            onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
-            aria-label="Open plot filters"
-            title="Filter plots (F)"
+            className={shareCopied ? 'active' : ''}
+            onClick={share}
+            aria-label="Copy shareable viewer link"
+            title={shareCopied ? 'Link copied!' : 'Share'}
           >
-            <SlidersHorizontal aria-hidden="true" />
-            {hasActiveFilters && <span className="action-badge-dot" aria-hidden="true" />}
+            {shareCopied ? <span className="viewer-tool-glyph">✓</span> : <Share2 aria-hidden="true" />}
           </button>
+        </div>
+
+        <div className="viewer-stack-row">
+          <button
+            type="button"
+            className={measureMode ? 'active' : ''}
+            aria-pressed={measureMode}
+            onClick={toggleMeasure}
+            aria-label="Measure distance on map"
+            title="Measure distance (M)"
+          >
+            <Ruler aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={panel === 'layers' ? 'active' : ''}
+            aria-expanded={panel === 'layers'}
+            onClick={() => setPanel(panel === 'layers' ? null : 'layers')}
+            aria-label="Toggle map layers and backdrop"
+            title="Map layers"
+          >
+            <Eye aria-hidden="true" />
+          </button>
+        </div>
+
+        {(normalizedPlots.length > 0 || canCalibrate) && (
+          <div className="viewer-stack-row">
+            {normalizedPlots.length > 0 && (
+              <button
+                type="button"
+                className={presenting ? 'active' : ''}
+                aria-pressed={presenting}
+                onClick={() => (presenting ? stopPresenting() : startPresenting())}
+                aria-label={presenting ? 'Stop guided demo tour' : 'Play guided demo tour'}
+                title={presenting ? 'Stop demo' : 'Present demo tour'}
+              >
+                {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+              </button>
+            )}
+            {canCalibrate && (
+              <button
+                type="button"
+                className={calibrateOn ? 'active' : ''}
+                aria-pressed={calibrateOn}
+                onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
+                aria-label="Calibrate Map — 4-corner pin and warp"
+                title="Calibrate Map — align layout to satellite"
+              >
+                <Crosshair aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
-        <button
-          type="button"
-          className={panel === 'layers' ? 'active' : ''}
-          aria-expanded={panel === 'layers'}
-          onClick={() => setPanel(panel === 'layers' ? null : 'layers')}
-          aria-label="Toggle map layers and backdrop"
-          title="Map layers"
-        >
-          <Eye aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className={shareCopied ? 'active' : ''}
-          onClick={share}
-          aria-label="Copy shareable viewer link"
-          title={shareCopied ? 'Link copied!' : 'Share link'}
-        >
-          <Share2 aria-hidden="true" />
-        </button>
       </nav>
 
       {/* Multi-Point CAD Ruler HUD */}
@@ -2007,11 +2080,16 @@ export default function AestheticMapCanvas({
       {/* Guided demo caption */}
       {presenting && selectedPlot && (
         <div className="present-caption" role="status">
-          <span className="tooltip-dot" style={{ background: STATUS_COLORS[selectedPlot.status].fill }} aria-hidden="true" />
+          <span
+            className="tooltip-dot"
+            style={{ background: STATUS_COLORS[selectedPlot.status].fill }}
+            aria-hidden="true"
+          />
           <span>
             <strong>{selectedPlot.id}</strong>
             <small>
-              {selectedPlot.status} · {formatArea(selectedPlot, areaUnit)} · {(presentIndexRef.current % tourPlots.length) + 1}/{tourPlots.length}
+              {selectedPlot.status} · {formatArea(selectedPlot, areaUnit)} ·{' '}
+              {(presentIndexRef.current % tourPlots.length) + 1}/{tourPlots.length}
             </small>
           </span>
           <button type="button" onClick={stopPresenting} aria-label="Stop demo tour">
@@ -2033,14 +2111,16 @@ export default function AestheticMapCanvas({
         </div>
       )}
 
-      {/* Nearby POIs */}
+      {/* Nearby POIs — kept as-is, restyled dark neutral */}
       {showNearby &&
         !calibrateOn &&
         markerPositions.map(({ place, left, top, underHud }) => (
           <button
             type="button"
             key={place.id}
-            className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''} ${selectedPlot ? 'muted-poi' : ''} ${underHud ? 'poi-under-hud' : ''}`}
+            className={`live-poi ${selectedPlace?.id === place.id ? 'selected' : ''} ${
+              selectedPlot ? 'muted-poi' : ''
+            } ${underHud ? 'poi-under-hud' : ''}`}
             style={{ left, top }}
             onClick={() => selectNearbyPlace(place)}
             aria-label={`${place.name}, ${place.category}, ${formatDistance(place.distanceMeters)} away`}
@@ -2056,7 +2136,11 @@ export default function AestheticMapCanvas({
         ))}
 
       {userPoint && (
-        <span className="user-location" style={{ left: userPoint.x, top: userPoint.y }} aria-label="Your GPS location">
+        <span
+          className="user-location"
+          style={{ left: userPoint.x, top: userPoint.y }}
+          aria-label="Your GPS location"
+        >
           <LocateFixed size={18} aria-hidden="true" />
         </span>
       )}
@@ -2085,11 +2169,35 @@ export default function AestheticMapCanvas({
 
           <div className="geo-cal-nudge">
             <div className="geo-cal-pad" role="group" aria-label="0.2m micro-nudge active corner">
-              <button type="button" onClick={() => nudgeActiveCorner(0, CAL_NUDGE_METERS)} aria-label="Nudge corner north 0.2m">↑</button>
+              <button
+                type="button"
+                onClick={() => nudgeActiveCorner(0, CAL_NUDGE_METERS)}
+                aria-label="Nudge corner north 0.2m"
+              >
+                ↑
+              </button>
               <span className="geo-cal-pad-mid">
-                <button type="button" onClick={() => nudgeActiveCorner(-CAL_NUDGE_METERS, 0)} aria-label="Nudge corner west 0.2m">←</button>
-                <button type="button" onClick={() => nudgeActiveCorner(0, -CAL_NUDGE_METERS)} aria-label="Nudge corner south 0.2m">↓</button>
-                <button type="button" onClick={() => nudgeActiveCorner(CAL_NUDGE_METERS, 0)} aria-label="Nudge corner east 0.2m">→</button>
+                <button
+                  type="button"
+                  onClick={() => nudgeActiveCorner(-CAL_NUDGE_METERS, 0)}
+                  aria-label="Nudge corner west 0.2m"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeActiveCorner(0, -CAL_NUDGE_METERS)}
+                  aria-label="Nudge corner south 0.2m"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nudgeActiveCorner(CAL_NUDGE_METERS, 0)}
+                  aria-label="Nudge corner east 0.2m"
+                >
+                  →
+                </button>
               </span>
               <span className="geo-cal-step-label">0.2 m / step</span>
             </div>
@@ -2102,11 +2210,15 @@ export default function AestheticMapCanvas({
           </div>
 
           <div className="geo-cal-bar-actions">
-            <button type="button" onClick={resetCalibration}>Reset to Default</button>
+            <button type="button" onClick={resetCalibration}>
+              Reset to Default
+            </button>
             <button type="button" className="geo-cal-save" onClick={saveCalibration} disabled={calSaving}>
               {calSaving ? 'Saving…' : 'Save to Cloud'}
             </button>
-            <button type="button" onClick={exitCalibration}>Done</button>
+            <button type="button" onClick={exitCalibration}>
+              Done
+            </button>
           </div>
 
           {calStatus && (
@@ -2122,7 +2234,10 @@ export default function AestheticMapCanvas({
         <div
           className="plot-hover-tooltip"
           style={{
-            left: Math.min(hoverPreview.x + 14, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 210),
+            left: Math.min(
+              hoverPreview.x + 14,
+              (typeof window !== 'undefined' ? window.innerWidth : 1200) - 210,
+            ),
             top: Math.max(hoverPreview.y - 44, 16),
           }}
           role="tooltip"
@@ -2139,70 +2254,6 @@ export default function AestheticMapCanvas({
             </small>
           </div>
         </div>
-      )}
-
-      {/* Bottom-Left Compact Legend Dock (Positioned below ContactActions safe zone) */}
-      {normalizedPlots.length > 0 && showLegend && (
-        <section className="viewer-legend-dock" aria-label="Plot map legend">
-          <div className="legend-dock-head">
-            <span>
-              {colorMode === 'status'
-                ? 'Availability'
-                : colorMode === 'zones'
-                  ? 'Zones'
-                  : 'Layout view'}
-            </span>
-            {hasActiveFilters && (
-              <small className="legend-filter-badge">
-                {matchingPlots.length}/{normalizedPlots.length}
-              </small>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowLegend(false)}
-              aria-label="Hide legend"
-            >
-              <X size={13} />
-            </button>
-          </div>
-          {colorMode === 'status' && (
-            <div className="legend-items">
-              {STATUS_ORDER.map((statusKey) => (
-                <button
-                  type="button"
-                  key={statusKey}
-                  className={`legend-item-btn ${selectedStatuses.includes(statusKey) ? 'active' : ''}`}
-                  aria-pressed={selectedStatuses.includes(statusKey)}
-                  onClick={() => toggleStatusFilter(statusKey)}
-                  title={`Filter by ${statusKey}`}
-                >
-                  <i style={{ background: STATUS_COLORS[statusKey].fill }} />
-                  <span>{statusKey}</span>
-                  <b>{statusCounts[statusKey]}</b>
-                </button>
-              ))}
-            </div>
-          )}
-          {colorMode === 'zones' && (
-            <div className="legend-items">
-              {availableZones.map((zone) => (
-                <button
-                  type="button"
-                  key={zone}
-                  className={`legend-item-btn ${selectedZones.includes(zone) ? 'active' : ''}`}
-                  aria-pressed={selectedZones.includes(zone)}
-                  onClick={() => toggleZoneFilter(zone)}
-                >
-                  <i style={{ background: ZONE_PALETTE[zone] ?? '#d8a46c' }} />
-                  <span>{zone}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {colorMode === 'layout' && (
-            <p className="legend-clean-note">Clean architectural fill · click any parcel for CAD specs</p>
-          )}
-        </section>
       )}
 
       {/* Selected Plot Architectural Inspector Card */}
@@ -2222,113 +2273,182 @@ export default function AestheticMapCanvas({
         />
       )}
 
-      {/* Bottom-Right Modular Pill Control Cluster */}
-      <section className="bottom-pill-cluster" aria-label="Viewer controls">
-        <div className="pill-row">
-          {normalizedPlots.length > 0 && (
-            <div className="mode-segmented" role="group" aria-label="Plot coloring mode">
-              {(['status', 'zones', 'layout'] as ColorMode[]).map((mode) => (
+      {/* Bottom-Right Dock — reference layout: status row + strict 3×2 action grid */}
+      <section className="viewer-dock" aria-label="Viewer controls">
+        <div className="viewer-status-row">
+          <div className="viewer-status-area">
+            {statusModeOn && showLegend && normalizedPlots.length > 0 && (
+              <div className="viewer-status-legend" role="group" aria-label="Availability legend">
+                {STATUS_ORDER.map((statusKey) => {
+                  const active = selectedStatuses.includes(statusKey);
+                  return (
+                    <button
+                      key={statusKey}
+                      type="button"
+                      className={`viewer-legend-item ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      onClick={() => toggleStatusFilter(statusKey)}
+                      title={`Filter by ${statusKey}`}
+                    >
+                      <span
+                        className="viewer-legend-dot"
+                        style={{ background: STATUS_COLORS[statusKey].fill }}
+                        aria-hidden="true"
+                      />
+                      <span className="viewer-legend-name">{statusKey}</span>
+                      <b>{statusCounts[statusKey]}</b>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {normalizedPlots.length > 0 && (
+              <button
+                type="button"
+                className="viewer-status-toggle"
+                aria-pressed={statusModeOn}
+                onClick={toggleStatusMode}
+                title="Toggle availability status colouring"
+              >
+                <span>Status</span>
+                <span className="viewer-status-switch" aria-hidden="true">
+                  <span className="viewer-status-knob" />
+                </span>
+              </button>
+            )}
+            {normalizedPlots.length > 0 && (
+              <div className="viewer-color-seg" role="group" aria-label="Plot colouring mode">
                 <button
-                  key={mode}
                   type="button"
-                  className={colorMode === mode ? 'active' : ''}
-                  aria-pressed={colorMode === mode}
-                  onClick={() => {
-                    setColorMode(mode);
-                    setShowLegend(true);
-                  }}
+                  className={colorMode === 'zones' ? 'active' : ''}
+                  aria-pressed={colorMode === 'zones'}
+                  onClick={() => setColorMode('zones')}
                 >
-                  {mode === 'status' ? 'Status' : mode === 'zones' ? 'Zones' : 'Clean'}
+                  Zones
                 </button>
-              ))}
-            </div>
-          )}
-          {normalizedPlots.length > 0 && !showLegend && (
-            <button type="button" onClick={() => setShowLegend(true)}>
-              Legend
-            </button>
-          )}
-          <a
-            className="whatsapp-pill"
-            href={whatsappNumber ? `https://wa.me/${whatsappNumber.replace(/\D/g, '').replace(/^0/, '91')}?text=${encodeURIComponent(ctaMessage)}` : whatsappUrl(ctaMessage)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <MessageCircle size={15} aria-hidden="true" />
-            <span>{selectedPlot ? `Inquire plot ${selectedPlot.id}` : 'WhatsApp — Inquire'}</span>
-          </a>
-          {instagram && (
-            <a
-              className="instagram-pill"
-              href={instagram.startsWith('http') ? instagram : `https://instagram.com/${instagram.replace(/^@/, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Open project Instagram"
-              title="Instagram"
-            >
-              <Instagram size={15} aria-hidden="true" />
-              <span>Instagram</span>
-            </a>
-          )}
-          <a
-            className="gmaps-pill"
-            href={googleMapsUrl || mapUrl || `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`}
-            target="_blank"
-            rel="noreferrer"
-            title="Route to this project on Google Maps"
-          >
-            <MapPin size={15} aria-hidden="true" />
-            <span>Google Maps</span>
-          </a>
+                <button
+                  type="button"
+                  className={colorMode === 'layout' ? 'active' : ''}
+                  aria-pressed={colorMode === 'layout'}
+                  onClick={() => setColorMode('layout')}
+                >
+                  Clean
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-        <div className="pill-row">
-          {normalizedPlots.length > 0 && (
-            <button
-              type="button"
-              className={panel === 'search' ? 'active' : ''}
-              aria-expanded={panel === 'search'}
-              onClick={() => setPanel(panel === 'search' ? null : 'search')}
-            >
-              <Search size={14} aria-hidden="true" /> Search{' '}
-              <span>{hasActiveFilters ? `${matchingPlots.length}/${normalizedPlots.length}` : normalizedPlots.length}</span>
-            </button>
-          )}
+
+        <div className="viewer-action-grid">
           <button
             type="button"
-            className={panel === 'gallery' ? 'active' : ''}
-            aria-expanded={panel === 'gallery'}
+            className={`viewer-grid-btn ${panel === 'gallery' ? 'is-active' : ''}`}
             onClick={() => setPanel(panel === 'gallery' ? null : 'gallery')}
+            title="Gallery"
           >
-            <Download size={14} aria-hidden="true" /> Gallery
+            <ImageIcon aria-hidden="true" />
+            <span>Gallery</span>
           </button>
+
+          <div className={`viewer-grid-btn viewer-search-pill ${searchOpen ? 'is-open' : ''}`} title="Search plot">
+            <Search aria-hidden="true" />
+            <input
+              type="text"
+              className="viewer-search-input"
+              placeholder="Search"
+              aria-label="Search plot by number, zone or status"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setSearchOpen(true);
+              }}
+              onFocus={() => setSearchOpen(true)}
+              onBlur={() => window.setTimeout(() => setSearchOpen(false), 160)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSearchActiveIndex((prev) => Math.min(prev + 1, Math.max(0, searchMatches.length - 1)));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSearchActiveIndex((prev) => Math.max(prev - 1, 0));
+                } else if (e.key === 'Enter' && searchMatches[searchActiveIndex]) {
+                  e.preventDefault();
+                  pickSearchPlot(searchMatches[searchActiveIndex]);
+                  (e.target as HTMLInputElement).blur();
+                } else if (e.key === 'Escape') {
+                  setSearchOpen(false);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+            />
+            {searchOpen && search.trim().length > 0 && (
+              <div className="viewer-search-dropdown" role="listbox" aria-label="Matching plots">
+                {searchMatches.length === 0 ? (
+                  <p className="viewer-search-empty">No plots match “{search}”.</p>
+                ) : (
+                  searchMatches.slice(0, 8).map((plot, index) => (
+                    <button
+                      key={plot.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selectedPlot?.id === plot.id}
+                      className={`viewer-search-item ${index === searchActiveIndex ? 'is-active' : ''}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        pickSearchPlot(plot);
+                        (document.activeElement as HTMLElement | null)?.blur();
+                      }}
+                    >
+                      <i style={{ background: STATUS_COLORS[plot.status].fill }} aria-hidden="true" />
+                      <span>
+                        <strong>{plot.id}</strong>
+                        <small>
+                          {plot.zone} · {plot.status}
+                        </small>
+                      </span>
+                      <b>{formatArea(plot, areaUnit)}</b>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          <Link to="/" className="viewer-grid-btn viewer-grid-link" title="Swastik Enterprises">
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" className="viewer-grid-logo" />
+            <span>Shreeji</span>
+          </Link>
+
           <button
             type="button"
-            className={panel === 'documents' ? 'active' : ''}
-            aria-expanded={panel === 'documents'}
+            className={`viewer-grid-btn ${panel === 'documents' ? 'is-active' : ''}`}
             onClick={() => setPanel(panel === 'documents' ? null : 'documents')}
+            title="Project brochure & files"
           >
-            <FileText size={14} aria-hidden="true" /> Files
+            <BookOpen aria-hidden="true" />
+            <span>Brochure</span>
           </button>
+
           <button
             type="button"
-            className={panel === 'info' ? 'active' : ''}
-            aria-expanded={panel === 'info'}
+            className={`viewer-grid-btn ${panel === 'info' ? 'is-active' : ''}`}
             onClick={() => setPanel(panel === 'info' ? null : 'info')}
+            title={`Project info & nearby places${places.length > 0 ? ` (${places.length})` : ''}`}
           >
-            <MapPin size={14} aria-hidden="true" /> {places.length > 0 ? `Nearby (${places.length})` : 'Info'}
+            <Info aria-hidden="true" />
+            <span>Info</span>
           </button>
-          <button type="button" onClick={locate} title="Center on my GPS location">
-            <LocateFixed size={14} aria-hidden="true" /> GPS
-          </button>
-          <a
-            href={
-              mapUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${center[1]},${center[0]}`
-            }
-            target="_blank"
-            rel="noreferrer"
+
+          <button
+            type="button"
+            className={`viewer-grid-btn ${userLocation ? 'is-active' : ''}`}
+            onClick={locate}
+            title="Locate me on the map"
           >
-            <Crosshair size={14} aria-hidden="true" /> Maps
-          </a>
+            <Navigation aria-hidden="true" />
+            <span>Locate</span>
+          </button>
         </div>
       </section>
 
@@ -2356,278 +2476,225 @@ export default function AestheticMapCanvas({
         />
       )}
 
-      {/* Layers & Backdrop Panel */}
-      {panel === 'layers' && (
-        <aside className="glass-panel layers-panel" role="dialog" aria-label="Map layers">
-          <div className="sheet-grip" aria-hidden="true" />
-          <button
-            type="button"
-            className="close-panel"
-            onClick={() => setPanel(null)}
-            aria-label="Close layers panel"
+      {/* Reference-style modal for Info / Layers / Brochure / Gallery */}
+      {modalPanel && (
+        <div className="viewer-modal-backdrop" onClick={() => setPanel(null)}>
+          <div
+            className="viewer-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              panel === 'info'
+                ? `${projectName} info and nearby places`
+                : panel === 'layers'
+                  ? 'Map layers'
+                  : panel === 'documents'
+                    ? 'Project brochure and files'
+                    : 'Project gallery'
+            }
+            onClick={(event) => event.stopPropagation()}
           >
-            <X size={16} />
-          </button>
-          <strong>Map layers &amp; backdrop</strong>
-          <div className="backdrop-switch" role="group" aria-label="Backdrop style">
-            <button
-              type="button"
-              className={backdropMode === 'satellite' ? 'active' : ''}
-              aria-pressed={backdropMode === 'satellite'}
-              onClick={() => setBackdropMode('satellite')}
-            >
-              Satellite terrain
-            </button>
-            <button
-              type="button"
-              className={backdropMode === 'architectural' ? 'active' : ''}
-              aria-pressed={backdropMode === 'architectural'}
-              onClick={() => setBackdropMode('architectural')}
-            >
-              Architectural dark
-            </button>
-          </div>
-          {cadPreview && (
-            <label>
-              <input
-                type="checkbox"
-                checked={showCadLayout}
-                onChange={() => setShowCadLayout(!showCadLayout)}
-              />
-              CAD layout overlay
-            </label>
-          )}
-          <label>
-            <input
-              type="checkbox"
-              checked={showNearby}
-              onChange={() => setShowNearby(!showNearby)}
-            />
-            Nearby POIs ({places.length})
-          </label>
-          {normalizedPlots.length > 0 && (
-            <label>
-              <input
-                type="checkbox"
-                checked={showLegend}
-                onChange={() => setShowLegend(!showLegend)}
-              />
-              Show color legend
-            </label>
-          )}
-        </aside>
-      )}
-
-      {/* Live Autocomplete Search Panel */}
-      {panel === 'search' && (
-        <aside className="glass-panel search-panel" role="dialog" aria-label="Search plots">
-          <div className="sheet-grip" aria-hidden="true" />
-          <button
-            type="button"
-            className="close-panel"
-            onClick={() => setPanel(null)}
-            aria-label="Close search panel"
-          >
-            <X size={16} />
-          </button>
-          <strong>Search parcels</strong>
-          <label htmlFor="plot-search-input" className="sr-only">
-            Search by plot number, zone, or status
-          </label>
-          <input
-            id="plot-search-input"
-            name="plot-search"
-            autoFocus
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                setSearchActiveIndex((prev) => Math.min(prev + 1, Math.max(0, searchMatches.length - 1)));
-              } else if (event.key === 'ArrowUp') {
-                event.preventDefault();
-                setSearchActiveIndex((prev) => Math.max(prev - 1, 0));
-              } else if (event.key === 'Enter' && searchMatches[searchActiveIndex]) {
-                event.preventDefault();
-                selectPlot(searchMatches[searchActiveIndex], true);
-                setPanel(null);
-              }
-            }}
-            placeholder="Plot ID, zone, or status (e.g. RI-004)"
-          />
-          <div className="search-results-list" role="listbox" aria-label="Matching plots">
-            {searchMatches.length === 0 ? (
-              <p className="search-empty">No parcels match &ldquo;{search}&rdquo;.</p>
-            ) : (
-              searchMatches.map((plot, index) => (
-                <button
-                  type="button"
-                  key={plot.id}
-                  role="option"
-                  aria-selected={selectedPlot?.id === plot.id}
-                  className={`search-result-item ${index === searchActiveIndex ? 'kbd-active' : ''} ${
-                    selectedPlot?.id === plot.id ? 'is-selected' : ''
-                  }`}
-                  onClick={() => {
-                    selectPlot(plot, true);
-                    setPanel(null);
-                  }}
-                >
-                  <i style={{ background: STATUS_COLORS[plot.status].fill }} aria-hidden="true" />
-                  <span>
-                    <strong>{plot.id}</strong>
-                    <small>
-                      {plot.zone} · {plot.status}
-                    </small>
-                  </span>
-                  <b>{formatArea(plot, areaUnit)}</b>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* Project Info & Nearby Places Panel */}
-      {panel === 'info' && (
-        <aside className="glass-panel info-panel" role="dialog" aria-label="Project information">
-          <div className="sheet-grip" aria-hidden="true" />
-          <button
-            type="button"
-            className="close-panel"
-            onClick={() => setPanel(null)}
-            aria-label="Close info panel"
-          >
-            <X size={16} />
-          </button>
-          <strong>{projectName}</strong>
-          {summary && <p>{summary}</p>}
-          <small>{locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}</small>
-          {cadPreview && (
-            <p className="cad-overlay-note">
-              The CAD layout is an indicative visual overlay, not a surveyed or GPS-aligned boundary.
-            </p>
-          )}
-          {mapUrl && (
-            <a className="project-map-link" href={mapUrl} target="_blank" rel="noreferrer">
-              Open the supplied map pin <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          )}
-          {highlights.length > 0 && (
-            <div className="project-highlights">
-              {highlights.map((highlight) => (
-                <span key={highlight}>{highlight}</span>
-              ))}
-            </div>
-          )}
-          <strong className="nearby-panel-title">Switch project</strong>
-          <div className="viewer-project-switcher">
-            {clientProjects.map((item) => (
-              <Link
-                key={item.slug}
-                to={`/viewer/${item.slug}`}
-                className={item.name === projectName ? 'is-current' : ''}
-                onClick={() => setPanel(null)}
-              >
-                <span>{item.name}</span>
-                <small>{item.category}</small>
-              </Link>
-            ))}
-          </div>
-          <div className="viewer-panel-footer-links">
-            <Link to="/" onClick={() => setPanel(null)}>Main website</Link>
-            <Link to="/admin" onClick={() => setPanel(null)}>Admin workspace</Link>
-          </div>
-          <strong className="nearby-panel-title">Nearby places</strong>
-          <div className="info-list">
-            {places.slice(0, 8).map((place) => (
-              <button
-                type="button"
-                key={place.id}
-                onClick={() => {
-                  selectNearbyPlace(place);
-                  setPanel(null);
-                }}
-              >
-                <span className="nearby-place-label">
-                  <strong>{place.name}</strong>
-                  <small>{place.category}</small>
-                </span>
-                <span>{formatDistance(place.distanceMeters)}</span>
+            <div className="viewer-modal-head">
+              <h2>
+                {panel === 'info'
+                  ? `${projectName} — Info & Nearby`
+                  : panel === 'layers'
+                    ? 'Map layers & backdrop'
+                    : panel === 'documents'
+                      ? 'Brochure & project files'
+                      : 'Gallery'}
+              </h2>
+              <button type="button" className="viewer-modal-close" onClick={() => setPanel(null)}>
+                Close
               </button>
-            ))}
-          </div>
-        </aside>
-      )}
-
-      {/* Documents Panel */}
-      {panel === 'documents' && (
-        <aside className="glass-panel documents-panel" role="dialog" aria-label="Project files">
-          <div className="sheet-grip" aria-hidden="true" />
-          <button
-            type="button"
-            className="close-panel"
-            onClick={() => setPanel(null)}
-            aria-label="Close documents panel"
-          >
-            <X size={16} />
-          </button>
-          <strong>Project files</strong>
-          <p>
-            Client-supplied documents are listed below. Downloads are not available until public
-            hosting is approved.
-          </p>
-          {documents.length > 0 ? (
-            <div className="document-list">
-              {documents.map((document) => (
-                <div key={document.id}>
-                  <FileText size={15} aria-hidden="true" />
-                  <span>
-                    <strong>{document.title}</strong>
-                    <small>
-                      {document.format} · {document.fileName}
-                    </small>
-                  </span>
-                  <small>Not published</small>
-                </div>
-              ))}
             </div>
-          ) : (
-            <p>No project documents are available for this viewer.</p>
-          )}
-          <small className="document-note">
-            CAD drawings are provided as original DWG files and need compatible CAD software to view.
-          </small>
-        </aside>
-      )}
+            <div className="viewer-modal-body">
+              {panel === 'layers' && (
+                <div className="vm-layers">
+                  <div className="backdrop-switch" role="group" aria-label="Backdrop style">
+                    <button
+                      type="button"
+                      className={backdropMode === 'satellite' ? 'active' : ''}
+                      aria-pressed={backdropMode === 'satellite'}
+                      onClick={() => setBackdropMode('satellite')}
+                    >
+                      Satellite terrain
+                    </button>
+                    <button
+                      type="button"
+                      className={backdropMode === 'architectural' ? 'active' : ''}
+                      aria-pressed={backdropMode === 'architectural'}
+                      onClick={() => setBackdropMode('architectural')}
+                    >
+                      Architectural dark
+                    </button>
+                  </div>
+                  {cadPreview && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={showCadLayout}
+                        onChange={() => setShowCadLayout(!showCadLayout)}
+                      />
+                      CAD layout overlay
+                    </label>
+                  )}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showNearby}
+                      onChange={() => setShowNearby(!showNearby)}
+                    />
+                    Nearby POIs ({places.length})
+                  </label>
+                  {normalizedPlots.length > 0 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={showLegend}
+                        onChange={() => setShowLegend(!showLegend)}
+                      />
+                      Show colour legend on map
+                    </label>
+                  )}
+                </div>
+              )}
 
-      {/* Gallery Panel */}
-      {panel === 'gallery' && (
-        <aside className="glass-panel gallery-panel" role="dialog" aria-label="Project gallery">
-          <div className="sheet-grip" aria-hidden="true" />
-          <button
-            type="button"
-            className="close-panel"
-            onClick={() => setPanel(null)}
-            aria-label="Close gallery panel"
-          >
-            <X size={16} />
-          </button>
-          <strong>Project gallery</strong>
-          <div>
-            <span>Satellite context</span>
-            <span>Plot layout</span>
-            <span>Road network</span>
+              {panel === 'info' && (
+                <div className="vm-info-grid">
+                  <div className="vm-info-main">
+                    {summary && <p className="vm-lead">{summary}</p>}
+                    <p className="vm-location">
+                      <MapPin size={14} aria-hidden="true" />
+                      <span>
+                        {locationLabel ?? `${area?.village ?? 'Project area'} · ${area?.taluka ?? ''}`}
+                      </span>
+                    </p>
+                    {cadPreview && (
+                      <p className="cad-overlay-note">
+                        The CAD layout is an indicative visual overlay, not a surveyed or GPS-aligned
+                        boundary.
+                      </p>
+                    )}
+                    {highlights.length > 0 && (
+                      <div className="project-highlights">
+                        {highlights.map((highlight) => (
+                          <span key={highlight}>{highlight}</span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="vm-info-actions">
+                      <a className="vm-link-btn" href={mapsHref} target="_blank" rel="noreferrer">
+                        <Navigation size={14} aria-hidden="true" /> Open in Google Maps
+                      </a>
+                      {mapUrl && (
+                        <a className="vm-link-btn" href={mapUrl} target="_blank" rel="noreferrer">
+                          <ExternalLink size={14} aria-hidden="true" /> Supplied map pin
+                        </a>
+                      )}
+                    </div>
+
+                    <strong className="nearby-panel-title">Switch project</strong>
+                    <div className="viewer-project-switcher">
+                      {clientProjects.map((item) => (
+                        <Link
+                          key={item.slug}
+                          to={`/viewer/${item.slug}`}
+                          className={item.name === projectName ? 'is-current' : ''}
+                          onClick={() => setPanel(null)}
+                        >
+                          <span>{item.name}</span>
+                          <small>{item.category}</small>
+                        </Link>
+                      ))}
+                    </div>
+                    <div className="viewer-panel-footer-links">
+                      <Link to="/" onClick={() => setPanel(null)}>
+                        Main website
+                      </Link>
+                      <Link to="/admin" onClick={() => setPanel(null)}>
+                        Admin workspace
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="vm-info-nearby">
+                    <strong className="nearby-panel-title">
+                      Nearby places
+                      {places.length > 0 && <span className="vm-nearby-count">{places.length}</span>}
+                    </strong>
+                    {places.length === 0 ? (
+                      <p className="vm-muted">Detecting nearby landmarks, roads and amenities…</p>
+                    ) : (
+                      <div className="info-list">
+                        {places.slice(0, 14).map((place) => (
+                          <button
+                            type="button"
+                            key={place.id}
+                            onClick={() => {
+                              selectNearbyPlace(place);
+                              setPanel(null);
+                            }}
+                          >
+                            <span className="nearby-place-label">
+                              <strong>{place.name}</strong>
+                              <small>{place.category}</small>
+                            </span>
+                            <span>{formatDistance(place.distanceMeters)}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {panel === 'documents' && (
+                <div className="vm-docs">
+                  <p>Client-supplied documents and brochure for this project.</p>
+                  {documents.length > 0 ? (
+                    <div className="document-list">
+                      {documents.map((document) => (
+                        <div key={document.id}>
+                          <FileText size={15} aria-hidden="true" />
+                          <span>
+                            <strong>{document.title}</strong>
+                            <small>
+                              {document.format} · {document.fileName}
+                            </small>
+                          </span>
+                          <small>Not published</small>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="vm-muted">No project documents are available for this viewer yet.</p>
+                  )}
+                  <small className="document-note">
+                    CAD drawings are provided as original DWG files and need compatible CAD software to
+                    view.
+                  </small>
+                </div>
+              )}
+
+              {panel === 'gallery' && (
+                <div className="gallery-grid">
+                  <span className="is-featured">Satellite context</span>
+                  <span>Plot layout</span>
+                  <span>Road network</span>
+                </div>
+              )}
+            </div>
           </div>
-        </aside>
+        </div>
       )}
 
       {/* Selected Nearby POI Detail */}
       {selectedPlace && (
-        <aside className="glass-panel poi-panel" role="region" aria-label={selectedPlace.name}>
+        <aside className="viewer-poi-panel" role="region" aria-label={selectedPlace.name}>
           <button
             type="button"
-            className="close-panel"
+            className="viewer-poi-close"
             onClick={() => setSelectedPlace(null)}
             aria-label="Close nearby place detail"
           >
@@ -2639,7 +2706,7 @@ export default function AestheticMapCanvas({
             {formatDistance(selectedPlace.distanceMeters)} from {projectName}
           </p>
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedPlace.name)}`}
+            href={`https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.coordinates[1]},${selectedPlace.coordinates[0]}`}
             target="_blank"
             rel="noreferrer"
           >
