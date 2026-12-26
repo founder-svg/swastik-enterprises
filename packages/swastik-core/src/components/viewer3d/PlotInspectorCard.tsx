@@ -184,11 +184,7 @@ export default function PlotInspectorCard({
         </div>
       </div>
 
-      {isCadIndicative && (
-        <p className="inspector-indicative-note">
-          Indicative CAD dimensions derived from the layout preview.
-        </p>
-      )}
+
 
       <div className="inspector-cta-row">
         <a

@@ -26,6 +26,7 @@ import {
   type DrawnBlock,
   type GeoCorners,
   type PlotDimensions as GeoPlotDimensions,
+  type PlotMeasurementEntry,
 } from '../../lib/geoCalibration';
 import {
   AREA_UNITS,
@@ -165,6 +166,7 @@ export default function GeoCalibrationMap({
   const [dimBreadth, setDimBreadth] = useState('');
   const [dimArea, setDimArea] = useState('');
   const [dimUnit, setDimUnit] = useState<AreaUnitKey>('sqft');
+  const [extraMeasurements, setExtraMeasurements] = useState<PlotMeasurementEntry[]>([]);
   const [dimLenUnit, setDimLenUnit] = useState<'m' | 'ft'>('m');
   const [popup, setPopup] = useState<
     | { kind: 'block'; blockId: string; x: number; y: number }
@@ -218,6 +220,7 @@ export default function GeoCalibrationMap({
       setDimLength(lengthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? lengthM * 3.28084 : lengthM) * 100) / 100) : '');
       setDimBreadth(breadthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? breadthM * 3.28084 : breadthM) * 100) / 100) : '');
       setDimArea(areaSqFt > 0 ? String(Math.round(convertArea(areaSqFt, dimUnit) * 100) / 100) : '');
+      setExtraMeasurements(Array.isArray(override?.extraMeasurements) ? override!.extraMeasurements.map((m) => ({ ...m })) : []);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popup?.kind === 'parcel' ? popup.plotId : null]);
@@ -442,10 +445,13 @@ export default function GeoCalibrationMap({
     const lengthM = Math.round(toMeters(dimLength) * 100) / 100;
     const breadthM = Math.round(toMeters(dimBreadth) * 100) / 100;
     const areaSqFt = areaToSqft(Number(dimArea) || 0, dimUnit);
+    const cleanedExtras = extraMeasurements
+      .map((m) => ({ ...m, label: m.label.trim(), value: Number(m.value) }))
+      .filter((m) => m.label || (Number.isFinite(m.value) && m.value > 0));
     setDimensionOverrides((prev) => {
       const next = { ...prev };
-      if (lengthM <= 0 && breadthM <= 0 && areaSqFt <= 0) delete next[plotId];
-      else next[plotId] = { lengthM, breadthM, areaSqFt };
+      if (lengthM <= 0 && breadthM <= 0 && areaSqFt <= 0 && cleanedExtras.length === 0) delete next[plotId];
+      else next[plotId] = { lengthM, breadthM, areaSqFt, extraMeasurements: cleanedExtras };
       return next;
     });
     setStatus(
@@ -464,6 +470,7 @@ export default function GeoCalibrationMap({
     setDimLength('');
     setDimBreadth('');
     setDimArea('');
+    setExtraMeasurements([]);
     setStatus(`Dimensions cleared for ${plotId}. Press Save Alignment to publish.`);
   };
 
@@ -1282,6 +1289,28 @@ export default function GeoCalibrationMap({
                 <label>Length ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimLength} onChange={(e) => setDimLength(e.target.value)} placeholder="—" aria-label="Plot length" /></label>
                 <label>Breadth ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimBreadth} onChange={(e) => setDimBreadth(e.target.value)} placeholder="—" aria-label="Plot breadth" /></label>
                 <label>Area ({AREA_UNITS.find((u) => u.key === dimUnit)?.short})<input type="number" min={0} step="0.01" value={dimArea} onChange={(e) => setDimArea(e.target.value)} placeholder="—" aria-label="Plot area" /></label>
+              </div>
+              <div className="geo-block-popup-extra">
+                <div className="geo-block-popup-extra-head">
+                  <strong>Extra measurements</strong>
+                  <button type="button" className="a-btn a-btn-sm" onClick={() => setExtraMeasurements((prev) => [...prev, { id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2,7), label: '', value: 0, unit: 'ft' }])}>+ Add measurement</button>
+                </div>
+                {extraMeasurements.length === 0 && <p className="geo-block-popup-extra-empty">Add corner/curve/side measurements as needed (label + value + unit).</p>}
+                {extraMeasurements.map((m, idx) => (
+                  <div className="geo-block-popup-extra-row" key={m.id}>
+                    <input type="text" value={m.label} onChange={(e) => setExtraMeasurements((prev) => prev.map((x,i) => i===idx ? { ...x, label: e.target.value } : x))} placeholder="Label (e.g. Corner A-B, Curve)" aria-label="Measurement label" />
+                    <input type="number" min={0} step="0.01" value={m.value || ''} onChange={(e) => setExtraMeasurements((prev) => prev.map((x,i) => i===idx ? { ...x, value: Number(e.target.value) } : x))} placeholder="Value" aria-label="Measurement value" />
+                    <select value={m.unit} onChange={(e) => setExtraMeasurements((prev) => prev.map((x,i) => i===idx ? { ...x, unit: e.target.value } : x))} aria-label="Measurement unit">
+                      <option value="ft">Feet</option>
+                      <option value="m">Metre</option>
+                      <option value="yd">Yard</option>
+                      <option value="sqft">Sq.Ft</option>
+                      <option value="sqyd">Sq.Yard</option>
+                      <option value="sqm">Sq.M</option>
+                    </select>
+                    <button type="button" className="geo-block-popup-remove" onClick={() => setExtraMeasurements((prev) => prev.filter((_,i) => i!==idx))} aria-label="Remove measurement">×</button>
+                  </div>
+                ))}
               </div>
               <div className="geo-block-popup-actions">
                 <button type="button" className="a-btn a-btn-sm a-btn-primary" onClick={() => applyDimensionEdit(popupPlot.id)}>

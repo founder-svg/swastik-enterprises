@@ -32,11 +32,21 @@ export type GeoCalibration = {
   dimensionOverrides?: Record<string, PlotDimensions>;
 };
 
+/** A single custom measurement row (e.g. corner length, curve length). */
+export type PlotMeasurementEntry = {
+  id: string;
+  label: string;
+  value: number;
+  unit: string;
+};
+
 /** Admin-edited plot dimensions (length/breadth in metres, area in sq ft canonical). */
 export type PlotDimensions = {
   lengthM: number;
   breadthM: number;
   areaSqFt: number;
+  /** Optional extra measurement rows (corner lengths, curve lengths, etc.). */
+  extraMeasurements?: PlotMeasurementEntry[];
 };
 
 /** Resolve effective dimensions for a plot: admin override → derived edge summary. */
@@ -465,6 +475,18 @@ export const isValidLabelOverrides = (value: unknown): value is Record<string, s
   !Array.isArray(value) &&
   Object.values(value as Record<string, unknown>).every((v) => typeof v === 'string');
 
+const isValidMeasurementEntries = (value: unknown): value is PlotMeasurementEntry[] =>
+  Array.isArray(value) &&
+  value.every(
+    (m) =>
+      !!m &&
+      typeof m === 'object' &&
+      typeof (m as PlotMeasurementEntry).id === 'string' &&
+      typeof (m as PlotMeasurementEntry).label === 'string' &&
+      Number.isFinite((m as PlotMeasurementEntry).value) &&
+      typeof (m as PlotMeasurementEntry).unit === 'string',
+  );
+
 export const isValidDimensionOverrides = (value: unknown): value is Record<string, PlotDimensions> =>
   !!value &&
   typeof value === 'object' &&
@@ -472,14 +494,16 @@ export const isValidDimensionOverrides = (value: unknown): value is Record<strin
   Object.values(value as Record<string, unknown>).every((v) => {
     if (!v || typeof v !== 'object') return false;
     const d = v as PlotDimensions;
-    return (
+    const baseOk =
       Number.isFinite(d.lengthM) &&
       Number.isFinite(d.breadthM) &&
       Number.isFinite(d.areaSqFt) &&
       d.lengthM >= 0 &&
       d.breadthM >= 0 &&
-      d.areaSqFt >= 0
-    );
+      d.areaSqFt >= 0;
+    if (!baseOk) return false;
+    if (d.extraMeasurements === undefined) return true;
+    return isValidMeasurementEntries(d.extraMeasurements);
   });
 
 export const isValidCorners = (corners: unknown): corners is GeoCorners =>

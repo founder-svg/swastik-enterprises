@@ -33,6 +33,8 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
     };
   }, [plot, dimensionOverrides]);
 
+  const extraMeasurements = (dimensionOverrides?.[plot.id]?.extraMeasurements ?? []).filter((m) => m && (m.label || m.value > 0));
+
   const fmtLen = (m: number) =>
     !Number.isFinite(m) || m <= 0
       ? '—'
@@ -85,6 +87,20 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
           <strong>{plot.orientation}</strong>
         </div>
       </div>
+
+      {extraMeasurements.length > 0 && (
+        <div className="plot-dims-extra" aria-label="Additional measurements">
+          <strong className="plot-dims-extra-title">Measurements</strong>
+          <div className="plot-dims-extra-grid">
+            {extraMeasurements.map((m) => (
+              <div className="plot-dims-cell" key={m.id}>
+                <span>{m.label || 'Measurement'}</span>
+                <strong>{m.value ? m.value + ' ' + m.unit : '—'}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="plot-dims-conversions" aria-label="Area in all units">
         {AREA_UNITS.map((u) => (

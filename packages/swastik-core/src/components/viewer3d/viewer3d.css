@@ -2512,3 +2512,17 @@
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
+
+
+/* Extra measurement entry rows */
+.geo-block-popup-extra { margin-top: 8px; display: grid; gap: 6px; }
+.geo-block-popup-extra-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.geo-block-popup-extra-head strong { font-size: 11px; color: #cbd5e1; }
+.geo-block-popup-extra-empty { margin:0; font-size:11px; color:#94a3b8; }
+.geo-block-popup-extra-row { display:grid; grid-template-columns: 1.2fr 0.8fr 0.9fr auto; gap:6px; align-items:center; }
+.geo-block-popup-extra-row input, .geo-block-popup-extra-row select { width:100%; min-width:0; background:#0b1220; border:1px solid rgba(255,255,255,0.14); color:#fff; border-radius:8px; padding:6px 8px; font-size:12px; box-sizing:border-box; }
+.geo-block-popup-remove { background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.35); border-radius:8px; width:30px; height:30px; cursor:pointer; }
+.plot-dims-extra { margin-top: 10px; }
+.plot-dims-extra-title { display:block; font-size:11px; color:#cbd5e1; margin-bottom:6px; }
+.plot-dims-extra-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
+@media (max-width: 640px) { .geo-block-popup-extra-row { grid-template-columns: 1fr 1fr; } }
