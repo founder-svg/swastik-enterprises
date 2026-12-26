@@ -1820,7 +1820,7 @@ export default function AestheticMapCanvas({
     >
       <div
         ref={mapNode}
-        className="maplibre-canvas"
+        className={`maplibre-canvas${statusModeOn ? ' map-muted' : ''}`}
         role="application"
         aria-label={`${projectName} interactive plot map`}
       />
