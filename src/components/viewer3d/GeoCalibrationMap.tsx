@@ -888,11 +888,10 @@ export default function GeoCalibrationMap({
           id: 'cal-labels-layer',
           type: 'symbol',
           source: 'cal-labels',
-          minzoom: 16,
           layout: {
             'text-field': ['coalesce', ['get', 'labelWithDims'], ['get', 'label'], ['get', 'id']],
             'text-font': ['Noto Sans Regular'],
-            'text-size': ['interpolate', ['linear'], ['zoom'], 16, 9, 19.5, 13],
+            'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9, 19.5, 13],
             'text-line-height': 1.25,
             'text-allow-overlap': false,
             'text-ignore-placement': false,

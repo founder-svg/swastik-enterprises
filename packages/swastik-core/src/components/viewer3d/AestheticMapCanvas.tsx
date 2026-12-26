@@ -351,11 +351,10 @@ const buildMapStyle = (
       id: 'admin-block-labels',
       type: 'symbol',
       source: 'admin-block-labels',
-      minzoom: 15.5,
       layout: {
         'text-field': ['get', 'name'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 15.5, 10, 19.5, 15],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 19.5, 15],
         'text-allow-overlap': false,
         'text-ignore-placement': false,
       },
@@ -386,13 +385,12 @@ const buildMapStyle = (
       id: 'plot-labels',
       type: 'symbol',
       source: 'plot-centroids',
-      // Declutter: parcel labels only appear once parcels are large on screen.
       // Two-line labels: plot number on line 1, client-entered length×breadth · area on line 2.
-      minzoom: 16.2,
+      // Labels stay visible at every zoom level (details are never hidden when zoomed out).
       layout: {
         'text-field': ['coalesce', ['get', 'labelWithDims'], ['get', 'label'], ['get', 'id']],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 16.2, 9, 18, 11.5, 19.5, 14],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9, 18, 11.5, 19.5, 14],
         'text-line-height': 1.25,
         'text-allow-overlap': false,
         'text-ignore-placement': false,
@@ -414,11 +412,10 @@ const buildMapStyle = (
       id: 'selected-cad-dimensions',
       type: 'symbol',
       source: 'selected-cad-labels',
-      minzoom: 17.2,
       layout: {
         'text-field': ['get', 'label'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 17.2, 9.5, 19.5, 11.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9.5, 19.5, 11.5],
         'text-rotate': ['get', 'rotation'],
         'text-rotation-alignment': 'map',
         'text-allow-overlap': false,
