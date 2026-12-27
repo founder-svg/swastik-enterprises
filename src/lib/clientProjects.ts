@@ -50,10 +50,10 @@ export const clientProjects: ClientProject[] = [
     center: [70.1418956, 23.0670268],
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
     summary: 'Premium commercial plots on a 12 m internal road near Gandhidham — tap any parcel to see its exact area (Sq.Ft / Sq.Yd / Acre / Katha / Bigha), length × width and live availability. Green is available, amber is on hold, blue is reserved and red is sold.',
-    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site', 'Areas in Acre · Katha · Bigha'],
+    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '262 m × 136 m site', 'Areas in Sq.Yd · Sq.Ft · Acre'],
     cadPreview: {
       asset: 'cad-previews/regal-commercial.svg',
-      widthMeters: 218,
+      widthMeters: 262,
       heightMeters: 136,
       rotationDeg: 4,
       geoCorners: [
