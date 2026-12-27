@@ -52,7 +52,7 @@ export const clientProjects: ClientProject[] = [
     summary: 'Premium commercial plots on a 12 m internal road near Gandhidham — tap any parcel to see its exact area (Sq.Ft / Sq.Yd / Acre / Katha / Bigha), length × width and live availability. Green is available, amber is on hold, blue is reserved and red is sold.',
     highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '262 m × 136 m site', 'Areas in Sq.Yd · Sq.Ft · Acre'],
     cadPreview: {
-      asset: 'cad-previews/regal-commercial.svg',
+      asset: 'cad-previews/regal-commercial.svg?v=20261227',
       widthMeters: 262,
       heightMeters: 136,
       rotationDeg: 4,
