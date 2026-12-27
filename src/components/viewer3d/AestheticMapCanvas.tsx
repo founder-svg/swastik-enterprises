@@ -680,7 +680,7 @@ export default function AestheticMapCanvas({
   const [showCadLayout, setShowCadLayout] = useState(true);
   showCadLayoutRef.current = showCadLayout;
 
-  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sqft');
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sqyd');
   const [selectedStatuses, setSelectedStatuses] = useState<PlotStatus[]>([]);
   const [selectedZones, setSelectedZones] = useState<string[]>([]);
   const [areaRange, setAreaRange] = useState<[number, number]>([0, 0]);
