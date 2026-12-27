@@ -771,7 +771,7 @@ export default function AestheticMapCanvas({
   useEffect(() => {
     let alive = true;
     const asset = cadPreview?.asset;
-    if (!asset || !asset.toLowerCase().endsWith('.svg')) {
+    if (!asset || !asset.split('?')[0].toLowerCase().endsWith('.svg')) {
       setCadSvgText('');
       return undefined;
     }
