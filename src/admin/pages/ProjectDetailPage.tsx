@@ -2,10 +2,17 @@ import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Lin
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
-import { loadGeoCalibration, saveGeoCalibrationLocal, isValidDimensionOverrides, type PlotDimensions } from '../../lib/geoCalibration';
+import { loadGeoCalibration, saveGeoCalibration, saveGeoCalibrationLocal, isValidDimensionOverrides, type GeoCorners, type PlotDimensions } from '../../lib/geoCalibration';
+import { clientProjects } from '../../lib/clientProjects';
 import { AREA_UNITS, areaToSqft, convertArea, formatAreaInUnit, formatLengthMeters, type AreaUnitKey } from '../../lib/areaUnits';
 
 const DIM_OVERRIDES_KEY = 'swastik_admin_dims_v1';
+const FALLBACK_CORNERS: GeoCorners = [
+  [70.0342, 23.0001],
+  [70.0369, 22.9993],
+  [70.0358, 22.9961],
+  [70.0331, 22.9969],
+];
 
 function loadDimOverrides(slug: string): Record<string, PlotDimensions> {
   const fromGeo = loadGeoCalibration(slug)?.dimensionOverrides;
@@ -24,9 +31,13 @@ function saveDimOverrides(slug: string, all: Record<string, PlotDimensions>) {
     parsed[slug] = all;
     window.localStorage.setItem(DIM_OVERRIDES_KEY, JSON.stringify(parsed));
   } catch {}
-  // Also persist into the shared geo record so the viewer + Map Studio see the same values.
+  // Always persist into the shared geo record (falling back to baked project corners if uncalibrated)
+  // so the buyer viewer, buyer portal, Map Studio, and cloud all see the saved 4-side dimensions.
   const geo = loadGeoCalibration(slug);
-  if (geo) saveGeoCalibrationLocal(slug, geo.corners, geo.blocks, geo.hiddenPlotIds, geo.labelOverrides, all);
+  const bakedCorners = clientProjects.find((p) => p.slug === slug)?.cadPreview?.geoCorners;
+  const corners = geo?.corners ?? (bakedCorners && bakedCorners.length === 4 ? bakedCorners : FALLBACK_CORNERS);
+  saveGeoCalibrationLocal(slug, corners, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
+  void saveGeoCalibration(slug, corners, undefined, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
   try {
     window.dispatchEvent(new CustomEvent('mae-store-updated', { detail: { key: 'mae_geo_dimensions' } }));
   } catch {}
@@ -55,18 +66,78 @@ export default function ProjectDetailPage() {
   const [areaUnit, setAreaUnit] = useState<AreaUnitKey>('sqft');
   const [lenUnit, setLenUnit] = useState<'m' | 'ft' | 'yd'>('m');
   const [dimOverrides, setDimOverrides] = useState<Record<string, PlotDimensions>>(() => loadDimOverrides(slug));
+  const [draftDims, setDraftDims] = useState<Record<string, PlotDimensions>>(() => loadDimOverrides(slug));
 
-  const setPlotDims = (plotId: string, patch: Partial<PlotDimensions>) => {
+  const toDisplayLen = (m: number | undefined): number | '' => {
+    if (m === undefined || !Number.isFinite(m) || m <= 0) return '';
+    return lenUnit === 'ft'
+      ? Math.round(m * 3.28084 * 100) / 100
+      : lenUnit === 'yd'
+        ? Math.round(m * 1.09361 * 100) / 100
+        : Math.round(m * 100) / 100;
+  };
+
+  const fromDisplayLen = (v: number): number =>
+    lenUnit === 'ft' ? v / 3.28084 : lenUnit === 'yd' ? v / 1.09361 : v;
+
+  const setDraftPlotDims = (plotId: string, patch: Partial<PlotDimensions>) => {
     const plot = plots.find((p) => p.id === plotId);
     if (!plot) return;
-    const base: PlotDimensions = dimOverrides[plotId] ?? {
+    const base: PlotDimensions = draftDims[plotId] ?? {
       lengthM: Math.max(plot.width, plot.height),
       breadthM: Math.min(plot.width, plot.height),
       areaSqFt: plot.areaSqft,
     };
-    const nextAll = { ...dimOverrides, [plotId]: { ...base, ...patch } };
+    const merged: PlotDimensions = { ...(prevOrBase(draftDims[plotId], base)), ...patch };
+    const l1 = merged.lengthM > 0 ? merged.lengthM : 0;
+    const l2 = merged.length2M && merged.length2M > 0 ? merged.length2M : 0;
+    const w1 = merged.breadthM > 0 ? merged.breadthM : 0;
+    const w2 = merged.breadth2M && merged.breadth2M > 0 ? merged.breadth2M : 0;
+    const avgL = l2 > 0 ? (l1 + l2) / 2 : l1;
+    const avgW = w2 > 0 ? (w1 + w2) / 2 : w1;
+    if (avgL > 0 && avgW > 0 && patch.areaSqFt === undefined) {
+      merged.areaSqFt = Math.round(avgL * avgW * 10.7639104167 * 100) / 100;
+    }
+    setDraftDims((prev) => ({ ...prev, [plotId]: merged }));
+  };
+
+  const prevOrBase = (existing: PlotDimensions | undefined, base: PlotDimensions) => existing ?? base;
+
+  const isPlotDirty = (plotId: string) => {
+    const d = draftDims[plotId];
+    const s = dimOverrides[plotId];
+    if (!d) return false;
+    if (!s) return true;
+    return (
+      (d.lengthM ?? 0) !== (s.lengthM ?? 0) ||
+      (d.length2M ?? 0) !== (s.length2M ?? 0) ||
+      (d.breadthM ?? 0) !== (s.breadthM ?? 0) ||
+      (d.breadth2M ?? 0) !== (s.breadth2M ?? 0) ||
+      (d.areaSqFt ?? 0) !== (s.areaSqFt ?? 0)
+    );
+  };
+
+  const hasUnsavedDims = useMemo(
+    () => plots.some((p) => isPlotDirty(p.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plots, draftDims, dimOverrides],
+  );
+
+  const savePlotDims = (plotId: string) => {
+    const draft = draftDims[plotId];
+    if (!draft) return;
+    const nextAll = { ...dimOverrides, [plotId]: draft };
     setDimOverrides(nextAll);
     saveDimOverrides(slug, nextAll);
+    const plot = plots.find((p) => p.id === plotId);
+    notify(`Dimensions saved for ${plot?.plotNumber ?? plotId}. The buyer viewer is updated.`);
+  };
+
+  const saveAllDims = () => {
+    const nextAll = { ...dimOverrides, ...draftDims };
+    setDimOverrides(nextAll);
+    saveDimOverrides(slug, nextAll);
+    notify('All plot dimensions saved. The buyer viewer is updated.');
   };
 
   const project = initial;
@@ -192,6 +263,14 @@ export default function ProjectDetailPage() {
                     <option value="yd">Yards</option>
                   </select>
                 </label>
+                <button
+                  type="button"
+                  className={`a-btn a-btn-sm ${hasUnsavedDims ? 'a-btn-primary' : ''}`}
+                  onClick={saveAllDims}
+                  disabled={!hasUnsavedDims}
+                >
+                  <Check size={14} /> {hasUnsavedDims ? 'Save Changes' : 'All Saved'}
+                </button>
               </div>
             </div>
 
@@ -207,40 +286,82 @@ export default function ProjectDetailPage() {
 
             <div className="a-table-wrap">
               <table className="a-table">
-                <thead><tr><th>Plot No.</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length ({lenUnit})</th><th>Breadth ({lenUnit})</th><th>Status</th><th>Update Status</th></tr></thead>
+                <thead><tr><th>Plot No.</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length 1 &amp; 2 ({lenUnit})</th><th>Width 1 &amp; 2 ({lenUnit})</th><th>Save</th><th>Status</th><th>Update Status</th></tr></thead>
                 <tbody>
-                  {filtered.map((plot) => (
+                  {filtered.map((plot) => {
+                    const current = draftDims[plot.id];
+                    const l1 = current?.lengthM ?? Math.max(plot.width, plot.height);
+                    const l2 = current?.length2M;
+                    const w1 = current?.breadthM ?? Math.min(plot.width, plot.height);
+                    const w2 = current?.breadth2M;
+                    const dirty = isPlotDirty(plot.id);
+                    return (
                     <tr key={plot.id}>
                       <td><span className="a-plot-name">{plot.plotNumber}</span></td>
                       <td className="a-muted">{plot.zone}</td>
-                      <td>{formatAreaInUnit(dimOverrides[plot.id]?.areaSqFt ?? plot.areaSqft, areaUnit)}</td>
+                      <td>{formatAreaInUnit(current?.areaSqFt ?? plot.areaSqft, areaUnit)}</td>
                       <td>
-                        <input
-                          type="number" min={0} step="0.1" className="a-dims-input"
-                          value={(() => {
-                            const m = dimOverrides[plot.id]?.lengthM ?? Math.max(plot.width, plot.height);
-                            return lenUnit === 'ft' ? Math.round(m * 3.28084 * 100) / 100 : lenUnit === 'yd' ? Math.round(m * 1.09361 * 100) / 100 : m;
-                          })()}
-                          onChange={(e) => {
-                            const v = Number(e.target.value) || 0;
-                            setPlotDims(plot.id, { lengthM: lenUnit === 'ft' ? v / 3.28084 : lenUnit === 'yd' ? v / 1.09361 : v });
-                          }}
-                          aria-label={`Length of ${plot.plotNumber} in ${lenUnit}`}
-                        />
+                        <div className="a-dims-pair">
+                          <input
+                            type="number" min={0} step="0.1" className="a-dims-input"
+                            placeholder="Side 1"
+                            value={toDisplayLen(l1)}
+                            onChange={(e) => {
+                              const v = Number(e.target.value) || 0;
+                              setDraftPlotDims(plot.id, { lengthM: fromDisplayLen(v) });
+                            }}
+                            aria-label={`Length 1 of ${plot.plotNumber} in ${lenUnit}`}
+                            title="Length Side 1"
+                          />
+                          <input
+                            type="number" min={0} step="0.1" className="a-dims-input"
+                            placeholder="Side 2"
+                            value={toDisplayLen(l2)}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              setDraftPlotDims(plot.id, { length2M: raw === '' ? 0 : fromDisplayLen(Number(raw) || 0) });
+                            }}
+                            aria-label={`Length 2 of ${plot.plotNumber} in ${lenUnit}`}
+                            title="Length Side 2"
+                          />
+                        </div>
                       </td>
                       <td>
-                        <input
-                          type="number" min={0} step="0.1" className="a-dims-input"
-                          value={(() => {
-                            const m = dimOverrides[plot.id]?.breadthM ?? Math.min(plot.width, plot.height);
-                            return lenUnit === 'ft' ? Math.round(m * 3.28084 * 100) / 100 : lenUnit === 'yd' ? Math.round(m * 1.09361 * 100) / 100 : m;
-                          })()}
-                          onChange={(e) => {
-                            const v = Number(e.target.value) || 0;
-                            setPlotDims(plot.id, { breadthM: lenUnit === 'ft' ? v / 3.28084 : lenUnit === 'yd' ? v / 1.09361 : v });
-                          }}
-                          aria-label={`Breadth of ${plot.plotNumber} in ${lenUnit}`}
-                        />
+                        <div className="a-dims-pair">
+                          <input
+                            type="number" min={0} step="0.1" className="a-dims-input"
+                            placeholder="Side 1"
+                            value={toDisplayLen(w1)}
+                            onChange={(e) => {
+                              const v = Number(e.target.value) || 0;
+                              setDraftPlotDims(plot.id, { breadthM: fromDisplayLen(v) });
+                            }}
+                            aria-label={`Width 1 of ${plot.plotNumber} in ${lenUnit}`}
+                            title="Width Side 1"
+                          />
+                          <input
+                            type="number" min={0} step="0.1" className="a-dims-input"
+                            placeholder="Side 2"
+                            value={toDisplayLen(w2)}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              setDraftPlotDims(plot.id, { breadth2M: raw === '' ? 0 : fromDisplayLen(Number(raw) || 0) });
+                            }}
+                            aria-label={`Width 2 of ${plot.plotNumber} in ${lenUnit}`}
+                            title="Width Side 2"
+                          />
+                        </div>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`a-btn a-btn-sm ${dirty ? 'a-btn-primary' : ''}`}
+                          onClick={() => savePlotDims(plot.id)}
+                          disabled={!dirty}
+                          aria-label={`Save dimensions for ${plot.plotNumber}`}
+                        >
+                          {dirty ? 'Save' : 'Saved'}
+                        </button>
                       </td>
                       <td><span className={`a-status ${plot.status}`}><span className="dot" />{formatStatus(plot.status)}</span></td>
                       <td>
@@ -249,8 +370,9 @@ export default function ProjectDetailPage() {
                         </select>
                       </td>
                     </tr>
-                  ))}
-                  {filtered.length === 0 && <tr><td colSpan={6}><div className="a-empty">No plots found for this filter.</div></td></tr>}
+                    );
+                  })}
+                  {filtered.length === 0 && <tr><td colSpan={8}><div className="a-empty">No plots found for this filter.</div></td></tr>}
                 </tbody>
               </table>
             </div>
