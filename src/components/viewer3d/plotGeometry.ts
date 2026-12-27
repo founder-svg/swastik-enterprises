@@ -31,6 +31,15 @@ export type SvgPlotData = {
   center: [number, number];
   bbox: { minX: number; minY: number; maxX: number; maxY: number; width: number; height: number };
   points: [number, number][];
+  cadDimensions?: {
+    areaSqYd?: number;
+    areaSqFt?: number;
+    lengthM?: number;
+    length2M?: number;
+    breadthM?: number;
+    breadth2M?: number;
+    edgeMeters?: number[];
+  };
 };
 
 export type SvgProjectPlotData = {
@@ -411,7 +420,24 @@ export const buildNormalizedPlots = (
       ring.push(ring[0]);
       const { areaSqMeters, center: centroid } = polygonMetrics(ring);
       if (areaSqMeters < 0.25) return; // filter degenerate zero-area CAD artifacts
-      const edges = simplifyEdges(ring);
+      const rawEdges = simplifyEdges(ring);
+      const cad = plot.cadDimensions;
+      const edges =
+        cad?.edgeMeters && cad.edgeMeters.length === rawEdges.length
+          ? rawEdges.map((edge, idx) => ({ ...edge, lengthMeters: cad.edgeMeters![idx] }))
+          : rawEdges;
+      const exactAreaSqYards = cad?.areaSqYd && cad.areaSqYd > 0 ? cad.areaSqYd : areaSqMeters * SQYD_PER_SQM;
+      const exactAreaSqFt =
+        cad?.areaSqFt && cad.areaSqFt > 0
+          ? cad.areaSqFt
+          : cad?.areaSqYd && cad.areaSqYd > 0
+            ? cad.areaSqYd * 9
+            : areaSqMeters * SQFT_PER_SQM;
+      const exactAreaSqMeters = cad?.areaSqYd || cad?.areaSqFt ? exactAreaSqFt / SQFT_PER_SQM : areaSqMeters;
+      const summary =
+        cad?.lengthM && cad?.breadthM
+          ? `${cad.breadthM.toFixed(1)} × ${cad.lengthM.toFixed(1)} m`
+          : summarizeDimensions(edges);
       normalized.push({
         featureId: normalized.length + 1,
         id: plot.id,
@@ -421,11 +447,11 @@ export const buildNormalizedPlots = (
         ring,
         center: centroid,
         bounds: computeBounds(ring),
-        areaSqMeters,
-        areaSqFt: areaSqMeters * SQFT_PER_SQM,
-        areaSqYards: areaSqMeters * SQYD_PER_SQM,
+        areaSqMeters: exactAreaSqMeters,
+        areaSqFt: exactAreaSqFt,
+        areaSqYards: exactAreaSqYards,
         edges,
-        dimensionsSummary: summarizeDimensions(edges),
+        dimensionsSummary: summary,
       });
     });
     return normalized;
@@ -639,7 +665,7 @@ export const buildSelectedCadOverlay = (plot: NormalizedPlot | null) => {
       type: 'Feature' as const,
       id: idx + 1,
       properties: {
-        label: `${edge.lengthMeters.toFixed(1)} m`,
+        label: `${Number(edge.lengthMeters.toFixed(2))} m`,
         rotation: edge.textRotation,
       },
       geometry: {
