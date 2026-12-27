@@ -18,7 +18,9 @@ export interface TenantPlot {
   buyerNote: string;
   /** Edited land dimensions in metres (shown in Admin/Customer panels). */
   lengthM?: number;
+  length2M?: number;
   breadthM?: number;
+  breadth2M?: number;
 }
 
 export interface TenantZone {

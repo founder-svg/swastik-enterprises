@@ -163,7 +163,9 @@ export default function GeoCalibrationMap({
       : {};
   });
   const [dimLength, setDimLength] = useState('');
+  const [dimLength2, setDimLength2] = useState('');
   const [dimBreadth, setDimBreadth] = useState('');
+  const [dimBreadth2, setDimBreadth2] = useState('');
   const [dimArea, setDimArea] = useState('');
   const [dimUnit, setDimUnit] = useState<AreaUnitKey>('sqft');
   const [extraMeasurements, setExtraMeasurements] = useState<PlotMeasurementEntry[]>([]);
@@ -215,10 +217,14 @@ export default function GeoCalibrationMap({
       const override = dimensionOverrides[popup.plotId];
       const derived = plot ? summarizeDimensions(plot.edges.map((e) => e.lengthMeters), plot.areaSqFt) : null;
       const lengthM = override?.lengthM ?? derived?.lengthM ?? 0;
+      const length2M = override?.length2M ?? 0;
       const breadthM = override?.breadthM ?? derived?.widthM ?? 0;
+      const breadth2M = override?.breadth2M ?? 0;
       const areaSqFt = override?.areaSqFt ?? plot?.areaSqFt ?? 0;
       setDimLength(lengthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? lengthM * 3.28084 : lengthM) * 100) / 100) : '');
+      setDimLength2(length2M > 0 ? String(Math.round((dimLenUnit === 'ft' ? length2M * 3.28084 : length2M) * 100) / 100) : '');
       setDimBreadth(breadthM > 0 ? String(Math.round((dimLenUnit === 'ft' ? breadthM * 3.28084 : breadthM) * 100) / 100) : '');
+      setDimBreadth2(breadth2M > 0 ? String(Math.round((dimLenUnit === 'ft' ? breadth2M * 3.28084 : breadth2M) * 100) / 100) : '');
       setDimArea(areaSqFt > 0 ? String(Math.round(convertArea(areaSqFt, dimUnit) * 100) / 100) : '');
       setExtraMeasurements(Array.isArray(override?.extraMeasurements) ? override!.extraMeasurements.map((m) => ({ ...m })) : []);
     }
@@ -443,15 +449,24 @@ export default function GeoCalibrationMap({
       return dimLenUnit === 'ft' ? n / 3.28084 : n;
     };
     const lengthM = Math.round(toMeters(dimLength) * 100) / 100;
+    const length2M = Math.round(toMeters(dimLength2) * 100) / 100;
     const breadthM = Math.round(toMeters(dimBreadth) * 100) / 100;
+    const breadth2M = Math.round(toMeters(dimBreadth2) * 100) / 100;
     const areaSqFt = areaToSqft(Number(dimArea) || 0, dimUnit);
     const cleanedExtras = extraMeasurements
       .map((m) => ({ ...m, label: m.label.trim(), value: Number(m.value) }))
       .filter((m) => m.label || (Number.isFinite(m.value) && m.value > 0));
     setDimensionOverrides((prev) => {
       const next = { ...prev };
-      if (lengthM <= 0 && breadthM <= 0 && areaSqFt <= 0 && cleanedExtras.length === 0) delete next[plotId];
-      else next[plotId] = { lengthM, breadthM, areaSqFt, extraMeasurements: cleanedExtras };
+      if (lengthM <= 0 && length2M <= 0 && breadthM <= 0 && breadth2M <= 0 && areaSqFt <= 0 && cleanedExtras.length === 0) delete next[plotId];
+      else next[plotId] = {
+        lengthM,
+        ...(length2M > 0 ? { length2M } : {}),
+        breadthM,
+        ...(breadth2M > 0 ? { breadth2M } : {}),
+        areaSqFt,
+        extraMeasurements: cleanedExtras,
+      };
       return next;
     });
     setStatus(
@@ -468,7 +483,9 @@ export default function GeoCalibrationMap({
       return next;
     });
     setDimLength('');
+    setDimLength2('');
     setDimBreadth('');
+    setDimBreadth2('');
     setDimArea('');
     setExtraMeasurements([]);
     setStatus(`Dimensions cleared for ${plotId}. Press Save Alignment to publish.`);
@@ -1286,8 +1303,10 @@ export default function GeoCalibrationMap({
                 </span>
               </div>
               <div className="geo-block-popup-dimrow">
-                <label>Length ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimLength} onChange={(e) => setDimLength(e.target.value)} placeholder="—" aria-label="Plot length" /></label>
-                <label>Breadth ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimBreadth} onChange={(e) => setDimBreadth(e.target.value)} placeholder="—" aria-label="Plot breadth" /></label>
+                <label>Length 1 ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimLength} onChange={(e) => setDimLength(e.target.value)} placeholder="—" aria-label="Plot length 1" /></label>
+                <label>Length 2 ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimLength2} onChange={(e) => setDimLength2(e.target.value)} placeholder="—" aria-label="Plot length 2" /></label>
+                <label>Width 1 ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimBreadth} onChange={(e) => setDimBreadth(e.target.value)} placeholder="—" aria-label="Plot width 1" /></label>
+                <label>Width 2 ({dimLenUnit === 'ft' ? 'ft' : 'm'})<input type="number" min={0} step="0.1" value={dimBreadth2} onChange={(e) => setDimBreadth2(e.target.value)} placeholder="—" aria-label="Plot width 2" /></label>
                 <label>Area ({AREA_UNITS.find((u) => u.key === dimUnit)?.short})<input type="number" min={0} step="0.01" value={dimArea} onChange={(e) => setDimArea(e.target.value)} placeholder="—" aria-label="Plot area" /></label>
               </div>
               <div className="geo-block-popup-extra">

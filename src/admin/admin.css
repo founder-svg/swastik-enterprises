@@ -1132,7 +1132,8 @@ select.a-control option, select.a-select option { background: #101418; color: #e
 .geo-block-popup-dimrow label { display: grid; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
 .geo-block-popup-dimrow input { background: #0a101d; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px; color: #fff; padding: 7px 8px; font-size: 13px; font-weight: 700; width: 100%; box-sizing: border-box; }
 .geo-block-popup-dimrow input:focus { border-color: #f59e0b; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }
-.a-dims-input { width: 92px; background: #101418 !important; border: 1px solid #2c3540 !important; color: #eef2f6 !important; -webkit-text-fill-color: #eef2f6 !important; border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 600; }
+.a-dims-pair { display: flex; gap: 6px; align-items: center; }
+.a-dims-input { width: 84px; background: #101418 !important; border: 1px solid #2c3540 !important; color: #eef2f6 !important; -webkit-text-fill-color: #eef2f6 !important; border-radius: 8px; padding: 7px 9px; font-size: 13px; font-weight: 600; }
 .a-dims-input:focus { border-color: #f59e0b !important; outline: none; box-shadow: 0 0 0 3px rgba(245,158,11,0.18); }
 
 /* --- Smartphone interface (<=900px): desktop untouched --- */

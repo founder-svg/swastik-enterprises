@@ -43,19 +43,42 @@ export type PlotMeasurementEntry = {
 /** Admin-edited plot dimensions (length/breadth in metres, area in sq ft canonical). */
 export type PlotDimensions = {
   lengthM: number;
+  length2M?: number;
   breadthM: number;
+  breadth2M?: number;
   areaSqFt: number;
   /** Optional extra measurement rows (corner lengths, curve lengths, etc.). */
   extraMeasurements?: PlotMeasurementEntry[];
+};
+
+/** Format a compact span summary supporting up to 2 lengths and 2 widths (in metres). */
+export const formatPlotSpanSummary = (dims: {
+  lengthM?: number;
+  length2M?: number;
+  breadthM?: number;
+  breadth2M?: number;
+}): string => {
+  const l1 = dims.lengthM && dims.lengthM > 0 ? dims.lengthM : 0;
+  const l2 = dims.length2M && dims.length2M > 0 ? dims.length2M : 0;
+  const b1 = dims.breadthM && dims.breadthM > 0 ? dims.breadthM : 0;
+  const b2 = dims.breadth2M && dims.breadth2M > 0 ? dims.breadth2M : 0;
+  const lStr = l1 && l2 ? `${l1.toFixed(1)}/${l2.toFixed(1)}` : l1 ? l1.toFixed(1) : l2 ? l2.toFixed(1) : '';
+  const bStr = b1 && b2 ? `${b1.toFixed(1)}/${b2.toFixed(1)}` : b1 ? b1.toFixed(1) : b2 ? b2.toFixed(1) : '';
+  if (bStr && lStr) return `${bStr} × ${lStr} m`;
+  if (lStr) return `${lStr} m`;
+  if (bStr) return `${bStr} m`;
+  return '';
 };
 
 /** Resolve effective dimensions for a plot: admin override → derived edge summary. */
 export const effectiveDimensions = (
   override: PlotDimensions | undefined,
   derived: { lengthM: number; widthM: number; areaSqFt: number },
-): { lengthM: number; breadthM: number; areaSqFt: number } => ({
+): { lengthM: number; length2M?: number; breadthM: number; breadth2M?: number; areaSqFt: number } => ({
   lengthM: override?.lengthM && override.lengthM > 0 ? override.lengthM : derived.lengthM,
+  ...(override?.length2M && override.length2M > 0 ? { length2M: override.length2M } : {}),
   breadthM: override?.breadthM && override.breadthM > 0 ? override.breadthM : derived.widthM,
+  ...(override?.breadth2M && override.breadth2M > 0 ? { breadth2M: override.breadth2M } : {}),
   areaSqFt: override?.areaSqFt && override.areaSqFt > 0 ? override.areaSqFt : derived.areaSqFt,
 });
 
@@ -500,7 +523,9 @@ export const isValidDimensionOverrides = (value: unknown): value is Record<strin
       Number.isFinite(d.areaSqFt) &&
       d.lengthM >= 0 &&
       d.breadthM >= 0 &&
-      d.areaSqFt >= 0;
+      d.areaSqFt >= 0 &&
+      (d.length2M === undefined || (Number.isFinite(d.length2M) && d.length2M >= 0)) &&
+      (d.breadth2M === undefined || (Number.isFinite(d.breadth2M) && d.breadth2M >= 0));
     if (!baseOk) return false;
     if (d.extraMeasurements === undefined) return true;
     return isValidMeasurementEntries(d.extraMeasurements);

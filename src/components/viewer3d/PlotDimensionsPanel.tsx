@@ -23,7 +23,9 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
     if (!override) return derived;
     return {
       lengthM: override.lengthM > 0 ? override.lengthM : derived.lengthM,
+      length2M: override.length2M && override.length2M > 0 ? override.length2M : undefined,
       breadthM: override.breadthM > 0 ? override.breadthM : derived.widthM,
+      breadth2M: override.breadth2M && override.breadth2M > 0 ? override.breadth2M : undefined,
       widthM: override.breadthM > 0 ? override.breadthM : derived.widthM,
       areaSqFt: override.areaSqFt > 0 ? override.areaSqFt : derived.areaSqFt,
       summary:
@@ -74,14 +76,40 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
           <strong>{formatAreaInUnit(plot.areaSqFt, unit)}</strong>
           <small>= {Math.round(plot.areaSqFt).toLocaleString('en-IN')} sq ft</small>
         </div>
-        <div className="plot-dims-cell">
-          <span>Length</span>
-          <strong>{fmtLen(dims.lengthM)}</strong>
-        </div>
-        <div className="plot-dims-cell">
-          <span>Width</span>
-          <strong>{fmtLen(dims.widthM)}</strong>
-        </div>
+        {'length2M' in dims && dims.length2M ? (
+          <>
+            <div className="plot-dims-cell">
+              <span>Length 1</span>
+              <strong>{fmtLen(dims.lengthM)}</strong>
+            </div>
+            <div className="plot-dims-cell">
+              <span>Length 2</span>
+              <strong>{fmtLen(dims.length2M)}</strong>
+            </div>
+          </>
+        ) : (
+          <div className="plot-dims-cell">
+            <span>Length</span>
+            <strong>{fmtLen(dims.lengthM)}</strong>
+          </div>
+        )}
+        {'breadth2M' in dims && dims.breadth2M ? (
+          <>
+            <div className="plot-dims-cell">
+              <span>Width 1</span>
+              <strong>{fmtLen(dims.widthM)}</strong>
+            </div>
+            <div className="plot-dims-cell">
+              <span>Width 2</span>
+              <strong>{fmtLen(dims.breadth2M)}</strong>
+            </div>
+          </>
+        ) : (
+          <div className="plot-dims-cell">
+            <span>Width</span>
+            <strong>{fmtLen(dims.widthM)}</strong>
+          </div>
+        )}
         <div className="plot-dims-cell">
           <span>Frontage</span>
           <strong>{plot.orientation}</strong>
