@@ -1322,7 +1322,22 @@ export default function AestheticMapCanvas({
     const isDimmedFocus = Boolean(selectedPlot);
 
     map.setPaintProperty('plots-fill', 'fill-extrusion-color', buildFillColorExpression(colorMode) as never);
-    map.setPaintProperty('plots-fill', 'fill-extrusion-height', 0);
+    map.setPaintProperty(
+      'plots-fill',
+      'fill-extrusion-height',
+      (is3d
+        ? [
+            'case',
+            ['boolean', ['feature-state', 'dimmed'], false],
+            0.4,
+            ['boolean', ['feature-state', 'selected'], false],
+            8.5,
+            ['boolean', ['feature-state', 'hover'], false],
+            6.5,
+            4.5,
+          ]
+        : 0.3) as never,
+    );
     map.setPaintProperty('plot-labels', 'text-color', [
       'case',
       ['boolean', ['feature-state', 'selected'], false],
@@ -1348,7 +1363,7 @@ export default function AestheticMapCanvas({
         0.32,
         ['boolean', ['feature-state', 'selected'], false],
         0.98,
-        isDimmedFocus ? 0.48 : 0.96,
+        isDimmedFocus ? 0.88 : 0.96,
       ]);
       map.setPaintProperty('plots-border', 'line-width', [
         'case',
