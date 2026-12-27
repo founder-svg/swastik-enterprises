@@ -1,7 +1,7 @@
 import type { Coordinates } from './autoDetectArea';
 import type { DrawnBlock, GeoCorners } from './geoCalibration';
-import { apiUrl } from './apiBase';
 import { isValidCorners } from './geoCalibration';
+import { apiUrl } from './apiBase';
 
 export type TenantPlotStatus = 'Available' | 'Hold' | 'Reserved' | 'Sold';
 
@@ -18,7 +18,9 @@ export interface TenantPlot {
   buyerNote: string;
   /** Edited land dimensions in metres (shown in Admin/Customer panels). */
   lengthM?: number;
+  length2M?: number;
   breadthM?: number;
+  breadth2M?: number;
 }
 
 export interface TenantZone {

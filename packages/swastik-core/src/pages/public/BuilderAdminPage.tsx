@@ -286,7 +286,7 @@ export default function BuilderAdminPage() {
           </label>
           <div className="tenant-tablewrap">
             <table className="tenant-table">
-              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length (m)</th><th>Breadth (m)</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
+              <thead><tr><th>Plot</th><th>Status</th><th>Zone</th><th>{`Area (${AREA_UNITS.find((u) => u.key === areaUnit)?.label})`}</th><th>Length 1 &amp; 2 (m)</th><th>Width 1 &amp; 2 (m)</th><th>Facing</th><th>Price ₹</th><th>Buyer / Note (private)</th><th /></tr></thead>
               <tbody>
                 {draft.plots.map((p) => (
                   <tr key={p.id}>
@@ -316,8 +316,18 @@ export default function BuilderAdminPage() {
                       const numeric = Number(e.target.value.replace(/,/g, '')) || 0;
                       patchPlot(p.id, { areaSqFt: areaToSqft(numeric, areaUnit) });
                     }} aria-label={`Area ${p.name} in ${areaUnit}`} title={`= ${Math.round(p.areaSqFt).toLocaleString('en-IN')} sq ft`} /></td>
-                    <td><input type="number" min={0} step="0.1" value={p.lengthM ?? ''} placeholder="—" onChange={(e) => patchPlot(p.id, { lengthM: Number(e.target.value) || 0 })} aria-label={`Length (m) ${p.name}`} style={{ width: 84 }} /></td>
-                    <td><input type="number" min={0} step="0.1" value={p.breadthM ?? ''} placeholder="—" onChange={(e) => patchPlot(p.id, { breadthM: Number(e.target.value) || 0 })} aria-label={`Breadth (m) ${p.name}`} style={{ width: 84 }} /></td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <input type="number" min={0} step="0.1" value={p.lengthM ?? ''} placeholder="L1" onChange={(e) => patchPlot(p.id, { lengthM: Number(e.target.value) || 0 })} aria-label={`Length 1 (m) ${p.name}`} style={{ width: 68 }} />
+                        <input type="number" min={0} step="0.1" value={p.length2M ?? ''} placeholder="L2" onChange={(e) => patchPlot(p.id, { length2M: Number(e.target.value) || 0 })} aria-label={`Length 2 (m) ${p.name}`} style={{ width: 68 }} />
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <input type="number" min={0} step="0.1" value={p.breadthM ?? ''} placeholder="W1" onChange={(e) => patchPlot(p.id, { breadthM: Number(e.target.value) || 0 })} aria-label={`Width 1 (m) ${p.name}`} style={{ width: 68 }} />
+                        <input type="number" min={0} step="0.1" value={p.breadth2M ?? ''} placeholder="W2" onChange={(e) => patchPlot(p.id, { breadth2M: Number(e.target.value) || 0 })} aria-label={`Width 2 (m) ${p.name}`} style={{ width: 68 }} />
+                      </div>
+                    </td>
                     <td>
                       <select value={p.facing} onChange={(e) => patchPlot(p.id, { facing: e.target.value })} aria-label={`Facing ${p.name}`}>
                         {FACINGS.map((f) => <option key={f || 'none'} value={f}>{f || '—'}</option>)}
@@ -344,7 +354,7 @@ export default function BuilderAdminPage() {
         <section className="tenant-card tenant-section">
           <h2>Zones &amp; Categories</h2>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Zone name — e.g. 2BHK, Villa, Commercial" aria-label="New zone name" style={{ background: '#020617', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 9, color: '#fff', padding: '8px 10px', fontSize: 13, minWidth: 220 }} />
+            <input value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Zone name — e.g. 2BHK, Villa, Commercial" aria-label="New zone name" style={{ background: '#020617', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 9, color: '#fff', padding: '8px 10px', fontSize: 13, flex: '1 1 220px', minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }} />
             <input type="color" value={zoneColor} onChange={(e) => setZoneColor(e.target.value)} aria-label="Zone colour" style={{ width: 42, height: 36, padding: 0, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 9, background: '#020617', cursor: 'pointer' }} />
             <button
               type="button"

@@ -244,9 +244,18 @@ export default function ProjectViewerPage() {
           for (const p of tenant.plots) {
             const existing = merged[p.name];
             const lengthM = p.lengthM && p.lengthM > 0 ? p.lengthM : existing?.lengthM ?? 0;
+            const length2M = p.length2M && p.length2M > 0 ? p.length2M : existing?.length2M;
             const breadthM = p.breadthM && p.breadthM > 0 ? p.breadthM : existing?.breadthM ?? 0;
-            if (lengthM || breadthM || p.areaSqFt) {
-              merged[p.name] = { lengthM, breadthM, areaSqFt: p.areaSqFt };
+            const breadth2M = p.breadth2M && p.breadth2M > 0 ? p.breadth2M : existing?.breadth2M;
+            if (lengthM || length2M || breadthM || breadth2M || p.areaSqFt) {
+              merged[p.name] = {
+                ...(existing ?? {}),
+                lengthM,
+                ...(length2M ? { length2M } : {}),
+                breadthM,
+                ...(breadth2M ? { breadth2M } : {}),
+                areaSqFt: p.areaSqFt,
+              };
             }
           }
           return merged;
@@ -296,8 +305,8 @@ export default function ProjectViewerPage() {
         <div
           style={{
             position: 'fixed',
-            top: 14,
-            right: 16,
+            top: 16,
+            right: 74,
             zIndex: 80,
             display: 'flex',
             alignItems: 'center',

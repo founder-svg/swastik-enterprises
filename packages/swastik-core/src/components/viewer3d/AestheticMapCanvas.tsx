@@ -148,12 +148,14 @@ const buildFillColorExpression = (colorMode: ColorMode) => {
       ? statusColorExpression
       : colorMode === 'zones'
         ? zoneColorExpression
-        : '#e7d5a8';
+        : '#e5cca0';
 
   return [
     'case',
+    ['boolean', ['feature-state', 'selected'], false],
+    '#2f86d6',
     ['boolean', ['feature-state', 'dimmed'], false],
-    '#334155',
+    '#3b3832',
     baseColor,
   ];
 };
@@ -199,10 +201,10 @@ const buildMapStyle = (
   sources: {
     satellite: {
       type: 'raster',
-      tiles: ['https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'],
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
       tileSize: 256,
-      maxzoom: 20,
-      attribution: 'Google Satellite',
+      maxzoom: 17,
+      attribution: 'Esri World Imagery',
     },
     plots: {
       type: 'geojson',
@@ -249,14 +251,14 @@ const buildMapStyle = (
     {
       id: 'architectural-bg',
       type: 'background',
-      paint: { 'background-color': '#0f172a' },
+      paint: { 'background-color': '#121417' },
     },
     {
       id: 'satellite',
       type: 'raster',
       source: 'satellite',
       paint: {
-        'raster-opacity': 0.94,
+        'raster-opacity': 1,
         'raster-saturation': 0,
         'raster-brightness-max': 1,
       },
@@ -271,23 +273,21 @@ const buildMapStyle = (
         'fill-extrusion-height': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
-          0,
+          0.4,
           ['boolean', ['feature-state', 'selected'], false],
-          6,
+          8.5,
           ['boolean', ['feature-state', 'hover'], false],
-          4.2,
-          3,
+          6.5,
+          4.5,
         ],
         'fill-extrusion-base': 0,
         'fill-extrusion-opacity': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
-          0.22,
+          0.32,
           ['boolean', ['feature-state', 'selected'], false],
           0.98,
-          ['boolean', ['feature-state', 'hover'], false],
-          0.97,
-          0.96,
+          0.94,
         ],
       },
     },
@@ -299,28 +299,28 @@ const buildMapStyle = (
         'line-color': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
-          '#475569',
+          '#262626',
           ['boolean', ['feature-state', 'selected'], false],
-          '#fff7ed',
-          ['boolean', ['feature-state', 'hover'], false],
-          '#fb923c',
           '#ffffff',
+          ['boolean', ['feature-state', 'hover'], false],
+          '#000000',
+          '#0a0a0a',
         ],
         'line-width': [
           'case',
           ['boolean', ['feature-state', 'selected'], false],
-          2.2,
+          2.0,
           ['boolean', ['feature-state', 'hover'], false],
-          2,
+          1.8,
           ['boolean', ['feature-state', 'dimmed'], false],
-          0.5,
-          1.25,
+          0.6,
+          1.35,
         ],
         'line-opacity': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
-          0.35,
-          0.92,
+          0.4,
+          0.96,
         ],
       },
     },
@@ -366,9 +366,9 @@ const buildMapStyle = (
       source: 'selected-cad-lines',
       filter: ['==', ['get', 'kind'], 'outline'],
       paint: {
-        'line-color': '#fef3c7',
-        'line-width': 2.5,
-        'line-dasharray': [2.2, 1.4],
+        'line-color': '#ffffff',
+        'line-width': 2.2,
+        'line-dasharray': [2.4, 1.6],
       },
     },
     {
@@ -377,34 +377,42 @@ const buildMapStyle = (
       source: 'selected-cad-lines',
       filter: ['==', ['get', 'kind'], 'tick'],
       paint: {
-        'line-color': '#fb923c',
-        'line-width': 1.8,
+        'line-color': '#ffffff',
+        'line-width': 1.6,
       },
     },
     {
       id: 'plot-labels',
       type: 'symbol',
       source: 'plot-centroids',
-      // Two-line labels: plot number on line 1, client-entered length×breadth · area on line 2.
-      // Labels stay visible at every zoom level (details are never hidden when zoomed out).
       layout: {
-        'text-field': ['coalesce', ['get', 'labelWithDims'], ['get', 'label'], ['get', 'id']],
+        'text-field': ['coalesce', ['get', 'label'], ['get', 'id']],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9, 18, 11.5, 19.5, 14],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 18, 13, 19.5, 16],
         'text-line-height': 1.25,
         'text-allow-overlap': false,
         'text-ignore-placement': false,
         'text-padding': 4,
       },
       paint: {
-        'text-color': '#ffffff',
-        'text-halo-color': '#0f172a',
-        'text-halo-width': 1.8,
+        'text-color': [
+          'case',
+          ['boolean', ['feature-state', 'selected'], false],
+          '#ffffff',
+          colorMode === 'status' ? '#ffffff' : '#2b2b2b',
+        ],
+        'text-halo-color': [
+          'case',
+          ['boolean', ['feature-state', 'selected'], false],
+          'rgba(0, 0, 0, 0.45)',
+          colorMode === 'status' ? 'rgba(0, 0, 0, 0.45)' : 'rgba(229, 204, 160, 0.35)',
+        ],
+        'text-halo-width': colorMode === 'status' ? 1.2 : 0.6,
         'text-opacity': [
           'case',
           ['boolean', ['feature-state', 'dimmed'], false],
           0.25,
-          0.96,
+          1,
         ],
       },
     },
@@ -415,16 +423,16 @@ const buildMapStyle = (
       layout: {
         'text-field': ['get', 'label'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 9.5, 19.5, 11.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 19.5, 12.5],
         'text-rotate': ['get', 'rotation'],
         'text-rotation-alignment': 'map',
-        'text-allow-overlap': false,
-        'text-padding': 6,
+        'text-allow-overlap': true,
+        'text-padding': 4,
       },
       paint: {
-        'text-color': '#fef3c7',
-        'text-halo-color': '#111827',
-        'text-halo-width': 2,
+        'text-color': '#ffffff',
+        'text-halo-color': 'rgba(0, 0, 0, 0.75)',
+        'text-halo-width': 1.6,
       },
     },
     {
@@ -469,80 +477,53 @@ const buildMapStyle = (
   ],
 });
 
-const addMapContext = (map: MapLibreMap) => {
-  if (map.getSource('openfreemap')) return;
-  map.addSource('openfreemap', {
-    type: 'vector',
-    tiles: ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
-    minzoom: 0,
-    maxzoom: 14,
+const addMapContext = (map: MapLibreMap, center: Coordinates) => {
+  if (map.getSource('ground-grid')) return;
+  const stepLng = 0.0005;
+  const stepLat = 0.00045;
+  const count = 18;
+  const features: Array<{
+    type: 'Feature';
+    properties: Record<string, never>;
+    geometry: { type: 'LineString'; coordinates: Coordinates[] };
+  }> = [];
+  for (let i = -count; i <= count; i += 1) {
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [center[0] - count * stepLng, center[1] + i * stepLat],
+          [center[0] + count * stepLng, center[1] + i * stepLat],
+        ],
+      },
+    });
+    features.push({
+      type: 'Feature',
+      properties: {},
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [center[0] + i * stepLng, center[1] - count * stepLat],
+          [center[0] + i * stepLng, center[1] + count * stepLat],
+        ],
+      },
+    });
+  }
+  map.addSource('ground-grid', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features } as never,
   });
   map.addLayer(
     {
-      id: 'transportation',
+      id: 'ground-grid-layer',
       type: 'line',
-      source: 'openfreemap',
-      'source-layer': 'transportation',
-      minzoom: 8,
+      source: 'ground-grid',
       paint: {
-        'line-color': '#f0c987',
-        'line-opacity': 0.55,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 3],
-      },
-    },
-    'plots-fill',
-  );
-  map.addLayer(
-    {
-      id: 'buildings-3d',
-      type: 'fill-extrusion',
-      source: 'openfreemap',
-      'source-layer': 'building',
-      minzoom: 13,
-      paint: {
-        'fill-extrusion-color': '#475569',
-        'fill-extrusion-opacity': 0.65,
-        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4],
-        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-      },
-    },
-    'plots-fill',
-  );
-  map.addLayer(
-    {
-      id: 'place-labels',
-      type: 'symbol',
-      source: 'openfreemap',
-      'source-layer': 'place',
-      layout: {
-        'text-field': ['get', 'name'],
-        'text-size': 12,
-        'text-font': ['Noto Sans Regular'],
-      },
-      paint: {
-        'text-color': '#fff7ed',
-        'text-halo-color': '#111827',
-        'text-halo-width': 1.5,
-      },
-    },
-    'plots-fill',
-  );
-  map.addLayer(
-    {
-      id: 'road-labels',
-      type: 'symbol',
-      source: 'openfreemap',
-      'source-layer': 'transportation_name',
-      layout: {
-        'text-field': ['get', 'name'],
-        'text-size': 10,
-        'text-font': ['Noto Sans Regular'],
-        'symbol-placement': 'line',
-      },
-      paint: {
-        'text-color': '#fde68a',
-        'text-halo-color': '#1f2937',
-        'text-halo-width': 1,
+        'line-color': '#ffffff',
+        'line-width': 0.8,
+        'line-opacity': 0.08,
       },
     },
     'plots-fill',
@@ -685,8 +666,8 @@ export default function AestheticMapCanvas({
   );
 
   const [area, setArea] = useState<DetectedArea | null>(null);
-  const [is3d, setIs3d] = useState(true);
-  const [colorMode, setColorMode] = useState<ColorMode>('status');
+  const [is3d, setIs3d] = useState(false);
+  const [colorMode, setColorMode] = useState<ColorMode>('layout');
   const [backdropMode, setBackdropMode] = useState<BackdropMode>('satellite');
   const [showLegend, setShowLegend] = useState(() => typeof window === 'undefined' || window.innerWidth > 720);
   const [mapReady, setMapReady] = useState(false);
@@ -695,7 +676,7 @@ export default function AestheticMapCanvas({
   const presentingRef = useRef(false);
   const presentIndexRef = useRef(0);
   const presentAutoStartedRef = useRef(false);
-  const [showNearby, setShowNearby] = useState(true);
+  const [showNearby, setShowNearby] = useState(false);
   const [showCadLayout, setShowCadLayout] = useState(true);
   showCadLayoutRef.current = showCadLayout;
 
@@ -767,17 +748,19 @@ export default function AestheticMapCanvas({
       if (!o) return p;
       const areaSqFt = o.areaSqFt > 0 ? o.areaSqFt : p.areaSqFt;
       const areaSqMeters = areaSqFt / 10.7639104167;
+      const l1 = o.lengthM > 0 ? o.lengthM : 0;
+      const l2 = o.length2M && o.length2M > 0 ? o.length2M : 0;
+      const b1 = o.breadthM > 0 ? o.breadthM : 0;
+      const b2 = o.breadth2M && o.breadth2M > 0 ? o.breadth2M : 0;
+      const lStr = l1 && l2 ? `${l1.toFixed(1)}/${l2.toFixed(1)}` : l1 ? l1.toFixed(1) : l2 ? l2.toFixed(1) : '';
+      const bStr = b1 && b2 ? `${b1.toFixed(1)}/${b2.toFixed(1)}` : b1 ? b1.toFixed(1) : b2 ? b2.toFixed(1) : '';
+      const summary = bStr && lStr ? `${bStr} × ${lStr} m` : lStr ? `${lStr} m` : bStr ? `${bStr} m` : p.dimensionsSummary;
       return {
         ...p,
         areaSqFt,
         areaSqMeters,
         areaSqYards: areaSqFt / 9,
-        dimensionsSummary:
-          o.lengthM > 0 && o.breadthM > 0
-            ? `${o.breadthM.toFixed(1)} × ${o.lengthM.toFixed(1)} m`
-            : o.lengthM > 0
-              ? `${o.lengthM.toFixed(1)} m`
-              : p.dimensionsSummary,
+        dimensionsSummary: summary,
       };
     });
   }, [displayPlots, dimensionOverrides]);
@@ -1098,9 +1081,9 @@ export default function AestheticMapCanvas({
       container: mapNode.current,
       style: buildMapStyle(normalizedPlots, areaUnit, colorMode, blocks, labelOverrides, dimensionOverrides),
       center,
-      zoom: cadPreview ? 16.2 : 14.8,
-      pitch: cadPreview ? 32 : 52,
-      bearing: -12,
+      zoom: 16.2,
+      pitch: 0,
+      bearing: 0,
       attributionControl: false,
       fadeDuration: 0,
     });
@@ -1159,7 +1142,7 @@ export default function AestheticMapCanvas({
         reducedMotion: prefersReducedMotion,
       });
       updateMarkers();
-      addMapContext(map);
+      addMapContext(map, center);
 
       if (cadPreview) {
         const image = new Image();
@@ -1191,7 +1174,7 @@ export default function AestheticMapCanvas({
               layout: { visibility: showCadLayoutRef.current ? 'visible' : 'none' },
               paint: { 'raster-opacity': 0.92 },
             },
-            'transportation',
+            'plots-fill',
           );
         };
         image.onerror = () => console.error(`Could not load CAD preview asset: ${cadPreview.asset}`);
@@ -1342,24 +1325,34 @@ export default function AestheticMapCanvas({
     map.setPaintProperty(
       'plots-fill',
       'fill-extrusion-height',
-      calibrateOn
-        ? 0
-        : is3d
-          ? [
-              'case',
-              ['boolean', ['feature-state', 'dimmed'], false],
-              0,
-              ['boolean', ['feature-state', 'selected'], false],
-              6,
-              ['boolean', ['feature-state', 'hover'], false],
-              4.2,
-              3,
-            ]
-          : 0,
+      (is3d
+        ? [
+            'case',
+            ['boolean', ['feature-state', 'dimmed'], false],
+            0.4,
+            ['boolean', ['feature-state', 'selected'], false],
+            8.5,
+            ['boolean', ['feature-state', 'hover'], false],
+            6.5,
+            4.5,
+          ]
+        : 0.3) as never,
     );
+    map.setPaintProperty('plot-labels', 'text-color', [
+      'case',
+      ['boolean', ['feature-state', 'selected'], false],
+      '#ffffff',
+      colorMode === 'status' ? '#ffffff' : '#2b2b2b',
+    ]);
+    map.setPaintProperty('plot-labels', 'text-halo-color', [
+      'case',
+      ['boolean', ['feature-state', 'selected'], false],
+      'rgba(0, 0, 0, 0.45)',
+      colorMode === 'status' ? 'rgba(0, 0, 0, 0.45)' : 'rgba(229, 204, 160, 0.35)',
+    ]);
+    map.setPaintProperty('plot-labels', 'text-halo-width', colorMode === 'status' ? 1.2 : 0.6);
+
     if (calibrateOn) {
-      // Calibration: flat 2D parcels at 0.18 opacity + crisp 1.5px outlines and transparent road fills
-      // so real compound walls, dirt tracks, and neighboring roofs on satellite imagery are crystal clear.
       map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', 0.18);
       map.setPaintProperty('plots-border', 'line-width', 1.5);
       map.setPaintProperty('plots-border', 'line-opacity', 0.96);
@@ -1367,28 +1360,26 @@ export default function AestheticMapCanvas({
       map.setPaintProperty('plots-fill', 'fill-extrusion-opacity', [
         'case',
         ['boolean', ['feature-state', 'dimmed'], false],
-        0.2,
+        0.32,
         ['boolean', ['feature-state', 'selected'], false],
         0.98,
-        ['boolean', ['feature-state', 'hover'], false],
-        0.97,
-        isDimmedFocus ? 0.62 : 0.96,
+        isDimmedFocus ? 0.88 : 0.96,
       ]);
       map.setPaintProperty('plots-border', 'line-width', [
         'case',
         ['boolean', ['feature-state', 'selected'], false],
-        2.2,
+        2.0,
         ['boolean', ['feature-state', 'hover'], false],
-        2,
+        1.8,
         ['boolean', ['feature-state', 'dimmed'], false],
-        0.5,
-        1.25,
+        0.6,
+        1.35,
       ]);
       map.setPaintProperty('plots-border', 'line-opacity', [
         'case',
         ['boolean', ['feature-state', 'dimmed'], false],
-        0.35,
-        0.92,
+        0.4,
+        0.96,
       ]);
     }
 
@@ -1396,12 +1387,12 @@ export default function AestheticMapCanvas({
       map.setPaintProperty('satellite', 'raster-opacity', 0.24);
       map.setPaintProperty('satellite', 'raster-saturation', -1);
       map.setPaintProperty('satellite', 'raster-brightness-max', 0.55);
-    } else if (isDimmedFocus) {
-      map.setPaintProperty('satellite', 'raster-opacity', 0.68);
-      map.setPaintProperty('satellite', 'raster-saturation', -0.78);
-      map.setPaintProperty('satellite', 'raster-brightness-max', 0.66);
+    } else if (isDimmedFocus || colorMode === 'status') {
+      map.setPaintProperty('satellite', 'raster-opacity', isDimmedFocus ? 0.72 : 1);
+      map.setPaintProperty('satellite', 'raster-saturation', -0.85);
+      map.setPaintProperty('satellite', 'raster-brightness-max', 0.58);
     } else {
-      map.setPaintProperty('satellite', 'raster-opacity', 0.94);
+      map.setPaintProperty('satellite', 'raster-opacity', 1);
       map.setPaintProperty('satellite', 'raster-saturation', 0);
       map.setPaintProperty('satellite', 'raster-brightness-max', 1);
     }
@@ -1517,7 +1508,7 @@ export default function AestheticMapCanvas({
         const isSelected = plot.featureId === nextSelectedId;
         map.setFeatureState({ source: 'plots', id: plot.featureId }, { dimmed: isDimmed, selected: isSelected });
         if (hasCentroids) {
-          map.setFeatureState({ source: 'plot-centroids', id: plot.featureId }, { dimmed: isDimmed });
+          map.setFeatureState({ source: 'plot-centroids', id: plot.featureId }, { dimmed: isDimmed, selected: isSelected });
         }
       });
       selectedFeatureIdRef.current = nextSelectedId;
@@ -1744,8 +1735,8 @@ export default function AestheticMapCanvas({
     const next = !is3d;
     setIs3d(next);
     mapRef.current?.easeTo({
-      pitch: next ? (selectedPlot ? 38 : 52) : 0,
-      duration: prefersReducedMotion ? 0 : 600,
+      pitch: next ? 58 : 0,
+      duration: prefersReducedMotion ? 0 : 1000,
     });
   };
 
@@ -1820,11 +1811,10 @@ export default function AestheticMapCanvas({
     >
       <div
         ref={mapNode}
-        className={`maplibre-canvas${statusModeOn ? ' map-muted' : ''}`}
+        className="maplibre-canvas"
         role="application"
         aria-label={`${projectName} interactive plot map`}
       />
-      <div className="viewer-vignette" aria-hidden="true" />
       <div className="sr-only" aria-live="polite">
         {liveAnnouncement}
       </div>
@@ -1850,17 +1840,9 @@ export default function AestheticMapCanvas({
         </div>
       )}
 
-      {/* Top-Left Brand (reference: plain bold title + quiet subline) */}
+      {/* Top-Left Brand (reference: plain bold title) */}
       <section className="viewer-brand" aria-label="Project overview">
         <strong>{projectName}</strong>
-        <span>
-          {locationLabel ?? area?.displayName ?? 'Detecting project area…'}
-          {normalizedPlots.length > 0
-            ? ` · ${normalizedPlots.length} plots · ${availableCount} available`
-            : cadPreview
-              ? ' · CAD commercial layout'
-              : ''}
-        </span>
       </section>
 
       {/* Compass widget — top-left below brand, rotates with bearing */}
@@ -1959,7 +1941,7 @@ export default function AestheticMapCanvas({
         </div>
 
         <div className="viewer-stack-row">
-          {instagramHref && (
+          {instagramHref ? (
             <a
               href={instagramHref}
               target="_blank"
@@ -1969,6 +1951,17 @@ export default function AestheticMapCanvas({
             >
               <Instagram aria-hidden="true" />
             </a>
+          ) : (
+            <button
+              type="button"
+              className={measureMode ? 'active' : ''}
+              aria-pressed={measureMode}
+              onClick={toggleMeasure}
+              aria-label="Measure distance on map"
+              title="Measure distance (M)"
+            >
+              <Ruler aria-hidden="true" />
+            </button>
           )}
           <button
             type="button"
@@ -1982,16 +1975,18 @@ export default function AestheticMapCanvas({
         </div>
 
         <div className="viewer-stack-row">
-          <button
-            type="button"
-            className={measureMode ? 'active' : ''}
-            aria-pressed={measureMode}
-            onClick={toggleMeasure}
-            aria-label="Measure distance on map"
-            title="Measure distance (M)"
-          >
-            <Ruler aria-hidden="true" />
-          </button>
+          {instagramHref && (
+            <button
+              type="button"
+              className={measureMode ? 'active' : ''}
+              aria-pressed={measureMode}
+              onClick={toggleMeasure}
+              aria-label="Measure distance on map"
+              title="Measure distance (M)"
+            >
+              <Ruler aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className={panel === 'layers' ? 'active' : ''}
@@ -2002,36 +1997,19 @@ export default function AestheticMapCanvas({
           >
             <Eye aria-hidden="true" />
           </button>
+          {normalizedPlots.length > 0 && (
+            <button
+              type="button"
+              className={presenting ? 'active' : ''}
+              aria-pressed={presenting}
+              onClick={() => (presenting ? stopPresenting() : startPresenting())}
+              aria-label={presenting ? 'Stop guided demo tour' : 'Play guided demo tour'}
+              title={presenting ? 'Stop demo' : 'Present demo tour'}
+            >
+              {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+            </button>
+          )}
         </div>
-
-        {(normalizedPlots.length > 0 || canCalibrate) && (
-          <div className="viewer-stack-row">
-            {normalizedPlots.length > 0 && (
-              <button
-                type="button"
-                className={presenting ? 'active' : ''}
-                aria-pressed={presenting}
-                onClick={() => (presenting ? stopPresenting() : startPresenting())}
-                aria-label={presenting ? 'Stop guided demo tour' : 'Play guided demo tour'}
-                title={presenting ? 'Stop demo' : 'Present demo tour'}
-              >
-                {presenting ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
-              </button>
-            )}
-            {canCalibrate && (
-              <button
-                type="button"
-                className={calibrateOn ? 'active' : ''}
-                aria-pressed={calibrateOn}
-                onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
-                aria-label="Calibrate Map — 4-corner pin and warp"
-                title="Calibrate Map — align layout to satellite"
-              >
-                <Crosshair aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        )}
       </nav>
 
       {/* Multi-Point CAD Ruler HUD */}
@@ -2313,26 +2291,6 @@ export default function AestheticMapCanvas({
                 </span>
               </button>
             )}
-            {normalizedPlots.length > 0 && (
-              <div className="viewer-color-seg" role="group" aria-label="Plot colouring mode">
-                <button
-                  type="button"
-                  className={colorMode === 'zones' ? 'active' : ''}
-                  aria-pressed={colorMode === 'zones'}
-                  onClick={() => setColorMode('zones')}
-                >
-                  Zones
-                </button>
-                <button
-                  type="button"
-                  className={colorMode === 'layout' ? 'active' : ''}
-                  aria-pressed={colorMode === 'layout'}
-                  onClick={() => setColorMode('layout')}
-                >
-                  Clean
-                </button>
-              </div>
-            )}
           </div>
         </div>
 
@@ -2473,7 +2431,7 @@ export default function AestheticMapCanvas({
         />
       )}
 
-      {/* Reference-style modal for Info / Layers / Brochure / Gallery */}
+      {/* Reference-style floating Status Legend above Status toggle */}
       {modalPanel && (
         <div className="viewer-modal-backdrop" onClick={() => setPanel(null)}>
           <div
