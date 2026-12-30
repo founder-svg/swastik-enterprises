@@ -12,6 +12,7 @@ import {
   Menu,
   MessageCircle,
   Settings,
+  UserCircle2,
   Users,
   X,
 } from 'lucide-react';
@@ -23,7 +24,10 @@ import PortalPartnerFooter from '../../components/shared/PortalPartnerFooter';
 const groups = [
   {
     label: 'Overview',
-    items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+    items: [
+      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/admin/profile', label: 'Profile', icon: UserCircle2, end: false },
+    ],
   },
   {
     label: 'Customer',

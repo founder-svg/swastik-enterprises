@@ -41,10 +41,10 @@ type PortalTab = 'home' | 'overview' | 'map' | 'map-builder' | 'branding' | 'pay
 
 const NAV_ITEMS: Array<{ id: PortalTab; label: string; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { id: 'home', label: 'Project Home & Plots', shortLabel: 'Home', icon: Home },
+  { id: 'branding', label: 'Profile', shortLabel: 'Profile', icon: Building2 },
   { id: 'overview', label: 'Portfolio Overview', shortLabel: 'Portfolio', icon: LayoutDashboard },
   { id: 'map', label: 'My Plot on Map', shortLabel: '3D Map', icon: MapPin },
   { id: 'map-builder', label: 'CAD & GPS Studio', shortLabel: 'Studio', icon: Layers },
-  { id: 'branding', label: 'Your Business', shortLabel: 'Business', icon: Building2 },
   { id: 'payments', label: 'Payments & Ledger', shortLabel: 'Ledger', icon: IndianRupee },
   { id: 'documents', label: 'Document Vault', shortLabel: 'Vault', icon: FolderLock },
   { id: 'concierge', label: 'Visits & Support', shortLabel: 'Support', icon: Headphones },

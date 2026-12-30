@@ -12,6 +12,7 @@ import LeadsPage from './pages/LeadsPage';
 import WhatsAppPage from './pages/WhatsAppPage';
 import MapStudioPage from './pages/MapStudioPage';
 import AdminCoPilotMapPage from './pages/AdminCoPilotMapPage';
+import ProfileModulePage from './pages/ProfileModulePage';
 import RegalMapEmbedPage from './pages/RegalMapEmbedPage';
 import MediaStudioPage from './pages/MediaStudioPage';
 import SettingsPage from './pages/SettingsPage';
@@ -55,6 +56,7 @@ export default function AdminApp() {
           }
         >
           <Route index element={<DashboardPage />} />
+          <Route path="profile" element={<ProfileModulePage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:slug" element={<ProjectDetailPage />} />
           <Route path="inventory" element={<CustomerPanelPage />} />
