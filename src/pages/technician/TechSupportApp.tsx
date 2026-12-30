@@ -94,7 +94,7 @@ export default function TechSupportApp() {
         <aside className="portal-sidebar">
           <div className="portal-sidebar-top">
             <Link to="/" className="portal-brand">
-              <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+              <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
               <div>
                 <strong>TECH SUPPORT</strong>
                 <span>Remote Diagnostics</span>

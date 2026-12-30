@@ -31,7 +31,7 @@ const faqs = [
 ];
 
 function Logo({ compact = false }: { compact?: boolean }) {
-  return <Link className="brand" to="/"><img src="/swastik-logo.png" alt="Swastik Enterprises logo" /><span>{compact ? 'SWASTIK' : 'SWASTIK ENTERPRISES'}<small>Interactive land experiences</small></span></Link>;
+  return <Link className="brand" to="/"><img src="/swastik-logo.png?v=20261231" alt="Swastik Enterprises logo" /><span>{compact ? 'SWASTIK' : 'SWASTIK ENTERPRISES'}<small>Interactive land experiences</small></span></Link>;
 }
 
 function Header() {

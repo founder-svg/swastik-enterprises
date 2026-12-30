@@ -24,7 +24,7 @@ export default function PortalPartnerFooter() {
       {/* Swastik Enterprises Company Info */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <img
-          src={`${import.meta.env.BASE_URL}swastik-logo.png`}
+          src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`}
           alt="Swastik Enterprises"
           style={{
             width: 38,

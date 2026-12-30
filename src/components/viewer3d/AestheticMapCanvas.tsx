@@ -1874,7 +1874,7 @@ export default function AestheticMapCanvas({
           aria-label="Swastik Enterprises main website"
           title="Swastik Enterprises"
         >
-          <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" />
+          <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="" />
           <span className="viewer-top-tooltip">Swastik Enterprises</span>
         </Link>
       </div>
@@ -2371,7 +2371,7 @@ export default function AestheticMapCanvas({
           </div>
 
           <Link to="/" className="viewer-grid-btn viewer-grid-link" title="Swastik Enterprises">
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" className="viewer-grid-logo" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="" className="viewer-grid-logo" />
             <span>Shreeji</span>
           </Link>
 

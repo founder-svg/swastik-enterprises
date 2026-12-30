@@ -36,7 +36,7 @@ const customerPlans = [
 ];
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
-function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
+function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
 function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const { pathname, hash } = useLocation();

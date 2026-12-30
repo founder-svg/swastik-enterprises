@@ -27,7 +27,7 @@ export default function LoginPage() {
     <div className="a-login">
       <div className="a-login-card">
         <div className="a-login-brand">
-          <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+          <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
           <div>
             <strong>SWASTIK</strong>
             <span>Customer estate workspace</span>

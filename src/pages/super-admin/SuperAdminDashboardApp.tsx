@@ -137,7 +137,7 @@ export default function SuperAdminDashboardApp() {
         <aside className="portal-sidebar">
           <div className="portal-sidebar-top">
             <Link to="/" className="portal-brand">
-              <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+              <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
               <div>
                 <strong>SUPER ADMIN</strong>
                 <span>Owner Control · swastiklands.online</span>

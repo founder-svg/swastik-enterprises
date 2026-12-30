@@ -67,7 +67,7 @@ export default function AdminLayout() {
     <div className="admin-root">
       <div className="a-mobile-bar">
         <div className="a-mobile-brand">
-          <span className="a-brand-mark"><img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik" /></span>
+          <span className="a-brand-mark"><img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik" /></span>
           <div>
             <strong>SWASTIK</strong>
             <span>Estate workspace</span>
@@ -97,7 +97,7 @@ export default function AdminLayout() {
       <aside id="admin-navigation" className={`a-sidebar${menuOpen ? ' is-open' : ''}`}>
         <div className="a-brand">
           <div className="a-brand-mark">
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik" />
           </div>
           <div className="a-brand-name">
             <strong>SWASTIK</strong>

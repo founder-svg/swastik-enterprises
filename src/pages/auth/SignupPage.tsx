@@ -36,7 +36,7 @@ export default function SignupPage() {
       <div className="portal-login-card" style={{ width: 'min(560px, 100%)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div className="portal-brand" style={{ padding: 0 }}>
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
             <div>
               <strong>SWASTIK ENTERPRISES</strong>
               <span>B2B Workspace Activation</span>

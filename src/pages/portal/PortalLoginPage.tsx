@@ -95,7 +95,7 @@ export default function PortalLoginPage() {
       <div className="portal-login-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div className="portal-brand" style={{ padding: 0 }}>
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
             <div>
               <strong>SWASTIK ENTERPRISES</strong>
               <span>Buyer Portal · swastiklands.online</span>

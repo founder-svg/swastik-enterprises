@@ -41,7 +41,7 @@ export default function UnifiedLoginPage() {
       <div className="portal-login-card" style={{ width: 'min(520px, 100%)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div className="portal-brand" style={{ padding: 0 }}>
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
             <div>
               <strong>SWASTIK ENTERPRISES</strong>
               <span>4-Tier Platform · swastiklands.online</span>

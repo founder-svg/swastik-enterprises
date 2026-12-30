@@ -12,7 +12,7 @@ export default function CompanyBrandingStudio() {
   const [companyName, setCompanyName] = useState(existing?.companyName ?? 'Riva Farms Ventures');
   const [whatsappNumber, setWhatsappNumber] = useState(existing?.whatsappNumber ?? '919537062209');
   const [instagramUrl, setInstagramUrl] = useState(existing?.instagramUrl ?? 'https://instagram.com/rivafarms.kutch');
-  const [logoUrl, setLogoUrl] = useState(existing?.logoUrl ?? `${import.meta.env.BASE_URL}swastik-logo.png`);
+  const [logoUrl, setLogoUrl] = useState(existing?.logoUrl ?? `${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`);
   const [saved, setSaved] = useState(false);
 
   const handleLogoFile = (e: ChangeEvent<HTMLInputElement>) => {
