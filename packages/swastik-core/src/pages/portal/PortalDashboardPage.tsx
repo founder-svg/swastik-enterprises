@@ -44,7 +44,7 @@ const NAV_ITEMS: Array<{ id: PortalTab; label: string; shortLabel: string; icon:
   { id: 'overview', label: 'Portfolio Overview', shortLabel: 'Portfolio', icon: LayoutDashboard },
   { id: 'map', label: 'My Plot on Map', shortLabel: '3D Map', icon: MapPin },
   { id: 'map-builder', label: 'CAD & GPS Studio', shortLabel: 'Studio', icon: Layers },
-  { id: 'branding', label: 'Company Branding', shortLabel: 'Brand', icon: Building2 },
+  { id: 'branding', label: 'Your Business', shortLabel: 'Business', icon: Building2 },
   { id: 'payments', label: 'Payments & Ledger', shortLabel: 'Ledger', icon: IndianRupee },
   { id: 'documents', label: 'Document Vault', shortLabel: 'Vault', icon: FolderLock },
   { id: 'concierge', label: 'Visits & Support', shortLabel: 'Support', icon: Headphones },
@@ -199,7 +199,7 @@ export default function PortalDashboardPage() {
         <aside className="portal-sidebar" aria-label="Customer Portal navigation">
           <div className="portal-sidebar-top">
             <Link to="/" className="portal-brand">
-              <img src={company?.logoUrl || `${import.meta.env.BASE_URL}swastik-logo.png`} alt={company?.companyName || 'Swastik Enterprises'} />
+              <img src={company?.logoUrl || `${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt={company?.companyName || 'Swastik Enterprises'} />
               <div>
                 <strong>{company?.companyName || 'SWASTIK PORTAL'}</strong>
                 <span>swastiklands.online</span>
@@ -344,7 +344,7 @@ export default function PortalDashboardPage() {
             <PlotLayoutEngine companySlug={companySlug} actorRoleLabel="Customer Self-Service Studio" />
           )}
 
-          {activeTab === 'branding' && <CompanyBrandingStudio />}
+          {activeTab === 'branding' && <CompanyBrandingStudio companySlugOverride={companySlug} />}
 
           {activeTab === 'payments' && (
             <PaymentLedger

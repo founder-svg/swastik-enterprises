@@ -24,7 +24,7 @@ export default function PortalPartnerFooter() {
       {/* Swastik Enterprises Company Info */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <img
-          src={`${import.meta.env.BASE_URL}swastik-logo.png`}
+          src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`}
           alt="Swastik Enterprises"
           style={{
             width: 38,
@@ -36,7 +36,7 @@ export default function PortalPartnerFooter() {
         />
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ color: '#ffffff', fontSize: 13.5 }}>Swastik Enterprises</strong>
+            <strong style={{ color: '#ffffff', fontSize: 13.5 }}>Powered by Swastik</strong>
             <span style={{ color: '#fb923c', fontSize: 11, fontWeight: 700 }}>· Interactive Plot Experiences</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 4, fontSize: 12, color: '#94a3b8' }}>
@@ -94,7 +94,7 @@ export default function PortalPartnerFooter() {
           <span style={{ display: 'block', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#94a3b8' }}>
             Technology Partner
           </span>
-          <strong style={{ color: '#ffffff', fontSize: 13 }}>Wixfox Technologies</strong>
+          <strong style={{ color: '#ffffff', fontSize: 13 }}>Wixfox Solutions</strong>
         </div>
       </div>
     </footer>

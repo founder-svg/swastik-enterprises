@@ -8,6 +8,12 @@ export type UserRole = 'super_admin' | 'admin' | 'customer' | 'technician';
 
 export type WorkspaceStatus = 'Active' | 'Pending Payment' | 'Suspended';
 
+export interface BusinessGalleryItem {
+  id: string;
+  title: string;
+  url: string;
+}
+
 export interface CompanyWorkspace {
   id: string;
   companyName: string;
@@ -18,7 +24,12 @@ export interface CompanyWorkspace {
   address: string;
   logoUrl?: string;
   whatsappNumber: string;
+  whatsappMessage?: string;
   instagramUrl: string;
+  locationUrl?: string;
+  brochureUrl?: string;
+  brochureName?: string;
+  gallery?: BusinessGalleryItem[];
   status: WorkspaceStatus;
   paymentRef: string;
   amountPaid: number;
@@ -341,6 +352,22 @@ export const subscribePlatformState = (cb: () => void): (() => void) => {
   };
 };
 
+export const normalizeInstagramUrl = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const handle = trimmed.replace(/^@+/, '').replace(/^instagram\.com\//i, '').replace(/^\/+/, '');
+  return handle ? `https://instagram.com/${handle}` : '';
+};
+
+export const formatInstagramHandle = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/instagram\.com\/([^/?#]+)/i);
+  const raw = match ? match[1] : trimmed.replace(/^@+/, '');
+  return raw ? `@${raw}` : '';
+};
+
 export const slugifyCompany = (name: string): string =>
   name
     .toLowerCase()
@@ -360,6 +387,11 @@ export const upsertCompanyWorkspace = (company: CompanyWorkspace): PlatformState
   writeState(next);
   void pushTenantToSupabase(company);
   return next;
+};
+
+export const getBusinessProfileBySlug = (slug?: string): CompanyWorkspace | undefined => {
+  if (!slug) return undefined;
+  return readState().companies.find((c) => c.companySlug === slug);
 };
 
 export async function pushTenantToSupabase(company: CompanyWorkspace): Promise<void> {

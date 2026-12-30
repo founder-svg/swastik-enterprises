@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, Layers, MapPin, Pencil } from 'lucide-react';
 import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
+import BusinessMapBar from '../../components/shared/BusinessMapBar';
 import { homeRouteForRole, useAuth } from '../../context/AuthContext';
 import { isCustomerAuthenticated } from '../../services/customerPortalApi';
 import { clientProjects, clientDocuments, documentsForProject, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from '../../lib/clientProjects';
@@ -430,25 +431,33 @@ export default function ProjectViewerPage() {
           )}
         </Suspense>
       ) : (
-        <AestheticMapCanvas
-          projectName={projectName}
-          projectSlug={project.slug}
-          center={center}
-          plots={[]}
-          locationLabel={project.location}
-          mapUrl={project.mapUrl}
-          summary={project.summary}
-          highlights={project.highlights}
-          nearbyFallback={project.nearbyFallback}
-          cadPreview={project.cadPreview}
-          documents={documents}
-          svgPlotData={svgPlotData}
-          geoCorners={geoCorners}
-          blocks={blocks}
-          labelOverrides={labelOverrides}
-          googleMapsUrl={project.mapUrl}
-          dimensionOverrides={dimensionOverrides}
-        />
+        <>
+          <AestheticMapCanvas
+            projectName={projectName}
+            projectSlug={project.slug}
+            center={center}
+            plots={[]}
+            locationLabel={project.location}
+            mapUrl={project.mapUrl}
+            summary={project.summary}
+            highlights={project.highlights}
+            nearbyFallback={project.nearbyFallback}
+            cadPreview={project.cadPreview}
+            documents={documents}
+            svgPlotData={svgPlotData}
+            geoCorners={geoCorners}
+            blocks={blocks}
+            labelOverrides={labelOverrides}
+            googleMapsUrl={project.mapUrl}
+            dimensionOverrides={dimensionOverrides}
+          />
+          <BusinessMapBar
+            projectSlug={project.slug}
+            fallbackName={projectName}
+            fallbackLocation={project.location}
+            fallbackMapUrl={project.mapUrl}
+          />
+        </>
       )}
     </div>
   );
