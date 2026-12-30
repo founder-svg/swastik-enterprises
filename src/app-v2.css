@@ -105,6 +105,15 @@ html, body { overflow-x: clip; }
 
 /* --- Hero actions wrap & embedded Regal Farms 3D map --- */
 .hero-v2-actions { flex-wrap: wrap; }
+.project-map-embeds {
+  display: grid;
+  gap: 44px;
+}
+.project-map-embeds .regal-farms-embed:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .regal-farms-embed {
   margin-top: 44px;
   padding-top: 38px;

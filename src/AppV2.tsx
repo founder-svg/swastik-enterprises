@@ -4,7 +4,6 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from './lib/clientProjects';
 import CompanyBranding from './components/shared/CompanyBranding';
-import { formatDistance } from './lib/autoDetectArea';
 import plotDataJson from './lib/plotData.json';
 import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
 import './pricing.css';
@@ -97,55 +96,68 @@ function HomeV2() {
         <div><span className="kicker">Client projects</span><h2>Explore the places<br /><em>and their context.</em></h2></div>
         <p>Each preview shows the project layout and its nearby surroundings. Open a map for detailed context.</p>
       </div>
-      <div className="project-list">
-        {publishedProjects.map((project, index) => {
+      <div className="project-map-embeds">
+        {publishedProjects.map((project) => {
           const plotCount = plotCountsBySlug[project.slug] ?? 0;
+          const viewerPath = `/viewer/${project.slug}`;
           return (
-            <Link className={`project-tile tile-${index}`} to={`/viewer/${project.slug}`} key={project.slug}>
-              <div className="tile-art">
-                {project.cadPreview && <img className="tile-cad-preview" src={`${import.meta.env.BASE_URL}${project.cadPreview.asset}`} alt={`${project.name} AutoCAD layout preview`} />}
-                <span className="tile-live"><i /> {plotCount > 0 ? `${plotCount} plots · 3D map` : 'CAD layout preview'}</span>
-                <span className="tile-cad-caption">Indicative placement · open map</span>
-                <span className="tile-plot tile-plot-a">{project.category}</span>
-                <span className="tile-plot tile-plot-c">{project.highlights?.[0] ?? (plotCount > 0 ? 'Interactive parcels' : 'Nearby map')}</span>
+            <article className="regal-farms-embed project-map-embed" key={project.slug}>
+              <div className="regal-farms-embed-header">
+                <div>
+                  <span className="kicker">
+                    <Layers3 size={13} /> {project.category}
+                    {plotCount > 0 ? ` · ${plotCount} plots · live 3D map` : ' · live 3D map'}
+                  </span>
+                  <h3>{project.name}</h3>
+                  <p>
+                    <MapPin size={13} /> {project.location}
+                    {project.highlights?.length ? ` · ${project.highlights.slice(0, 3).join(' · ')}` : ''}
+                  </p>
+                </div>
+                <div className="regal-farms-embed-actions">
+                  <Link className="primary-button" to={viewerPath}>
+                    Open full screen <ExternalLink size={14} />
+                  </Link>
+                  {project.mapUrl && (
+                    <a className="secondary-button" href={project.mapUrl} target="_blank" rel="noreferrer">
+                      Google Maps <ExternalLink size={14} />
+                    </a>
+                  )}
+                </div>
               </div>
-              <div className="tile-copy">
-                <span>{project.category}</span>
-                <h3>{project.name}</h3>
-                <p><MapPin size={13} /> {project.location}</p>
-                {project.nearbyFallback.length > 0 && <div className="tile-surroundings">
-                  <span className="tile-surroundings-label">Nearby</span>
-                  <div>{project.nearbyFallback.slice(0, 2).map((place) => <p key={place.id}>
-                    <MapPin size={11} /><span>{place.name}</span><small>{place.category} · ~{formatDistance(place.distanceMeters)}</small>
-                  </p>)}</div>
-                </div>}
-                <strong>Explore project map <ArrowRight size={14} /></strong>
+              <div className="regal-farms-frame-wrap">
+                <iframe
+                  className="regal-farms-frame"
+                  src={viewerPath}
+                  title={`${project.name} — Interactive 3D Plot Map`}
+                  allow="fullscreen; geolocation"
+                />
               </div>
-            </Link>
+            </article>
           );
         })}
-      </div>
-      <div className="regal-farms-embed" id="regal-farms">
-        <div className="regal-farms-embed-header">
-          <div>
-            <span className="kicker"><Layers3 size={13} /> Live 3D plot map</span>
-            <h3>Regal Farms</h3>
-            <p><MapPin size={13} /> State Highway 6, Nagavaladiya, Kutch · Interactive 2D/3D satellite map, live plot status, search, filters, gallery &amp; brochure</p>
+        <article className="regal-farms-embed project-map-embed" id="regal-farms">
+          <div className="regal-farms-embed-header">
+            <div>
+              <span className="kicker"><Layers3 size={13} /> Farm plots · live 3D map</span>
+              <h3>Regal Farms</h3>
+              <p><MapPin size={13} /> State Highway 6, Nagavaladiya, Kutch · Interactive 2D/3D satellite map, live plot status, search, filters, gallery &amp; brochure</p>
+            </div>
+            <div className="regal-farms-embed-actions">
+              <a className="secondary-button" href="/regal-map/" target="_blank" rel="noreferrer">
+                Open full screen <ExternalLink size={14} />
+              </a>
+            </div>
           </div>
-          <div className="regal-farms-embed-actions">
-            <a className="secondary-button" href="/regal-map/" target="_blank" rel="noreferrer">
-              Open full screen <ExternalLink size={14} />
-            </a>
+          <div className="regal-farms-frame-wrap">
+            <iframe
+              className="regal-farms-frame"
+              src="/regal-map/"
+              title="Regal Farms — Interactive 3D Plot Map"
+              allow="fullscreen; geolocation"
+            />
           </div>
-        </div>
-        <div className="regal-farms-frame-wrap">
-          <iframe
-            className="regal-farms-frame"
-            src="/regal-map/"
-            title="Regal Farms — Interactive 3D Plot Map"
-            allow="fullscreen; geolocation"
-          />
-        </div>
+        </article>
       </div>
     </section>
     <section className="home-section home-pricing-section" id="pricing">
