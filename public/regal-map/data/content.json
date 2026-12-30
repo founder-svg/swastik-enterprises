@@ -1,0 +1,68 @@
+{
+  "whatsapp": {
+    "phone": "919624000566",
+    "message": "Hello , I am Looking Regal Farm 😀 , I Want to Buy My Farm House ✨ , I am interested to Buy My Farm House at Regal Farm 🦚 !!!"
+  },
+  "instagram": {
+    "url": "https://www.instagram.com/regal_group_kutch/"
+  },
+  "instagramUrl": "https://www.instagram.com/regal_group_kutch/",
+  "info": {
+    "title": "Regal Farms",
+    "tagline": "Luxury Farm House 🦚✨",
+    "description": "Experience serene nature and modern amenities at Regal Farms.",
+    "location": "State Highway 6, Nagavaladiya, Kutch",
+    "amenities": "Clubhouse, Infinity Pool, Cricket Turf, Organic Gardens",
+    "developer": "Regal Group"
+  },
+  "brochure": {
+    "url": "./assets/Regal_Farm_Brochure.pdf",
+    "filename": "Regal Farm .pdf",
+    "uploadedAt": "2026-11-05T18:46:46.766Z"
+  },
+  "gallery": [
+    {
+      "id": "g_1",
+      "url": "./gallery/gallery_1793902296322_1001132651.png",
+      "title": "Regal Farm",
+      "uploadedAt": "2026-11-05T18:11:36.369Z"
+    },
+    {
+      "id": "g_2",
+      "url": "./gallery/gallery_1793902327504_1001132653.png",
+      "title": "Top view of entry",
+      "uploadedAt": "2026-11-05T18:12:07.554Z"
+    },
+    {
+      "id": "g_3",
+      "url": "./gallery/gallery_1793902368366_1001132652.png",
+      "title": "Elegance",
+      "uploadedAt": "2026-11-05T18:12:48.400Z"
+    },
+    {
+      "id": "g_4",
+      "url": "./gallery/gallery_1793902413839_1001132650.png",
+      "title": "Attractive Fountain",
+      "uploadedAt": "2026-11-05T18:13:33.901Z"
+    },
+    {
+      "id": "g_5",
+      "url": "./gallery/gallery_1793902445091_1001132654.png",
+      "title": "Front Gate Elevation",
+      "uploadedAt": "2026-11-05T18:14:05.128Z"
+    },
+    {
+      "id": "g_6",
+      "url": "./gallery/gallery_1793902500684_1001132655.png",
+      "title": "Luxury Curve",
+      "uploadedAt": "2026-11-05T18:15:00.718Z"
+    },
+    {
+      "id": "img_1793902637426_frgx",
+      "url": "./gallery/gallery_1793902637401_1000915126.jpg",
+      "title": "First Look",
+      "uploadedAt": "2026-11-05T18:17:17.426Z"
+    }
+  ],
+  "websiteLive": true
+}

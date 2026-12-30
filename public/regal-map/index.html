@@ -1,0 +1,293 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Regal Farms | Interactive 3D Plot Map</title>
+  <meta name="viewport" content="width=device-width, initial-scale=0.9" />
+  <link rel="icon" href="../swastik-logo.png" />
+
+  <!-- UI STYLES -->
+  <link rel="stylesheet" href="./ui.css" />
+
+  <!-- Mapbox GL JS -->
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.css" rel="stylesheet" />
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
+
+  <script src="./gsap.min.js"></script>
+
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.182.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.182.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+
+<body>
+
+  <!-- ======================
+       MAPBOX SATELLITE BASEMAP
+  ======================= -->
+  <div id="map"></div>
+
+  <!-- ======================
+       TOP LEFT BRANDING
+  ======================= -->
+  <div class="ui-brand">
+    <span class="ui-brand-text">REGAL FARMS</span>
+  </div>
+
+  <!-- ======================
+       TOP LEFT COMPASS WIDGET (PART B)
+  ======================= -->
+  <div class="ui-compass-container">
+    <button class="ui-compass-btn js-compass-btn" type="button" aria-label="Reset North" title="Reset North">
+      <div class="ui-compass-dial js-compass-dial">
+        <span class="ui-compass-cardinal ui-compass-n">N</span>
+        <span class="ui-compass-cardinal ui-compass-e">E</span>
+        <span class="ui-compass-cardinal ui-compass-s">S</span>
+        <span class="ui-compass-cardinal ui-compass-w">W</span>
+        <div class="ui-compass-needle">
+          <div class="ui-needle-north"></div>
+          <div class="ui-needle-south"></div>
+          <div class="ui-needle-pivot"></div>
+        </div>
+      </div>
+    </button>
+  </div>
+
+  <!-- ======================
+       FILTERS PANEL
+  ======================= -->
+  <div class="ui-filters-panel js-filters-panel" id="uiFiltersPanel" hidden>
+    <!-- Mobile Drag Handle -->
+    <div class="ui-sheet-handle-wrap js-sheet-handle">
+      <div class="ui-sheet-handle-bar"></div>
+    </div>
+
+    <div class="ui-filters-header">
+      <div class="ui-filters-title-wrap">
+        <svg class="ui-filters-title-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="6" x2="20" y2="6"></line>
+          <circle cx="8" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <circle cx="16" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+          <line x1="4" y1="18" x2="20" y2="18"></line>
+          <circle cx="10" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
+        </svg>
+        <span class="ui-filters-title">Filters</span>
+      </div>
+      <div class="ui-filters-actions">
+        <button type="button" class="ui-filters-reset js-filters-reset">Reset</button>
+        <button type="button" class="ui-filters-close js-filters-close" aria-label="Close filters">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Area Section -->
+    <div class="ui-filters-section ui-filters-area-section">
+      <div class="ui-filters-section-label">Area</div>
+      <div class="ui-filters-range-row">
+        <div class="ui-range-chip js-area-min-chip"><span class="js-area-min-val">0</span> m²</div>
+        <span class="ui-range-dash">-</span>
+        <div class="ui-range-chip js-area-max-chip"><span class="js-area-max-val">0</span> m²</div>
+      </div>
+      
+      <!-- Histogram -->
+      <div class="ui-filters-histogram js-filters-histogram"></div>
+
+      <!-- Dual Range Slider -->
+      <div class="ui-range-slider-wrap js-range-slider">
+        <div class="ui-range-track-bg"></div>
+        <div class="ui-range-track-active js-range-active-track"></div>
+        <div class="ui-range-handle ui-range-handle-min js-handle-min" tabindex="0" role="slider" aria-label="Minimum area">
+          <svg class="ui-handle-arrow" width="18" height="18" viewBox="0 0 18 18" fill="white">
+            <polygon points="9,0 18,18 0,18" />
+          </svg>
+        </div>
+        <div class="ui-range-handle ui-range-handle-max js-handle-max" tabindex="0" role="slider" aria-label="Maximum area">
+          <svg class="ui-handle-arrow" width="18" height="18" viewBox="0 0 18 18" fill="white">
+            <polygon points="9,0 18,18 0,18" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Divider -->
+    <hr class="ui-filters-divider" />
+
+    <!-- Status Section -->
+    <div class="ui-filters-section">
+      <div class="ui-filters-section-label">Status</div>
+      <div class="ui-filters-status-chips js-status-chips">
+        <button type="button" class="ui-status-chip js-chip-available" data-status="available">Available</button>
+        <button type="button" class="ui-status-chip js-chip-construction" data-status="construction">Builder</button>
+        <button type="button" class="ui-status-chip js-chip-sold" data-status="sold">Sold</button>
+      </div>
+    </div>
+
+    <!-- Divider -->
+    <hr class="ui-filters-divider" />
+
+    <!-- Footer -->
+    <div class="ui-filters-footer">
+      <span class="js-filters-match-text">Match: 189 / 189</span>
+    </div>
+  </div>
+
+  <!-- ======================
+       TOP RIGHT STANDALONE "DEVELOPED BY" BUTTON
+  ======================= -->
+  <div class="ui-top-right">
+    <button class="ui-circle-btn ui-standalone-top-btn js-map-btn" type="button"
+      aria-label="Swastik by Shreeji infotech" title="Developed by Swastik by Shreeji infotech">
+      <img src="./icons/swastik-logo-transparent.png" alt="Swastik by Shreeji infotech" class="ui-swastik-top-logo" />
+      <span class="ui-top-right-tooltip">Swastik by Shreeji infotech</span>
+    </button>
+  </div>
+
+  <!-- ======================
+       RIGHT SIDE ACTION BUTTONS
+  ======================= -->
+  <div class="ui-right-stack">
+    <button class="ui-circle-btn js-filter-btn" type="button" aria-label="Toggle filters" title="Filters"
+      aria-pressed="false">
+      <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="6" x2="20" y2="6"></line>
+        <circle cx="8" cy="6" r="2.5" fill="currentColor"></circle>
+        <line x1="4" y1="12" x2="20" y2="12"></line>
+        <circle cx="16" cy="12" r="2.5" fill="currentColor"></circle>
+        <line x1="4" y1="18" x2="20" y2="18"></line>
+        <circle cx="10" cy="18" r="2.5" fill="currentColor"></circle>
+      </svg>
+      <span class="ui-filter-dot" aria-hidden="true" hidden></span>
+    </button>
+    <button class="ui-circle-btn js-2d-btn" type="button" aria-label="Toggle 2D/3D view" title="Toggle 2D/3D view"
+      aria-pressed="false">
+      <img src="./icons/3d.png" alt="3D" class="ui-icon" />
+    </button>
+    <div class="ui-stack-row">
+      <button class="ui-circle-btn js-whatsapp-btn" type="button" aria-label="Chat on WhatsApp"
+        title="Chat on WhatsApp">
+        <svg class="ui-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+          <path
+            d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+        </svg>
+      </button>
+      <button class="ui-circle-btn js-home-btn" type="button" aria-label="Reset view" title="Reset view">
+        <img src="./icons/home.png" alt="Home" class="ui-icon" />
+      </button>
+    </div>
+    <div class="ui-stack-row">
+      <button class="ui-circle-btn js-instagram-btn" type="button" aria-label="Open Instagram profile"
+        title="Open Instagram profile">
+        <svg class="ui-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect>
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+          <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line>
+        </svg>
+      </button>
+      <button class="share-btn ui-circle-btn js-share-btn" type="button" aria-label="Share site" title="Share site">
+        <img src="./icons/share.png" alt="Share" class="ui-icon" />
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================
+       BOTTOM RIGHT UI PANEL
+  ======================= -->
+  <div class="ui-bottom-panel">
+
+    <!-- STATUS ROW (aligned horizontally with Share button, left-aligned) -->
+    <div class="ui-status-row">
+      <div class="ui-status-area">
+        <div class="ui-status-legend js-status-legend" aria-hidden="true">
+          <div class="ui-status-legend-item">
+            <span class="ui-status-dot ui-status-dot-available" aria-hidden="true"></span>
+            <span>Available</span>
+          </div>
+          <div class="ui-status-legend-item">
+            <span class="ui-status-dot ui-status-dot-sold" aria-hidden="true"></span>
+            <span>Sold</span>
+          </div>
+          <div class="ui-status-legend-item">
+            <span class="ui-status-dot ui-status-dot-construction" aria-hidden="true"></span>
+            <span>Builder</span>
+          </div>
+        </div>
+        <button class="ui-status-toggle js-status-toggle" type="button" aria-pressed="false" aria-label="Toggle status"
+          title="Toggle status">
+          <span class="ui-status-label">Status</span>
+          <span class="ui-status-switch" aria-hidden="true">
+            <span class="ui-status-knob"></span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ACTION GRID (Strict 3 columns x 2 rows) -->
+    <div class="ui-action-grid">
+      <!-- Row 1: Gallery, Search, GPS -->
+      <button class="ui-pill-btn js-gallery-btn" type="button" title="Gallery">
+        <img src="./icons/gallery.png" alt="Gallery" class="ui-pill-icon" />
+        <span>Gallery</span>
+      </button>
+
+      <div class="ui-pill-btn ui-search-pill" title="Search Plot">
+        <img src="./icons/loupe.png" alt="Search" class="ui-pill-icon" />
+        <input type="text" class="ui-search-input" placeholder="Search" autocomplete="off" />
+      </div>
+
+      <button class="ui-pill-btn js-shreeji-btn" type="button" title="Shreeji">
+        <img src="./icons/swastik-logo-transparent.png" alt="Shreeji" class="ui-pill-icon ui-shreeji-logo-icon" />
+        <span>Shreeji</span>
+      </button>
+
+      <!-- Row 2: Brochure, Info, Locate -->
+      <button class="ui-pill-btn js-brochure-btn" type="button" title="Brochure">
+        <svg class="ui-pill-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+          <path d="M6 6h10" />
+          <path d="M6 10h10" />
+        </svg>
+        <span>Brochure</span>
+      </button>
+
+      <button class="ui-pill-btn js-info-btn" type="button" title="Project Info">
+        <img src="./icons/info.png" alt="Info" class="ui-pill-icon" />
+        <span>Info</span>
+      </button>
+
+      <button class="ui-pill-btn js-locate-btn" type="button" title="Locate on Map">
+        <img src="./icons/send.png" alt="Locate" class="ui-pill-icon" />
+        <span>Locate</span>
+      </button>
+    </div>
+
+  </div>
+
+  <div class="ui-modal-backdrop" id="uiModalBackdrop" hidden>
+    <div class="ui-modal" role="dialog" aria-modal="true" aria-labelledby="uiModalTitle">
+      <div class="ui-modal-header">
+        <h2 id="uiModalTitle">Details</h2>
+        <button class="ui-modal-close" type="button" aria-label="Close">Close</button>
+      </div>
+      <div class="ui-modal-body" id="uiModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Three.js App -->
+  <script type="module" src="./main.js"></script>
+</body>
+
+</html>

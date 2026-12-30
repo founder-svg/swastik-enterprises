@@ -60,6 +60,7 @@ function SiteHeader() {
           <Link to="/onboard" className={pathname === '/onboard' || pathname === '/create' ? 'is-active' : ''} onClick={() => setMenu(false)}>Create your project</Link>
           <Link to="/portal" className={pathname.startsWith('/portal') || pathname.startsWith('/customer') ? 'is-active' : ''} onClick={() => setMenu(false)}>Buyer Portal</Link>
           <Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link>
+          <a href="#regal-farms" onClick={() => setMenu(false)}>Regal Farms</a>
           <div className="mobile-nav-actions">
             <Link to={authed ? workspaceTarget : '/login'} className="secondary-button" onClick={() => setMenu(false)}>
               <UserRound size={14} /> {authed ? 'Open workspace' : 'Sign in'}
@@ -85,7 +86,11 @@ function SiteHeader() {
 
 function HomeV2() {
   return <div className="app-shell"><SiteHeader /><main className="home-main">
-    <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions"><Link className="primary-button" to={DEFAULT_VIEWER_PATH}><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link><a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a></div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>SWASTIK GREENS</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
+    <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions">
+  <Link className="primary-button" to={DEFAULT_VIEWER_PATH}><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link>
+  <a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a>
+  <a className="secondary-button" href="#regal-farms">Regal Farms Map <ArrowRight size={15} /></a>
+</div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>REGAL COMMERCIAL PLOT</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
     <section className="trust-row"><span>Inspired by the best plot-viewing experiences</span><div /><span>Built for Indian real-estate teams</span><div /><span>Mobile · Desktop · WhatsApp</span></section>
     <section className="home-section" id="projects">
       <div className="section-lead">
@@ -119,6 +124,28 @@ function HomeV2() {
             </Link>
           );
         })}
+      </div>
+      <div className="regal-farms-embed" id="regal-farms">
+        <div className="regal-farms-embed-header">
+          <div>
+            <span className="kicker"><Layers3 size={13} /> Live 3D plot map</span>
+            <h3>Regal Farms</h3>
+            <p><MapPin size={13} /> State Highway 6, Nagavaladiya, Kutch · Interactive 2D/3D satellite map, live plot status, search, filters, gallery &amp; brochure</p>
+          </div>
+          <div className="regal-farms-embed-actions">
+            <a className="secondary-button" href="/regal-map/" target="_blank" rel="noreferrer">
+              Open full screen <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+        <div className="regal-farms-frame-wrap">
+          <iframe
+            className="regal-farms-frame"
+            src="/regal-map/"
+            title="Regal Farms — Interactive 3D Plot Map"
+            allow="fullscreen; geolocation"
+          />
+        </div>
       </div>
     </section>
     <section className="home-section home-pricing-section" id="pricing">
