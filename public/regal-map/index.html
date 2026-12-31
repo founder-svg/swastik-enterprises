@@ -5,7 +5,17 @@
   <meta charset="UTF-8" />
   <title>Regal Farms | Interactive 3D Plot Map</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <link rel="icon" href="../swastik-logo.png?v=20261231" />
+  <link rel="icon" href="../swastik-logo.png?v=20261231b" />
+
+  <!-- Import map MUST come before any module or modulepreload tag -->
+  <script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.182.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.182.0/examples/jsm/"
+  }
+}
+</script>
 
   <!-- Fast parallel connection & asset preloads -->
   <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
@@ -16,9 +26,6 @@
   <link rel="preload" as="fetch" crossorigin href="./data/roads.geojson?v=b7edb8d4d2" />
   <link rel="preload" as="fetch" crossorigin href="./data/plots.json" />
   <link rel="preload" as="fetch" crossorigin href="./data/content.json" />
-  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/build/three.module.js" crossorigin />
-  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/examples/jsm/controls/OrbitControls.js" crossorigin />
-  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/examples/jsm/loaders/SVGLoader.js" crossorigin />
 
   <!-- UI STYLES -->
   <link rel="stylesheet" href="./ui.css" />
@@ -28,15 +35,6 @@
   <script src="https://api.mapbox.com/mapbox-gl-js/v3.2.0/mapbox-gl.js"></script>
 
   <script src="./gsap.min.js"></script>
-
-  <script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.182.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.182.0/examples/jsm/"
-  }
-}
-</script>
 </head>
 
 <body>

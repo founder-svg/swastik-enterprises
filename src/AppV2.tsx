@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, UserRound, X } from 'lucide-react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, documentsForProject, findPublishedProject, publishedProjects, type ClientProject } from './lib/clientProjects';
 import CompanyBranding from './components/shared/CompanyBranding';
@@ -95,8 +95,46 @@ function SiteHeader() {
   );
 }
 
+function ExploreConfirmModal({
+  open,
+  title,
+  onYes,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  onYes: () => void;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="explore-confirm-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Explore ${title}`}
+      onClick={onClose}
+    >
+      <div className="explore-confirm-modal" onClick={(e) => e.stopPropagation()}>
+        <span className="kicker"><Layers3 size={12} /> {title}</span>
+        <h4>Do you want to explore the map?</h4>
+        <p>Tap Yes to open the full interactive 3D satellite map for {title}.</p>
+        <div className="explore-confirm-actions">
+          <button type="button" className="primary-button" onClick={onYes}>
+            Yes, Open Map <ArrowRight size={15} />
+          </button>
+          <button type="button" className="secondary-button" onClick={onClose}>
+            No, Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InlineProjectPreviewMap({ project }: { project: ClientProject }) {
-  const [interactive, setInteractive] = useState(false);
+  const navigate = useNavigate();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const svgPlotData = (plotDataJson as unknown as Record<string, SvgProjectPlotData>)[project.slug];
   const saved = loadGeoCalibration(project.slug);
   const geoCorners =
@@ -120,94 +158,94 @@ function InlineProjectPreviewMap({ project }: { project: ClientProject }) {
   }, []);
 
   return (
-    <div className={`regal-farms-frame-wrap is-inline-map${interactive ? ' is-interactive' : ''}`}>
-      <Suspense
-        fallback={
-          <div className="inline-map-loading">
-            <span>Loading {project.name}…</span>
-          </div>
-        }
-      >
-        <AestheticMapCanvas
-          projectName={project.name}
-          projectSlug={project.slug}
-          center={project.center}
-          plots={[]}
-          locationLabel={project.location}
-          mapUrl={project.mapUrl}
-          summary={project.summary}
-          highlights={project.highlights}
-          nearbyFallback={project.nearbyFallback}
-          cadPreview={project.cadPreview}
-          documents={documents}
-          svgPlotData={svgPlotData}
-          geoCorners={geoCorners}
-          blocks={blocks}
-          labelOverrides={labelOverrides}
-          googleMapsUrl={project.mapUrl}
-          dimensionOverrides={dimensionOverrides}
-        />
-        <BusinessMapBar
-          projectSlug={project.slug}
-          fallbackName={project.name}
-          fallbackLocation={project.location}
-          fallbackMapUrl={project.mapUrl}
-        />
-      </Suspense>
-      {!interactive ? (
+    <>
+      <div className="regal-farms-frame-wrap is-inline-map">
+        <Suspense
+          fallback={
+            <div className="inline-map-loading">
+              <span>Loading {project.name}…</span>
+            </div>
+          }
+        >
+          <AestheticMapCanvas
+            projectName={project.name}
+            projectSlug={project.slug}
+            center={project.center}
+            plots={[]}
+            locationLabel={project.location}
+            mapUrl={project.mapUrl}
+            summary={project.summary}
+            highlights={project.highlights}
+            nearbyFallback={project.nearbyFallback}
+            cadPreview={project.cadPreview}
+            documents={documents}
+            svgPlotData={svgPlotData}
+            geoCorners={geoCorners}
+            blocks={blocks}
+            labelOverrides={labelOverrides}
+            googleMapsUrl={project.mapUrl}
+            dimensionOverrides={dimensionOverrides}
+          />
+          <BusinessMapBar
+            projectSlug={project.slug}
+            fallbackName={project.name}
+            fallbackLocation={project.location}
+            fallbackMapUrl={project.mapUrl}
+          />
+        </Suspense>
         <button
           type="button"
           className="map-touch-shield"
-          onClick={() => setInteractive(true)}
-          aria-label={`Interact with ${project.name}`}
+          onClick={() => setConfirmOpen(true)}
+          aria-label={`Explore ${project.name} map`}
         >
           <span>Tap to explore map</span>
         </button>
-      ) : (
-        <button
-          type="button"
-          className="map-touch-done"
-          onClick={() => setInteractive(false)}
-          aria-label="Lock map scrolling"
-        >
-          Done
-        </button>
-      )}
-    </div>
+      </div>
+      <ExploreConfirmModal
+        open={confirmOpen}
+        title={project.name}
+        onYes={() => {
+          setConfirmOpen(false);
+          navigate(`/viewer/${project.slug}`);
+        }}
+        onClose={() => setConfirmOpen(false)}
+      />
+    </>
   );
 }
 
 function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
-  const [interactive, setInteractive] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
-    <div className={`regal-farms-frame-wrap${interactive ? ' is-interactive' : ''}`}>
-      <iframe
-        className="regal-farms-frame"
-        src={src}
-        title={title}
-        allow="fullscreen; geolocation"
-        loading="eager"
-      />
-      {!interactive ? (
+    <>
+      <div className="regal-farms-frame-wrap">
+        <iframe
+          className="regal-farms-frame"
+          src={src}
+          title={title}
+          allow="fullscreen; geolocation"
+          loading="eager"
+        />
         <button
           type="button"
           className="map-touch-shield"
-          onClick={() => setInteractive(true)}
-          aria-label={`Interact with ${title}`}
+          onClick={() => setConfirmOpen(true)}
+          aria-label={`Explore ${title}`}
         >
           <span>Tap to explore map</span>
         </button>
-      ) : (
-        <button
-          type="button"
-          className="map-touch-done"
-          onClick={() => setInteractive(false)}
-          aria-label="Lock map scrolling"
-        >
-          Done
-        </button>
-      )}
-    </div>
+      </div>
+      <ExploreConfirmModal
+        open={confirmOpen}
+        title={title.replace(/\s*—.*$/, '')}
+        onYes={() => {
+          setConfirmOpen(false);
+          window.location.href = src;
+        }}
+        onClose={() => setConfirmOpen(false)}
+      />
+    </>
   );
 }
 
