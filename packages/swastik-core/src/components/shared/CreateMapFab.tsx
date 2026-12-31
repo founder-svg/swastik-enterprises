@@ -47,14 +47,14 @@ const COPY: Record<
   en: {
     code: 'EN',
     label: 'English',
-    bubbleQ: 'Do you want your custom 3D map?',
+    bubbleQ: 'Do you want your project 3D map?',
     bubbleCta: 'Click here',
     kicker: 'Swastik Interactive 3D Maps',
-    title: 'Get your custom 3D plot map',
+    title: 'Get your project 3D plot map',
     desc: 'Turn your approved layout into a shareable satellite map with live plot status, your agency logo, gallery, brochure, and instant WhatsApp leads.',
-    customMsgLabel: 'Your custom message (editable)',
+    customMsgLabel: 'Your message (editable)',
     defaultMsg:
-      'Hi Swastik Enterprises, I want to create my own custom 3D interactive plot map for my project. Please share details & pricing.',
+      'Hi Swastik Enterprises, I want to create a 3D interactive plot map for my project. Please share details & pricing.',
     sendWa: 'Send message on WhatsApp',
     applyBtn: 'Apply Now — Create Your 3D Map',
     plansBtn: 'View Plans & Pricing',
@@ -66,14 +66,14 @@ const COPY: Record<
   hi: {
     code: 'हि',
     label: 'हिंदी',
-    bubbleQ: 'क्या आप अपना कस्टम 3D मैप बनवाना चाहते हैं?',
+    bubbleQ: 'क्या आप अपने प्रोजेक्ट का 3D मैप बनवाना चाहते हैं?',
     bubbleCta: 'यहाँ क्लिक करें',
     kicker: 'स्वस्तिक इंटरैक्टिव 3D मैप्स',
-    title: 'अपना कस्टम 3D प्लॉट मैप बनवाएं',
+    title: 'अपने प्रोजेक्ट का 3D प्लॉट मैप बनवाएं',
     desc: 'अपने अप्रूव्ड लेआउट को लाइव प्लॉट स्टेटस, आपकी एजेंसी का लोगो, गैलरी, ब्रोशर और WhatsApp इंक्वायरी के साथ शानदार 3D सैटेलाइट मैप में बदलें।',
-    customMsgLabel: 'अपना कस्टम संदेश लिखें',
+    customMsgLabel: 'अपना संदेश लिखें',
     defaultMsg:
-      'नमस्ते स्वास्तिक एंटरप्राइजेज, मैं अपने प्रोजेक्ट के लिए कस्टम 3D इंटरैक्टिव प्लॉट मैप बनवाना चाहता/चाहती हूँ। कृपया जानकारी और प्राइसिंग साझा करें।',
+      'नमस्ते स्वास्तिक एंटरप्राइजेज, मैं अपने प्रोजेक्ट का 3D इंटरैक्टिव प्लॉट मैप बनवाना चाहता/चाहती हूँ। कृपया जानकारी और प्राइसिंग साझा करें।',
     sendWa: 'WhatsApp पर संदेश भेजें',
     applyBtn: 'अभी अप्लाई करें — अपना 3D मैप बनवाएं',
     plansBtn: 'प्लान्स और प्राइसिंग देखें',
@@ -85,14 +85,14 @@ const COPY: Record<
   gu: {
     code: 'ગુ',
     label: 'ગુજરાતી',
-    bubbleQ: 'શું તમે તમારો કસ્ટમ 3D મેપ બનાવવા માંગો છો?',
+    bubbleQ: 'શું તમે તમારા પ્રોજેક્ટનો 3D મેપ બનાવવા માંગો છો?',
     bubbleCta: 'અહીં ક્લિક કરો',
     kicker: 'સ્વસ્તિક ઇન્ટરેક્ટિવ 3D મેપ્સ',
-    title: 'તમારો કસ્ટમ 3D પ્લોટ મેપ બનાવો',
+    title: 'તમારા પ્રોજેક્ટનો 3D પ્લોટ મેપ બનાવો',
     desc: 'તમારા મંજૂર લેઆઉટને લાઈવ પ્લોટ સ્ટેટસ, તમારી એજન્સીના લોગો, ગેલેરી, બ્રોશર અને સીધા WhatsApp ઇન્ક્વાયરી સાથે 3D સેટેલાઇટ મેપમાં બદલો.',
-    customMsgLabel: 'તમારો કસ્ટમ સંદેશ લખો',
+    customMsgLabel: 'તમારો સંદેશ લખો',
     defaultMsg:
-      'નમસ્તે સ્વસ્તિક એન્ટરપ્રાઇઝ, હું મારા પ્રોજેક્ટ માટે કસ્ટમ 3D ઇન્ટરેક્ટિવ પ્લોટ મેપ બનાવવા માંગુ છું. કૃપા કરીને વિગતો અને કિંમત જણાવો.',
+      'નમસ્તે સ્વસ્તિક એન્ટરપ્રાઇઝ, હું મારા પ્રોજેક્ટનો 3D ઇન્ટરેક્ટિવ પ્લોટ મેપ બનાવવા માંગુ છું. કૃપા કરીને વિગતો અને કિંમત જણાવો.',
     sendWa: 'WhatsApp પર સંદેશ મોકલો',
     applyBtn: 'હવે અપ્લાય કરો — 3D મેપ બનાવો',
     plansBtn: 'પ્લાન્સ અને કિંમત જુઓ',
@@ -160,7 +160,7 @@ export default function CreateMapFab() {
       <div
         className={`cmf-wrap${isViewer ? ' is-viewer' : ''}`}
         role="region"
-        aria-label="Create your own custom 3D map"
+        aria-label="Create your project 3D map"
       >
         <button
           type="button"
