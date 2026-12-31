@@ -83,6 +83,39 @@ function SiteHeader() {
   );
 }
 
+function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
+  const [interactive, setInteractive] = useState(false);
+  return (
+    <div className={`regal-farms-frame-wrap${interactive ? ' is-interactive' : ''}`}>
+      <iframe
+        className="regal-farms-frame"
+        src={src}
+        title={title}
+        allow="fullscreen; geolocation"
+      />
+      {!interactive ? (
+        <button
+          type="button"
+          className="map-touch-shield"
+          onClick={() => setInteractive(true)}
+          aria-label={`Interact with ${title}`}
+        >
+          <span>Tap to explore map</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="map-touch-done"
+          onClick={() => setInteractive(false)}
+          aria-label="Lock map scrolling"
+        >
+          Done
+        </button>
+      )}
+    </div>
+  );
+}
+
 function HomeV2() {
   return <div className="app-shell"><SiteHeader /><main className="home-main">
     <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions">
@@ -125,14 +158,7 @@ function HomeV2() {
                   )}
                 </div>
               </div>
-              <div className="regal-farms-frame-wrap">
-                <iframe
-                  className="regal-farms-frame"
-                  src={viewerPath}
-                  title={`${project.name} — Interactive 3D Plot Map`}
-                  allow="fullscreen; geolocation"
-                />
-              </div>
+              <EmbeddedMapFrame src={viewerPath} title={`${project.name} — Interactive 3D Plot Map`} />
             </article>
           );
         })}
@@ -149,14 +175,7 @@ function HomeV2() {
               </a>
             </div>
           </div>
-          <div className="regal-farms-frame-wrap">
-            <iframe
-              className="regal-farms-frame"
-              src="/regal-map/"
-              title="Regal Farms — Interactive 3D Plot Map"
-              allow="fullscreen; geolocation"
-            />
-          </div>
+          <EmbeddedMapFrame src="/regal-map/" title="Regal Farms — Interactive 3D Plot Map" />
         </article>
       </div>
     </section>

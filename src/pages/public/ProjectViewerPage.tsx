@@ -299,22 +299,12 @@ export default function ProjectViewerPage() {
     ...clientDocuments.filter((document) => !document.projectSlug),
   ];
   const center: Coordinates | undefined = project.center;
+  const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
 
   return (
     <div style={{ position: 'relative', width: '100%', minHeight: '100dvh', background: '#0b0f14' }}>
-      {canEditMap && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 16,
-            right: 74,
-            zIndex: 80,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
+      {canEditMap && !isEmbedded && (
+        <div className="viewer-admin-bar">
           {effectiveRole && (
             <Link
               to={homeRouteForRole(effectiveRole)}

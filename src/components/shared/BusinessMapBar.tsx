@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
+  Building2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   FileText,
   Image as ImageIcon,
@@ -27,8 +30,9 @@ interface BusinessMapBarProps {
 
 /**
  * Professional white-label business overlay shown on every live project map.
- * Displays the client's logo, agency name, WhatsApp, Instagram, Location,
- * Brochure, and Gallery alongside mandatory Swastik + Wixfox Solutions branding.
+ * - Desktop: sleek bottom-left card + dual partner badge.
+ * - Mobile (<=720px): ultra-compact collapsible top pill right beside the
+ *   compass so it NEVER overlaps the map controls or selected plot sheet.
  */
 export default function BusinessMapBar({
   projectSlug,
@@ -40,6 +44,7 @@ export default function BusinessMapBar({
     getBusinessProfileBySlug(projectSlug),
   );
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
 
   useEffect(() => {
     setProfile(getBusinessProfileBySlug(projectSlug));
@@ -66,8 +71,24 @@ export default function BusinessMapBar({
 
   return (
     <>
-      {/* Bottom-left to center sleek floating Business Card */}
-      <div className="bmb-root" role="region" aria-label={`${agencyName} business details`}>
+      <div
+        className={`bmb-root${mobileExpanded ? ' is-mobile-expanded' : ''}`}
+        role="region"
+        aria-label={`${agencyName} business details`}
+      >
+        {/* Mobile compact toggle trigger (hidden on desktop) */}
+        <button
+          type="button"
+          className="bmb-mobile-chip"
+          onClick={() => setMobileExpanded((v) => !v)}
+          aria-expanded={mobileExpanded}
+        >
+          <img src={logoUrl} alt="" />
+          <span className="bmb-mobile-chip-name">{agencyName}</span>
+          {mobileExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+
+        {/* Full business card (always visible on desktop, expandable on mobile) */}
         <div className="bmb-card">
           <div className="bmb-brand">
             <img src={logoUrl} alt={agencyName} className="bmb-logo" />
@@ -79,6 +100,14 @@ export default function BusinessMapBar({
                 </span>
               )}
             </div>
+            <button
+              type="button"
+              className="bmb-mobile-close"
+              onClick={() => setMobileExpanded(false)}
+              aria-label="Collapse business card"
+            >
+              <X size={14} />
+            </button>
           </div>
 
           <div className="bmb-actions">
@@ -107,6 +136,11 @@ export default function BusinessMapBar({
                 <ImageIcon size={13} /> <span>Gallery ({gallery.length})</span>
               </button>
             )}
+            {!waHref && !igUrl && !mapUrl && !brochureUrl && gallery.length === 0 && (
+              <span className="bmb-empty">
+                <Building2 size={12} /> Configure in Profile module
+              </span>
+            )}
           </div>
         </div>
 
@@ -126,7 +160,7 @@ export default function BusinessMapBar({
             className="bmb-partner-item"
           >
             <span>
-              <small>Technology Partner:</small> <strong>Wixfox Solutions</strong>
+              <small>Tech Partner:</small> <strong>Wixfox Solutions</strong>
             </span>
             <ExternalLink size={10} />
           </a>
@@ -163,16 +197,19 @@ export default function BusinessMapBar({
           position: fixed;
           left: 16px;
           bottom: 16px;
-          z-index: 28;
+          z-index: 9990;
           display: flex;
           flex-direction: column;
           align-items: flex-start;
           gap: 7px;
-          max-width: min(620px, calc(100vw - 32px));
+          max-width: min(560px, calc(100vw - 540px));
           pointer-events: none;
         }
-        .bmb-card, .bmb-partner-badge {
+        .bmb-card, .bmb-partner-badge, .bmb-mobile-chip {
           pointer-events: auto;
+        }
+        .bmb-mobile-chip, .bmb-mobile-close {
+          display: none;
         }
         .bmb-card {
           display: flex;
@@ -181,8 +218,9 @@ export default function BusinessMapBar({
           padding: 10px 12px;
           border-radius: 14px;
           border: 1px solid rgba(255, 255, 255, 0.16);
-          background: rgba(15, 18, 24, 0.86);
+          background: rgba(15, 18, 24, 0.88);
           backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
           color: #f8fafc;
         }
@@ -203,6 +241,7 @@ export default function BusinessMapBar({
         }
         .bmb-brand-text {
           min-width: 0;
+          flex: 1;
         }
         .bmb-brand-text strong {
           display: block;
@@ -230,6 +269,13 @@ export default function BusinessMapBar({
           flex-wrap: wrap;
           gap: 6px;
         }
+        .bmb-empty {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          color: #94a3b8;
+          font-size: 11px;
+        }
         .bmb-btn {
           display: inline-flex;
           align-items: center;
@@ -243,6 +289,7 @@ export default function BusinessMapBar({
           font-weight: 700;
           text-decoration: none;
           cursor: pointer;
+          white-space: nowrap;
           transition: background 0.15s ease, border-color 0.15s ease;
         }
         .bmb-btn:hover {
@@ -266,8 +313,9 @@ export default function BusinessMapBar({
           padding: 5px 11px;
           border-radius: 999px;
           border: 1px solid rgba(251, 146, 60, 0.28);
-          background: rgba(12, 15, 20, 0.86);
+          background: rgba(12, 15, 20, 0.88);
           backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
           color: #cbd5e1;
           font-size: 10.5px;
           box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
@@ -291,12 +339,12 @@ export default function BusinessMapBar({
         .bmb-modal-backdrop {
           position: fixed;
           inset: 0;
-          z-index: 90;
-          background: rgba(5, 8, 12, 0.82);
+          z-index: 10090;
+          background: rgba(5, 8, 12, 0.84);
           backdrop-filter: blur(8px);
           display: grid;
           place-items: center;
-          padding: 18px;
+          padding: 16px;
         }
         .bmb-modal {
           width: min(760px, 100%);
@@ -305,7 +353,7 @@ export default function BusinessMapBar({
           border-radius: 18px;
           border: 1px solid rgba(251, 146, 60, 0.35);
           background: #12161e;
-          padding: 20px;
+          padding: 18px;
           color: #f8fafc;
           box-shadow: 0 28px 72px rgba(0, 0, 0, 0.65);
         }
@@ -323,16 +371,16 @@ export default function BusinessMapBar({
           background: rgba(255,255,255,0.06);
           color: #f8fafc;
           border-radius: 9px;
-          width: 34px;
-          height: 34px;
+          width: 36px;
+          height: 36px;
           display: grid;
           place-items: center;
           cursor: pointer;
         }
         .bmb-gallery-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-          gap: 12px;
+          grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+          gap: 10px;
         }
         .bmb-gallery-item {
           margin: 0;
@@ -343,24 +391,93 @@ export default function BusinessMapBar({
         }
         .bmb-gallery-item img {
           width: 100%;
-          height: 150px;
+          height: 140px;
           object-fit: cover;
           display: block;
         }
         .bmb-gallery-item figcaption {
-          padding: 8px 10px;
+          padding: 7px 9px;
           font-size: 11.5px;
           color: #e2e8f0;
         }
-        @media (max-width: 680px) {
+        /* Narrow tablet: keep clear of right dock */
+        @media (max-width: 980px) and (min-width: 721px) {
           .bmb-root {
-            left: 10px;
-            right: 10px;
-            bottom: 10px;
-            max-width: none;
+            max-width: min(360px, calc(100vw - 440px));
           }
-          .bmb-card { width: 100%; padding: 9px 10px; }
-          .bmb-btn { padding: 5px 8px; font-size: 10.5px; }
+        }
+        /* Mobile: move to sleek collapsible pill right below brand, NEVER overlapping bottom dock or PlotInspectorCard */
+        @media (max-width: 720px) {
+          .bmb-root {
+            top: 84px;
+            left: 10px;
+            right: auto;
+            bottom: auto;
+            max-width: calc(100vw - 20px);
+            z-index: 10018;
+          }
+          .bmb-mobile-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px 5px 6px;
+            border-radius: 999px;
+            border: 1px solid rgba(251, 146, 60, 0.42);
+            background: rgba(15, 18, 24, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            max-width: min(260px, calc(100vw - 24px));
+          }
+          .bmb-mobile-chip img {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            object-fit: cover;
+            background: #fff;
+            flex: none;
+          }
+          .bmb-mobile-chip-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .bmb-card {
+            display: none;
+            width: min(330px, calc(100vw - 20px));
+            padding: 10px;
+          }
+          .bmb-root.is-mobile-expanded .bmb-card {
+            display: flex;
+          }
+          .bmb-mobile-close {
+            display: grid;
+            place-items: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.08);
+            color: #e2e8f0;
+            cursor: pointer;
+            flex: none;
+          }
+          .bmb-partner-badge {
+            display: none;
+          }
+          .bmb-root.is-mobile-expanded .bmb-partner-badge {
+            display: inline-flex;
+            font-size: 9.5px;
+            padding: 4px 9px;
+          }
+          .bmb-btn {
+            padding: 5px 9px;
+            font-size: 11px;
+          }
         }
       `}</style>
     </>

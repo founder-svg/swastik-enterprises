@@ -385,7 +385,7 @@ export default function PortalDashboardPage() {
         </main>
 
         {/* Mobile Bottom Navigation */}
-        <nav className="portal-mobile-nav" aria-label="Mobile portal navigation" style={{ gridTemplateColumns: 'repeat(8, 1fr)' }}>
+        <nav className="portal-mobile-nav" aria-label="Mobile portal navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (

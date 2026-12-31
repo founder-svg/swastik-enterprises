@@ -1,12 +1,15 @@
 .cinematic-viewer {
   position: fixed;
   inset: 0;
-  width: 100%;
+  width: 100vw !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
   height: 100dvh;
   overflow: hidden;
-  background: #0f172a;
+  background: #121417;
   color: #f8fafc;
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .cinematic-viewer button:focus-visible,
@@ -2111,6 +2114,10 @@
 
 /* Compass widget (top-left below brand) */
 .viewer-compass {
+  position: fixed;
+  top: 58px;
+  left: 16px;
+  z-index: 10010;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -2265,16 +2272,21 @@
 
 /* Right-edge circular tool stack */
 .viewer-action-stack {
+  position: fixed;
+  top: auto;
+  bottom: 204px;
+  right: 17px;
+  z-index: 10005;
   display: flex;
   flex-direction: column;
-  gap: 17px;
+  gap: 14px;
   align-items: flex-end;
 }
 .viewer-stack-row {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 17px;
+  gap: 14px;
 }
 .viewer-action-stack button,
 .viewer-action-stack a {
@@ -2290,13 +2302,16 @@
   cursor: pointer;
   user-select: none;
   padding: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
 }
 .viewer-action-stack button:hover,
+.viewer-action-stack button.active,
 .viewer-action-stack a:hover {
   background: rgba(65, 65, 65, 1);
   transform: scale(1.06);
-  border-color: rgba(200, 200, 200, 0.7);
+  border-color: rgba(220, 220, 220, 0.75);
+  color: #ffffff;
 }
 .viewer-action-stack svg,
 .viewer-action-stack img {
@@ -2387,18 +2402,49 @@
 }
 
 /* Status legend (Availability / Sold / Builder) */
+.viewer-status-legend {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  z-index: 10010;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(24, 26, 30, 0.94);
+  border: 1px solid rgba(120, 120, 120, 0.4);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  min-width: 176px;
+}
 .viewer-legend-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: #eaeaea;
-  background: rgba(30, 30, 30, 0.95);
-  border: 1px solid rgba(120, 120, 120, 0.45);
-  padding: 10px 14px;
-  border-radius: 12px;
-  min-width: 155px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.viewer-legend-item:hover,
+.viewer-legend-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.viewer-legend-item b {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9aa0a6;
 }
 .viewer-legend-dot {
   width: 14px;
@@ -2531,3 +2577,244 @@
 /* Sample-like map mute when status mode is active (visual only; does not affect overlays/data) */
 .maplibre-canvas.map-muted { filter: grayscale(85%) brightness(0.55) contrast(0.85); transition: filter 0.4s ease; }
 .maplibre-canvas { transition: filter 0.4s ease; }
+.plot-inspector-card { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; scrollbar-width: thin; }
+.plot-inspector-card::-webkit-scrollbar { width: 6px; }
+.plot-inspector-card::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+
+/* ========================================================================
+   DEFINITIVE MOBILE VIEWER LAYOUT (<=720px)
+   Placed last in cascade so the desktop sample-design rules above never
+   force a tall floating 2x4 button wall over the map or inspector card.
+   ======================================================================== */
+.viewer-admin-bar {
+  position: fixed;
+  top: 14px;
+  right: 70px;
+  z-index: 10020;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .viewer-brand {
+    top: 10px;
+    left: 12px;
+    right: 60px;
+    gap: 6px;
+    max-width: calc(100vw - 72px);
+    overflow: hidden;
+  }
+  .viewer-brand strong {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .viewer-brand span {
+    display: none;
+  }
+
+  .viewer-compass {
+    top: 40px;
+    left: 10px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .viewer-top-right {
+    top: 10px;
+    right: 10px;
+  }
+  .viewer-top-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .viewer-top-tooltip {
+    display: none;
+  }
+
+  .viewer-admin-bar {
+    top: 42px;
+    right: 54px;
+    left: 56px;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .viewer-admin-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .viewer-admin-bar a,
+  .viewer-admin-bar button {
+    padding: 5px 9px !important;
+    font-size: 10.5px !important;
+    border-radius: 8px !important;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  /* Slim single-row horizontal scrollable tool rail above bottom dock */
+  .viewer-action-stack {
+    top: auto;
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    max-width: calc(100vw - 20px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    padding: 5px 6px;
+    border-radius: 16px;
+    background: rgba(18, 20, 26, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .viewer-action-stack::-webkit-scrollbar {
+    display: none;
+  }
+  .viewer-stack-row {
+    display: contents;
+  }
+  .viewer-action-stack button,
+  .viewer-action-stack a {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    box-shadow: none;
+  }
+  .viewer-action-stack svg,
+  .viewer-action-stack img {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Compact full-width bottom dock (status row + 3x2 grid) */
+  .viewer-dock {
+    left: 10px;
+    right: 10px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: calc(100vw - 20px);
+    gap: 7px;
+  }
+  .viewer-status-row {
+    height: 36px;
+  }
+  .viewer-status-toggle {
+    width: auto;
+    min-width: 108px;
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    gap: 7px;
+  }
+  .viewer-status-switch {
+    width: 32px;
+    height: 18px;
+  }
+  .viewer-status-knob {
+    width: 14px;
+    height: 14px;
+  }
+  .viewer-status-toggle[aria-pressed="true"] .viewer-status-knob {
+    transform: translateX(14px);
+  }
+  .viewer-action-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 39px);
+    column-gap: 6px;
+    row-gap: 6px;
+  }
+  .viewer-grid-btn {
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 12px;
+    border-radius: 20px;
+  }
+  .viewer-grid-btn svg,
+  .viewer-grid-btn img {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  .viewer-search-pill .viewer-search-input {
+    width: 46px;
+    font-size: 12px;
+  }
+  .viewer-search-pill:focus-within .viewer-search-input {
+    width: 58px;
+  }
+
+  /* Inspector card = clean full-width bottom sheet ABOVE all map controls */
+  .cinematic-viewer .plot-inspector-card,
+  .plot-inspector-card {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    max-height: 62dvh !important;
+    z-index: 10040 !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    box-shadow: 0 -20px 56px rgba(0, 0, 0, 0.65) !important;
+    box-sizing: border-box;
+  }
+
+  /* Filter sheet = clean full-width bottom sheet above all map controls */
+  .filter-sheet {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    max-height: 68dvh !important;
+    z-index: 10045 !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-y: auto !important;
+    box-sizing: border-box;
+  }
+
+  .viewer-status-legend {
+    min-width: 160px;
+    padding: 8px;
+    z-index: 10025;
+  }
+  .viewer-legend-item {
+    font-size: 12.5px;
+    padding: 6px 8px;
+  }
+}
+
+/* Compact embedded iframe tweaks when map is previewed inside a card */
+@media (max-width: 440px) {
+  .viewer-grid-btn {
+    font-size: 11px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .viewer-search-pill .viewer-search-input {
+    width: 38px;
+    font-size: 11px;
+  }
+}
