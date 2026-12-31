@@ -16,11 +16,20 @@
 //   DELETE /api/tenant-projects?slug=xx
 //   GET    /api/tenant-leads                  -> { leads: [] }
 //   POST   /api/tenant-leads                  { name, mobile, projectName, ... }
+//   POST   /api/auth/send-whatsapp-otp        { phone, role } -> sends OTP via Meta WhatsApp Cloud API
+//   POST   /api/auth/verify-whatsapp-otp      { phone, code, role } -> verifies hashed OTP
+//
+// Optional WhatsApp Cloud API Worker secrets for automatic OTP delivery:
+//   WA_PHONE_NUMBER_ID  (Meta WhatsApp Business Phone Number ID)
+//   WA_ACCESS_TOKEN     (Permanent System User Token with whatsapp_business_messaging)
+//   WA_TEMPLATE_NAME    (optional approved auth template name; otherwise sends plain text message)
+//   WA_TEMPLATE_LANG    (optional, default 'en')
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const GEO_DIR = 'data/geo-calibrations';
 const TENANT_DIR = 'data/tenant-projects';
 const LEADS_PATH = 'data/tenant-leads/all.json';
+const OTP_DIR = 'data/auth-otps';
 
 const cors = {
   'access-control-allow-origin': '*',
@@ -270,6 +279,107 @@ export default {
           return json({ ok: true, id: list[list.length - 1].id });
         }
         return json({ error: 'Method not allowed.' }, 405);
+      }
+
+      // ---------------- WhatsApp OTP Auth ----------------
+      if (url.pathname === '/api/auth/send-whatsapp-otp' && req.method === 'POST') {
+        let body;
+        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
+        const phone = String(body.phone || '').replace(/[^\d]/g, '');
+        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
+        const role = String(body.role || 'customer');
+        if (normalizedPhone.length < 10) {
+          return json({ ok: false, error: 'Enter a valid WhatsApp number with country code.' }, 400);
+        }
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        const otp = String(100000 + (arr[0] % 900000));
+        const expiresAt = Date.now() + 5 * 60 * 1000;
+        const otpHash = await sha256Hex(`${normalizedPhone}:${otp}:${role}`);
+
+        await putFile(
+          `${OTP_DIR}/${normalizedPhone}.json`,
+          { phone: normalizedPhone, role, otpHash, expiresAt, createdAt: new Date().toISOString() },
+          `auth-otp ${normalizedPhone}: issue OTP`,
+        );
+
+        const waToken = env.WA_ACCESS_TOKEN;
+        const waPhoneId = env.WA_PHONE_NUMBER_ID;
+        if (waToken && waPhoneId) {
+          const roleLabel = role.replace('_', ' ').toUpperCase();
+          const waPayload = env.WA_TEMPLATE_NAME
+            ? {
+                messaging_product: 'whatsapp',
+                to: normalizedPhone,
+                type: 'template',
+                template: {
+                  name: env.WA_TEMPLATE_NAME,
+                  language: { code: env.WA_TEMPLATE_LANG || 'en' },
+                  components: [
+                    { type: 'body', parameters: [{ type: 'text', text: otp }] },
+                    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
+                  ],
+                },
+              }
+            : {
+                messaging_product: 'whatsapp',
+                to: normalizedPhone,
+                type: 'text',
+                text: {
+                  body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
+                },
+              };
+
+          const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${waToken}`,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify(waPayload),
+          });
+          if (!waRes.ok) {
+            const errTxt = await waRes.text();
+            return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
+          }
+          return json({
+            ok: true,
+            mode: 'live',
+            expiresAt: new Date(expiresAt).toISOString(),
+            message: `OTP sent to WhatsApp +${normalizedPhone}.`,
+          });
+        }
+
+        // Secrets not configured yet -> return test OTP transparently
+        return json({
+          ok: true,
+          mode: 'test',
+          demoOtp: otp,
+          expiresAt: new Date(expiresAt).toISOString(),
+          message: 'Test mode: add WA_PHONE_NUMBER_ID and WA_ACCESS_TOKEN secrets to Cloudflare Worker for automatic WhatsApp delivery.',
+        });
+      }
+
+      if (url.pathname === '/api/auth/verify-whatsapp-otp' && req.method === 'POST') {
+        let body;
+        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
+        const phone = String(body.phone || '').replace(/[^\d]/g, '');
+        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
+        const code = String(body.code || '').replace(/[^\d]/g, '');
+        const role = String(body.role || 'customer');
+        const path = `${OTP_DIR}/${normalizedPhone}.json`;
+        const file = await getFile(path);
+        if (!file?.data) return json({ ok: false, error: 'No pending OTP found for this number.' }, 404);
+        if (Date.now() > Number(file.data.expiresAt || 0)) {
+          await deleteFile(path).catch(() => {});
+          return json({ ok: false, error: 'OTP expired. Please request a new code.' }, 401);
+        }
+        const expectedHash = await sha256Hex(`${normalizedPhone}:${code}:${role}`);
+        if (expectedHash !== file.data.otpHash) {
+          return json({ ok: false, error: 'Incorrect OTP code.' }, 401);
+        }
+        await deleteFile(path).catch(() => {});
+        return json({ ok: true, phone: normalizedPhone, role });
       }
 
       return json({ error: 'Not found.' }, 404);

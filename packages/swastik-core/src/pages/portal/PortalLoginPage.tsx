@@ -1,14 +1,14 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail, Phone, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, KeyRound, ShieldCheck, X } from 'lucide-react';
 import { clientProjects } from '../../lib/clientProjects';
 import { getPlatformState } from '../../services/platformStore';
+import { useAuth } from '../../context/AuthContext';
+import WhatsappOtpPanel from '../../components/auth/WhatsappOtpPanel';
 import {
   isCustomerAuthenticated,
   loginWithEmailPassword,
-  requestMobileOtpOrMagicLink,
   submitPortalAccessRequest,
-  verifyMobileOtp,
 } from '../../services/customerPortalApi';
 import './portal.css';
 
@@ -21,13 +21,10 @@ export default function PortalLoginPage() {
   const scopedCompany = scopedSlug ? getPlatformState().companies.find((c) => c.companySlug === scopedSlug) : undefined;
   const redirectTo = state?.from || (scopedSlug ? `/portal/${scopedSlug}` : '/portal');
 
-  const [authTab, setAuthTab] = useState<'password' | 'otp'>('password');
+  const { loginWithWhatsapp } = useAuth();
+  const [authTab, setAuthTab] = useState<'password' | 'otp'>('otp');
   const [email, setEmail] = useState('nilesh@kumarestates.in');
   const [password, setPassword] = useState('swastik@123');
-  const [identifier, setIdentifier] = useState('+91 95370 62209');
-  const [otpChannel, setOtpChannel] = useState<'otp' | 'magic-link'>('otp');
-  const [otpSentHint, setOtpSentHint] = useState<string | null>(null);
-  const [otpCode, setOtpCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,27 +54,6 @@ export default function PortalLoginPage() {
     navigate(redirectTo, { replace: true });
   };
 
-  const handleRequestOtp = async () => {
-    setError(null);
-    setBusy(true);
-    const res = await requestMobileOtpOrMagicLink(identifier, otpChannel);
-    setBusy(false);
-    setOtpSentHint(res.demoHint);
-  };
-
-  const handleVerifyOtp = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    const res = await verifyMobileOtp(identifier, otpCode, otpChannel);
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    navigate(redirectTo, { replace: true });
-  };
-
   const handleAccessRequest = async (e: FormEvent) => {
     e.preventDefault();
     const res = await submitPortalAccessRequest({
@@ -95,7 +71,7 @@ export default function PortalLoginPage() {
       <div className="portal-login-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <div className="portal-brand" style={{ padding: 0 }}>
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="Swastik Enterprises" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
             <div>
               <strong>SWASTIK ENTERPRISES</strong>
               <span>Buyer Portal · swastiklands.online</span>
@@ -127,7 +103,7 @@ export default function PortalLoginPage() {
             className={`portal-tab ${authTab === 'otp' ? 'is-active' : ''}`}
             onClick={() => { setAuthTab('otp'); setError(null); }}
           >
-            Mobile OTP / Magic Link
+            WhatsApp OTP
           </button>
         </div>
 
@@ -169,66 +145,14 @@ export default function PortalLoginPage() {
             </p>
           </form>
         ) : (
-          <form className="portal-form" onSubmit={handleVerifyOtp}>
-            <div className="portal-field">
-              <label htmlFor="portal-identifier">Mobile Number or Email</label>
-              <input
-                id="portal-identifier"
-                type="text"
-                className="portal-input"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="+91 95370 62209 or email"
-                required
-              />
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                className={`portal-btn ${otpChannel === 'otp' ? '' : 'is-outline'}`}
-                style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
-                onClick={() => setOtpChannel('otp')}
-              >
-                <Phone size={13} /> Mobile OTP
-              </button>
-              <button
-                type="button"
-                className={`portal-btn ${otpChannel === 'magic-link' ? '' : 'is-outline'}`}
-                style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
-                onClick={() => setOtpChannel('magic-link')}
-              >
-                <Mail size={13} /> Magic Link
-              </button>
-            </div>
-            {!otpSentHint ? (
-              <button type="button" className="portal-btn is-gold" onClick={handleRequestOtp} disabled={busy}>
-                <Sparkles size={14} /> {otpChannel === 'otp' ? 'Send 6-Digit OTP' : 'Send Magic Login Link'}
-              </button>
-            ) : (
-              <>
-                <div style={{ padding: '9px 12px', borderRadius: 10, background: 'rgba(16,185,129,0.14)', border: '1px solid rgba(52,211,153,0.35)', color: '#a7f3d0', fontSize: 12 }}>
-                  {otpSentHint}
-                </div>
-                {otpChannel === 'otp' && (
-                  <div className="portal-field">
-                    <label htmlFor="portal-otp">Enter 6-Digit OTP</label>
-                    <input
-                      id="portal-otp"
-                      type="text"
-                      className="portal-input"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="482910"
-                      required
-                    />
-                  </div>
-                )}
-                <button type="submit" className="portal-btn is-gold" disabled={busy}>
-                  {busy ? 'Verifying…' : 'Verify & Open Portal'}
-                </button>
-              </>
-            )}
-          </form>
+          <WhatsappOtpPanel
+            defaultRole="customer"
+            lockRole
+            onVerified={(phoneDigits, role) => {
+              loginWithWhatsapp(phoneDigits, role);
+              navigate(redirectTo, { replace: true });
+            }}
+          />
         )}
 
         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>

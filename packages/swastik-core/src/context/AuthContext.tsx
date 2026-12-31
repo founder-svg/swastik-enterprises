@@ -45,6 +45,7 @@ type AuthContextValue = {
   effectiveCompanySlug: string | undefined;
   pendingOtp: PendingOtpSignup | null;
   login: (email: string, password: string) => Promise<{ ok: true; user: AuthUser } | { ok: false; error: string }>;
+  loginWithWhatsapp: (phoneDigits: string, role: UserRole) => AuthUser;
   logout: () => void;
   startSignupOtp: (payload: {
     companyName: string;
@@ -185,6 +186,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     writeJson(AUTH_STORAGE_KEY, matched);
     writeJson(IMPERSONATE_KEY, null);
     return { ok: true as const, user: matched };
+  }, []);
+
+  const loginWithWhatsapp = useCallback((phoneDigits: string, role: UserRole): AuthUser => {
+    const cleanPhone = phoneDigits.replace(/[^\d]/g, '');
+    const company =
+      role === 'customer'
+        ? getPlatformState().companies.find((c) => {
+            const cDigits = (c.whatsappNumber || c.phone || '').replace(/[^\d]/g, '');
+            return cDigits && (cDigits === cleanPhone || cDigits.endsWith(cleanPhone.slice(-10)));
+          }) ?? getPlatformState().companies[0]
+        : undefined;
+
+    const matched: AuthUser =
+      role === 'super_admin'
+        ? { id: 'usr-owner', name: 'Swastik Founder', email: 'owner@swastiklands.online', role: 'super_admin' }
+        : role === 'admin'
+          ? { id: 'usr-admin', name: 'Swastik Operations Admin', email: 'admin@swastiklands.online', role: 'admin' }
+          : role === 'technician'
+            ? { id: 'usr-tech', name: 'Karan Chauhan (Technician)', email: 'tech@swastiklands.online', role: 'technician' }
+            : {
+                id: company?.id ?? 'comp-regal-commercial',
+                name: company?.contactName ?? 'Swastik Customer',
+                email: company?.email ?? 'customer@swastiklands.online',
+                role: 'customer',
+                companySlug: company?.companySlug ?? 'regal-commercial-plot',
+                companyName: company?.companyName ?? 'Regal Commercial Plot',
+              };
+
+    setUser(matched);
+    setImpersonation(null);
+    writeJson(AUTH_STORAGE_KEY, matched);
+    writeJson(IMPERSONATE_KEY, null);
+    syncLegacySession(matched, null);
+    return matched;
   }, []);
 
   const logout = useCallback(() => {
@@ -329,6 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         effectiveCompanySlug,
         pendingOtp,
         login,
+        loginWithWhatsapp,
         logout,
         startSignupOtp,
         verifySignupOtp,
