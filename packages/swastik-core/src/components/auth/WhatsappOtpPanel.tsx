@@ -1,15 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  ExternalLink,
-  MessageCircle,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react';
+import { CheckCircle2, MessageCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   formatWhatsappDisplay,
   requestWhatsappOtp,
-  TEST_WHATSAPP_NUMBER,
   verifyWhatsappOtpCode,
 } from '../../lib/whatsappOtp';
 import type { UserRole } from '../../services/platformStore';
@@ -33,12 +26,9 @@ export default function WhatsappOtpPanel({
   onVerified,
 }: WhatsappOtpPanelProps) {
   const [role, setRole] = useState<UserRole>(defaultRole);
-  const [phone, setPhone] = useState(TEST_WHATSAPP_NUMBER);
+  const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [otpMode, setOtpMode] = useState<'live' | 'test'>('test');
   const [otpCode, setOtpCode] = useState('');
-  const [demoOtp, setDemoOtp] = useState<string | undefined>(undefined);
-  const [waLink, setWaLink] = useState<string | undefined>(undefined);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,9 +49,6 @@ export default function WhatsappOtpPanel({
       setError(res.error);
       return;
     }
-    setOtpMode(res.mode);
-    setDemoOtp(res.demoOtp);
-    setWaLink(res.whatsappUrl);
     setInfoMsg(res.message);
     setOtpCode('');
     setStep('otp');
@@ -77,7 +64,7 @@ export default function WhatsappOtpPanel({
     e.preventDefault();
     setError(null);
     setBusy(true);
-    const res = await verifyWhatsappOtpCode(phone, otpCode, role, otpMode);
+    const res = await verifyWhatsappOtpCode(phone, otpCode, role);
     setBusy(false);
     if (!res.ok) {
       setError(res.error);
@@ -134,6 +121,7 @@ export default function WhatsappOtpPanel({
             border: '1px solid rgba(248,113,113,0.4)',
             color: '#fecaca',
             fontSize: 12.5,
+            lineHeight: 1.45,
           }}
         >
           {error}
@@ -150,12 +138,10 @@ export default function WhatsappOtpPanel({
               className="portal-input"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+918511083277"
+              placeholder="+91 98XXXXXXXX"
+              autoComplete="tel"
               required
             />
-            <small style={{ display: 'block', marginTop: 5, color: '#94a3b8', fontSize: 11 }}>
-              Testing number pre-filled: <code style={{ color: '#86efac' }}>{TEST_WHATSAPP_NUMBER}</code>
-            </small>
           </div>
           <button
             type="submit"
@@ -168,7 +154,7 @@ export default function WhatsappOtpPanel({
             }}
           >
             <MessageCircle size={16} />
-            {busy ? 'Generating WhatsApp OTP…' : 'Send 6-Digit OTP on WhatsApp'}
+            {busy ? 'Sending OTP to WhatsApp…' : 'Send 6-Digit OTP on WhatsApp'}
           </button>
         </form>
       ) : (
@@ -177,54 +163,20 @@ export default function WhatsappOtpPanel({
             style={{
               padding: '11px 12px',
               borderRadius: 12,
-              background:
-                otpMode === 'live' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.12)',
-              border:
-                otpMode === 'live'
-                  ? '1px solid rgba(52,211,153,0.4)'
-                  : '1px solid rgba(251,191,36,0.38)',
-              color: otpMode === 'live' ? '#a7f3d0' : '#fde68a',
+              background: 'rgba(16,185,129,0.15)',
+              border: '1px solid rgba(52,211,153,0.4)',
+              color: '#a7f3d0',
               fontSize: 12,
               lineHeight: 1.5,
               display: 'grid',
-              gap: 8,
+              gap: 4,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
               <ShieldCheck size={14} />
-              {otpMode === 'live'
-                ? `OTP sent to WhatsApp ${formatWhatsappDisplay(phone)}`
-                : `WhatsApp OTP Ready (Test Mode) · ${formatWhatsappDisplay(phone)}`}
+              OTP sent to WhatsApp {formatWhatsappDisplay(phone)}
             </div>
-            <div>{infoMsg}</div>
-            {otpMode === 'test' && demoOtp && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <span>
-                  Test OTP: <strong style={{ fontSize: 15, color: '#fff', letterSpacing: 2 }}>{demoOtp}</strong>
-                </span>
-                {waLink && (
-                  <a
-                    href={waLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '5px 10px',
-                      borderRadius: 999,
-                      background: '#16a34a',
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontSize: 11.5,
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <MessageCircle size={12} /> Open WhatsApp with OTP <ExternalLink size={11} />
-                  </a>
-                )}
-              </div>
-            )}
+            <div>{infoMsg || 'Check your WhatsApp messages for the 6-digit verification code.'}</div>
           </div>
 
           <div className="portal-field">
@@ -238,6 +190,7 @@ export default function WhatsappOtpPanel({
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
               placeholder="••••••"
+              autoComplete="one-time-code"
               style={{ letterSpacing: '0.35em', fontSize: 18, fontWeight: 800, textAlign: 'center' }}
               required
               autoFocus

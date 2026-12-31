@@ -305,58 +305,56 @@ export default {
 
         const waToken = env.WA_ACCESS_TOKEN;
         const waPhoneId = env.WA_PHONE_NUMBER_ID;
-        if (waToken && waPhoneId) {
-          const roleLabel = role.replace('_', ' ').toUpperCase();
-          const waPayload = env.WA_TEMPLATE_NAME
-            ? {
-                messaging_product: 'whatsapp',
-                to: normalizedPhone,
-                type: 'template',
-                template: {
-                  name: env.WA_TEMPLATE_NAME,
-                  language: { code: env.WA_TEMPLATE_LANG || 'en' },
-                  components: [
-                    { type: 'body', parameters: [{ type: 'text', text: otp }] },
-                    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
-                  ],
-                },
-              }
-            : {
-                messaging_product: 'whatsapp',
-                to: normalizedPhone,
-                type: 'text',
-                text: {
-                  body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
-                },
-              };
-
-          const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${waToken}`,
-              'content-type': 'application/json',
+        if (!waToken || !waPhoneId) {
+          return json(
+            {
+              ok: false,
+              error: 'WhatsApp OTP delivery is not configured yet. Add WA_PHONE_NUMBER_ID and WA_ACCESS_TOKEN secrets to this Cloudflare Worker.',
             },
-            body: JSON.stringify(waPayload),
-          });
-          if (!waRes.ok) {
-            const errTxt = await waRes.text();
-            return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
-          }
-          return json({
-            ok: true,
-            mode: 'live',
-            expiresAt: new Date(expiresAt).toISOString(),
-            message: `OTP sent to WhatsApp +${normalizedPhone}.`,
-          });
+            503,
+          );
         }
 
-        // Secrets not configured yet -> return test OTP transparently
+        const roleLabel = role.replace('_', ' ').toUpperCase();
+        const waPayload = env.WA_TEMPLATE_NAME
+          ? {
+              messaging_product: 'whatsapp',
+              to: normalizedPhone,
+              type: 'template',
+              template: {
+                name: env.WA_TEMPLATE_NAME,
+                language: { code: env.WA_TEMPLATE_LANG || 'en' },
+                components: [
+                  { type: 'body', parameters: [{ type: 'text', text: otp }] },
+                  { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
+                ],
+              },
+            }
+          : {
+              messaging_product: 'whatsapp',
+              to: normalizedPhone,
+              type: 'text',
+              text: {
+                body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
+              },
+            };
+
+        const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${waToken}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(waPayload),
+        });
+        if (!waRes.ok) {
+          const errTxt = await waRes.text();
+          return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
+        }
         return json({
           ok: true,
-          mode: 'test',
-          demoOtp: otp,
           expiresAt: new Date(expiresAt).toISOString(),
-          message: 'Test mode: add WA_PHONE_NUMBER_ID and WA_ACCESS_TOKEN secrets to Cloudflare Worker for automatic WhatsApp delivery.',
+          message: `OTP sent to WhatsApp +${normalizedPhone}.`,
         });
       }
 
