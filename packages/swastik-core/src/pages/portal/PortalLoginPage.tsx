@@ -23,8 +23,8 @@ export default function PortalLoginPage() {
 
   const { loginWithWhatsapp } = useAuth();
   const [authTab, setAuthTab] = useState<'password' | 'otp'>('otp');
-  const [email, setEmail] = useState('nilesh@kumarestates.in');
-  const [password, setPassword] = useState('swastik@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -140,9 +140,6 @@ export default function PortalLoginPage() {
             <button type="submit" className="portal-btn is-gold" disabled={busy}>
               <KeyRound size={15} /> {busy ? 'Signing in…' : 'Sign in to Buyer Portal'}
             </button>
-            <p style={{ margin: 0, fontSize: 11.5, color: '#94a3b8' }}>
-              Demo buyer: <code>nilesh@kumarestates.in</code> / <code>swastik@123</code>
-            </p>
           </form>
         ) : (
           <WhatsappOtpPanel

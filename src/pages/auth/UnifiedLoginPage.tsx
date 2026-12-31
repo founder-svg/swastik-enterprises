@@ -1,23 +1,16 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, MessageCircle, ShieldCheck, Sparkles, UserCheck } from 'lucide-react';
+import { ArrowLeft, KeyRound, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { homeRouteForRole, useAuth } from '../../context/AuthContext';
 import WhatsappOtpPanel from '../../components/auth/WhatsappOtpPanel';
 import '../portal/portal.css';
-
-const QUICK_ACCOUNTS = [
-  { label: 'Super Admin', email: 'owner@swastiklands.online', pass: 'owner@123', role: 'Owner Level' },
-  { label: 'Admin', email: 'admin@swastiklands.online', pass: 'swastik@123', role: 'Ops & Support' },
-  { label: 'Customer', email: 'nilesh@kumarestates.in', pass: 'swastik@123', role: 'Riva Farms B2B' },
-  { label: 'Technician', email: 'tech@swastiklands.online', pass: 'tech@123', role: 'Remote Diagnostics' },
-];
 
 export default function UnifiedLoginPage() {
   const { user, effectiveRole, login, loginWithWhatsapp } = useAuth();
   const navigate = useNavigate();
   const [authMode, setAuthMode] = useState<'whatsapp' | 'password'>('whatsapp');
-  const [email, setEmail] = useState('admin@swastiklands.online');
-  const [password, setPassword] = useState('swastik@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -121,30 +114,6 @@ export default function UnifiedLoginPage() {
                 <KeyRound size={15} /> {busy ? 'Authenticating…' : 'Sign In & Route to Panel'}
               </button>
             </form>
-
-            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(148,163,184,0.16)' }}>
-              <div style={{ fontSize: 11.5, color: '#94a3b8', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <UserCheck size={13} color="#34d399" /> Quick-fill test accounts for all 4 panels:
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                {QUICK_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    className="portal-ghost-btn"
-                    style={{ justifyContent: 'space-between', padding: '8px 10px', fontSize: 11.5 }}
-                    onClick={() => {
-                      setEmail(acc.email);
-                      setPassword(acc.pass);
-                      setError(null);
-                    }}
-                  >
-                    <span><strong>{acc.label}</strong></span>
-                    <span style={{ color: '#fbbf24', fontSize: 10.5 }}>{acc.role}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
           </>
         )}
 

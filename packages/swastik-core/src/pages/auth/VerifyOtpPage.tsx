@@ -44,12 +44,12 @@ export default function VerifyOtpPage() {
           <code style={{ color: '#fbbf24' }}>{pendingOtp.dispatchedTo}</code>.
         </p>
 
-        <div style={{ marginBottom: 14, padding: '11px 13px', borderRadius: 12, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(251,191,36,0.35)', fontSize: 12, color: '#fde68a' }}>
+        <div style={{ marginBottom: 14, padding: '11px 13px', borderRadius: 12, background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(52,211,153,0.35)', fontSize: 12, color: '#a7f3d0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 4 }}>
-            <MailCheck size={14} /> Swastik Admin Verification Dispatch Log
+            <MailCheck size={14} /> Verification Request Sent to Swastik CRM
           </div>
           <div>Workspace slug: <code>{pendingOtp.companySlug}</code></div>
-          <div>Confirmed Swastik OTP (demo): <strong style={{ fontSize: 14 }}>{pendingOtp.otpCode}</strong></div>
+          <div>Enter the 6-digit activation OTP provided by your Swastik administrator.</div>
         </div>
 
         {error && (
@@ -67,7 +67,7 @@ export default function VerifyOtpPage() {
               className="portal-input"
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
-              placeholder="749201"
+              placeholder="••••••"
               required
             />
           </div>

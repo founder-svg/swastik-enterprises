@@ -16,14 +16,18 @@
 //   DELETE /api/tenant-projects?slug=xx
 //   GET    /api/tenant-leads                  -> { leads: [] }
 //   POST   /api/tenant-leads                  { name, mobile, projectName, ... }
-//   POST   /api/auth/send-whatsapp-otp        { phone, role } -> sends OTP via Meta WhatsApp Cloud API
-//   POST   /api/auth/verify-whatsapp-otp      { phone, code, role } -> verifies hashed OTP
+//   POST   /api/auth/send-whatsapp-otp        { phone, role } -> generates hashed OTP, dispatches via Meta Cloud API / CRM webhook / CRM queue
+//   POST   /api/auth/verify-whatsapp-otp      { phone, code, role } -> verifies hashed OTP (single-use, 5-min TTL)
+//   GET    /api/auth/otp-requests             -> lists active OTP requests (requires x-crm-admin-pin if CRM_ADMIN_PIN/GEO_ADMIN_PIN set)
+//   POST   /api/auth/crm-issue-otp            { phone, role } -> CRM operator issues OTP & dispatches via WhatsApp
 //
-// Optional WhatsApp Cloud API Worker secrets for automatic OTP delivery:
+// Optional Cloudflare Worker secrets:
 //   WA_PHONE_NUMBER_ID  (Meta WhatsApp Business Phone Number ID)
 //   WA_ACCESS_TOKEN     (Permanent System User Token with whatsapp_business_messaging)
 //   WA_TEMPLATE_NAME    (optional approved auth template name; otherwise sends plain text message)
 //   WA_TEMPLATE_LANG    (optional, default 'en')
+//   CRM_OTP_WEBHOOK_URL (optional external CRM webhook called with { phone, otp, role, expiresAt })
+//   CRM_ADMIN_PIN       (optional PIN protecting /api/auth/otp-requests and /api/auth/crm-issue-otp; falls back to GEO_ADMIN_PIN)
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const GEO_DIR = 'data/geo-calibrations';
@@ -281,7 +285,35 @@ export default {
         return json({ error: 'Method not allowed.' }, 405);
       }
 
-      // ---------------- WhatsApp OTP Auth ----------------
+      // ---------------- WhatsApp / CRM OTP Auth ----------------
+      const requireCrmPin = () => {
+        const expected = env.CRM_ADMIN_PIN || env.GEO_ADMIN_PIN;
+        if (!expected) return true;
+        return (
+          req.headers.get('x-crm-admin-pin') === expected ||
+          req.headers.get('x-geo-admin-pin') === expected
+        );
+      };
+
+      const issueAndStoreOtp = async (normalizedPhone, role, source) => {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        const otp = String(100000 + (arr[0] % 900000));
+        const expiresAt = Date.now() + 5 * 60 * 1000;
+        const otpHash = await sha256Hex(`${normalizedPhone}:${otp}:${role}`);
+        const record = {
+          phone: normalizedPhone,
+          role,
+          otpHash,
+          source,
+          status: 'pending',
+          expiresAt,
+          createdAt: new Date().toISOString(),
+        };
+        await putFile(`${OTP_DIR}/${normalizedPhone}.json`, record, `auth-otp ${normalizedPhone}: issue OTP (${source})`);
+        return { otp, expiresAt, record };
+      };
+
       if (url.pathname === '/api/auth/send-whatsapp-otp' && req.method === 'POST') {
         let body;
         try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
@@ -291,70 +323,135 @@ export default {
         if (normalizedPhone.length < 10) {
           return json({ ok: false, error: 'Enter a valid WhatsApp number with country code.' }, 400);
         }
-        const arr = new Uint32Array(1);
-        crypto.getRandomValues(arr);
-        const otp = String(100000 + (arr[0] % 900000));
-        const expiresAt = Date.now() + 5 * 60 * 1000;
-        const otpHash = await sha256Hex(`${normalizedPhone}:${otp}:${role}`);
 
-        await putFile(
-          `${OTP_DIR}/${normalizedPhone}.json`,
-          { phone: normalizedPhone, role, otpHash, expiresAt, createdAt: new Date().toISOString() },
-          `auth-otp ${normalizedPhone}: issue OTP`,
-        );
-
+        const { otp, expiresAt } = await issueAndStoreOtp(normalizedPhone, role, 'login-request');
         const waToken = env.WA_ACCESS_TOKEN;
         const waPhoneId = env.WA_PHONE_NUMBER_ID;
-        if (!waToken || !waPhoneId) {
-          return json(
-            {
-              ok: false,
-              error: 'WhatsApp OTP delivery is not configured yet. Add WA_PHONE_NUMBER_ID and WA_ACCESS_TOKEN secrets to this Cloudflare Worker.',
+
+        // 1) Direct Meta WhatsApp Business Cloud API delivery when secrets are configured
+        if (waToken && waPhoneId) {
+          const roleLabel = role.replace('_', ' ').toUpperCase();
+          const waPayload = env.WA_TEMPLATE_NAME
+            ? {
+                messaging_product: 'whatsapp',
+                to: normalizedPhone,
+                type: 'template',
+                template: {
+                  name: env.WA_TEMPLATE_NAME,
+                  language: { code: env.WA_TEMPLATE_LANG || 'en' },
+                  components: [
+                    { type: 'body', parameters: [{ type: 'text', text: otp }] },
+                    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
+                  ],
+                },
+              }
+            : {
+                messaging_product: 'whatsapp',
+                to: normalizedPhone,
+                type: 'text',
+                text: {
+                  body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
+                },
+              };
+
+          const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${waToken}`,
+              'content-type': 'application/json',
             },
-            503,
-          );
+            body: JSON.stringify(waPayload),
+          });
+          if (!waRes.ok) {
+            const errTxt = await waRes.text();
+            return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
+          }
+          return json({
+            ok: true,
+            expiresAt: new Date(expiresAt).toISOString(),
+            message: `OTP sent automatically to WhatsApp +${normalizedPhone}.`,
+          });
         }
 
-        const roleLabel = role.replace('_', ' ').toUpperCase();
-        const waPayload = env.WA_TEMPLATE_NAME
-          ? {
-              messaging_product: 'whatsapp',
-              to: normalizedPhone,
-              type: 'template',
-              template: {
-                name: env.WA_TEMPLATE_NAME,
-                language: { code: env.WA_TEMPLATE_LANG || 'en' },
-                components: [
-                  { type: 'body', parameters: [{ type: 'text', text: otp }] },
-                  { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
-                ],
-              },
-            }
-          : {
-              messaging_product: 'whatsapp',
-              to: normalizedPhone,
-              type: 'text',
-              text: {
-                body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
-              },
-            };
-
-        const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${waToken}`,
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify(waPayload),
-        });
-        if (!waRes.ok) {
-          const errTxt = await waRes.text();
-          return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
+        // 2) Optional external CRM webhook delivery
+        if (env.CRM_OTP_WEBHOOK_URL) {
+          const hookRes = await fetch(env.CRM_OTP_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              ...(env.CRM_API_KEY ? { authorization: `Bearer ${env.CRM_API_KEY}` } : {}),
+            },
+            body: JSON.stringify({
+              phone: normalizedPhone,
+              role,
+              otp,
+              expiresAt: new Date(expiresAt).toISOString(),
+            }),
+          });
+          if (!hookRes.ok) {
+            return json({ ok: false, error: `CRM webhook failed (${hookRes.status}).` }, 502);
+          }
+          return json({
+            ok: true,
+            expiresAt: new Date(expiresAt).toISOString(),
+            message: `OTP requested via CRM for WhatsApp +${normalizedPhone}.`,
+          });
         }
+
+        // 3) Default Swastik CRM queue (OTP is NEVER returned in public response!)
         return json({
           ok: true,
           expiresAt: new Date(expiresAt).toISOString(),
-          message: `OTP sent to WhatsApp +${normalizedPhone}.`,
+          message: `OTP request queued in Swastik CRM for +${normalizedPhone}. Enter the 6-digit OTP issued by your CRM on WhatsApp.`,
+        });
+      }
+
+      if (url.pathname === '/api/auth/otp-requests' && req.method === 'GET') {
+        if (!requireCrmPin()) return json({ ok: false, error: 'CRM Admin PIN required.' }, 401);
+        const treeRes = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${encodeURIComponent(BRANCH)}?recursive=1`,
+          { headers: { authorization: `Bearer ${TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'swastik-api-worker' } },
+        );
+        if (!treeRes.ok) throw new Error(`GitHub tree read failed (${treeRes.status})`);
+        const tree = await treeRes.json();
+        const paths = (tree.tree || [])
+          .map((n) => n.path)
+          .filter((p) => p.startsWith(`${OTP_DIR}/`) && p.endsWith('.json'));
+        const requests = [];
+        for (const p of paths) {
+          const file = await getFile(p).catch(() => null);
+          if (!file?.data) continue;
+          const d = file.data;
+          requests.push({
+            phone: d.phone,
+            role: d.role,
+            source: d.source || 'login-request',
+            expiresAt: d.expiresAt,
+            createdAt: d.createdAt,
+            expired: Date.now() > Number(d.expiresAt || 0),
+          });
+        }
+        requests.sort((a, b) => Number(b.expiresAt || 0) - Number(a.expiresAt || 0));
+        return json({ ok: true, requests });
+      }
+
+      if (url.pathname === '/api/auth/crm-issue-otp' && req.method === 'POST') {
+        if (!requireCrmPin()) return json({ ok: false, error: 'CRM Admin PIN required.' }, 401);
+        let body;
+        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
+        const phone = String(body.phone || '').replace(/[^\d]/g, '');
+        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
+        const role = String(body.role || 'customer');
+        if (normalizedPhone.length < 10) {
+          return json({ ok: false, error: 'Enter a valid WhatsApp number with country code.' }, 400);
+        }
+        const { otp, expiresAt } = await issueAndStoreOtp(normalizedPhone, role, 'crm-issued');
+        return json({
+          ok: true,
+          phone: normalizedPhone,
+          role,
+          otp,
+          expiresAt: new Date(expiresAt).toISOString(),
         });
       }
 

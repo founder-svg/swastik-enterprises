@@ -174,9 +174,9 @@ export default function WhatsappOtpPanel({
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
               <ShieldCheck size={14} />
-              OTP sent to WhatsApp {formatWhatsappDisplay(phone)}
+              OTP requested via Swastik CRM · {formatWhatsappDisplay(phone)}
             </div>
-            <div>{infoMsg || 'Check your WhatsApp messages for the 6-digit verification code.'}</div>
+            <div>{infoMsg || 'Enter the 6-digit OTP issued by your CRM to WhatsApp.'}</div>
           </div>
 
           <div className="portal-field">

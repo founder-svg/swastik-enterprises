@@ -12,6 +12,7 @@ import {
   Menu,
   MessageCircle,
   Settings,
+  ShieldCheck,
   UserCircle2,
   Users,
   X,
@@ -38,6 +39,7 @@ const groups = [
     items: [
       { to: '/admin/leads', label: 'Leads & Enquiries', icon: Users, end: false },
       { to: '/admin/whatsapp', label: 'WhatsApp Dispatches', icon: MessageCircle, end: false },
+      { to: '/admin/otp-center', label: 'CRM OTP Center', icon: ShieldCheck, end: false },
     ],
   },
   {

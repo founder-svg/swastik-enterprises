@@ -12,6 +12,7 @@ import LeadsPage from './pages/LeadsPage';
 import WhatsAppPage from './pages/WhatsAppPage';
 import MapStudioPage from './pages/MapStudioPage';
 import AdminCoPilotMapPage from './pages/AdminCoPilotMapPage';
+import OtpCenterPage from './pages/OtpCenterPage';
 import ProfileModulePage from './pages/ProfileModulePage';
 import RegalMapEmbedPage from './pages/RegalMapEmbedPage';
 import MediaStudioPage from './pages/MediaStudioPage';
@@ -62,6 +63,7 @@ export default function AdminApp() {
           <Route path="inventory" element={<CustomerPanelPage />} />
           <Route path="leads" element={<LeadsPage />} />
           <Route path="whatsapp" element={<WhatsAppPage />} />
+          <Route path="otp-center" element={<OtpCenterPage />} />
           <Route path="layouts" element={<MapStudioPage />} />
           <Route path="map-studio/:projectId" element={<AdminCoPilotMapPage />} />
           <Route path="regal-map" element={<RegalMapEmbedPage />} />
