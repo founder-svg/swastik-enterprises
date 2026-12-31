@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from './lib/clientProjects';
 import CompanyBranding from './components/shared/CompanyBranding';
+import CreateMapFab from './components/shared/CreateMapFab';
 import plotDataJson from './lib/plotData.json';
 import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
 import './pricing.css';
@@ -437,5 +438,6 @@ export default function AppV2() {
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     <ContactActions />
+    <CreateMapFab />
   </AuthProvider>;
 }
