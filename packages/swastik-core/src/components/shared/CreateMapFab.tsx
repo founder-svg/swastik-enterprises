@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Send,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -14,16 +15,118 @@ import { INSTAGRAM_URL, whatsappUrl } from '../../lib/contact';
 
 const SWASTIK_LOGO = `${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`;
 
+type Lang = 'en' | 'hi' | 'gu';
+
+const COPY: Record<
+  Lang,
+  {
+    code: string;
+    label: string;
+    bubbleQ: string;
+    bubbleCta: string;
+    kicker: string;
+    title: string;
+    desc: string;
+    customMsgLabel: string;
+    defaultMsg: string;
+    sendWa: string;
+    applyBtn: string;
+    plansBtn: string;
+    orDirect: string;
+    callLabel: string;
+    igLabel: string;
+    emailLabel: string;
+  }
+> = {
+  en: {
+    code: 'EN',
+    label: 'English',
+    bubbleQ: 'Do you want your custom 3D map?',
+    bubbleCta: 'Click here',
+    kicker: 'Swastik Interactive 3D Maps',
+    title: 'Get your custom 3D plot map',
+    desc: 'Turn your approved layout into a shareable satellite map with live plot status, your agency logo, gallery, brochure, and instant WhatsApp leads.',
+    customMsgLabel: 'Your custom message (editable)',
+    defaultMsg:
+      'Hi Swastik Enterprises, I want to create my own custom 3D interactive plot map for my project. Please share details & pricing.',
+    sendWa: 'Send message on WhatsApp',
+    applyBtn: 'Apply Now — Create Your 3D Map',
+    plansBtn: 'View Plans & Pricing',
+    orDirect: 'Or contact us directly',
+    callLabel: 'Call Us',
+    igLabel: 'Instagram',
+    emailLabel: 'Email',
+  },
+  hi: {
+    code: 'हि',
+    label: 'हिंदी',
+    bubbleQ: 'क्या आप अपना कस्टम 3D मैप बनवाना चाहते हैं?',
+    bubbleCta: 'यहाँ क्लिक करें',
+    kicker: 'स्वस्तिक इंटरैक्टिव 3D मैप्स',
+    title: 'अपना कस्टम 3D प्लॉट मैप बनवाएं',
+    desc: 'अपने अप्रूव्ड लेआउट को लाइव प्लॉट स्टेटस, आपकी एजेंसी का लोगो, गैलरी, ब्रोशर और WhatsApp इंक्वायरी के साथ शानदार 3D सैटेलाइट मैप में बदलें।',
+    customMsgLabel: 'अपना कस्टम संदेश लिखें',
+    defaultMsg:
+      'नमस्ते स्वास्तिक एंटरप्राइजेज, मैं अपने प्रोजेक्ट के लिए कस्टम 3D इंटरैक्टिव प्लॉट मैप बनवाना चाहता/चाहती हूँ। कृपया जानकारी और प्राइसिंग साझा करें।',
+    sendWa: 'WhatsApp पर संदेश भेजें',
+    applyBtn: 'अभी अप्लाई करें — अपना 3D मैप बनवाएं',
+    plansBtn: 'प्लान्स और प्राइसिंग देखें',
+    orDirect: 'या सीधे संपर्क करें',
+    callLabel: 'कॉल करें',
+    igLabel: 'इंस्टाग्राम',
+    emailLabel: 'ईमेल',
+  },
+  gu: {
+    code: 'ગુ',
+    label: 'ગુજરાતી',
+    bubbleQ: 'શું તમે તમારો કસ્ટમ 3D મેપ બનાવવા માંગો છો?',
+    bubbleCta: 'અહીં ક્લિક કરો',
+    kicker: 'સ્વસ્તિક ઇન્ટરેક્ટિવ 3D મેપ્સ',
+    title: 'તમારો કસ્ટમ 3D પ્લોટ મેપ બનાવો',
+    desc: 'તમારા મંજૂર લેઆઉટને લાઈવ પ્લોટ સ્ટેટસ, તમારી એજન્સીના લોગો, ગેલેરી, બ્રોશર અને સીધા WhatsApp ઇન્ક્વાયરી સાથે 3D સેટેલાઇટ મેપમાં બદલો.',
+    customMsgLabel: 'તમારો કસ્ટમ સંદેશ લખો',
+    defaultMsg:
+      'નમસ્તે સ્વસ્તિક એન્ટરપ્રાઇઝ, હું મારા પ્રોજેક્ટ માટે કસ્ટમ 3D ઇન્ટરેક્ટિવ પ્લોટ મેપ બનાવવા માંગુ છું. કૃપા કરીને વિગતો અને કિંમત જણાવો.',
+    sendWa: 'WhatsApp પર સંદેશ મોકલો',
+    applyBtn: 'હવે અપ્લાય કરો — 3D મેપ બનાવો',
+    plansBtn: 'પ્લાન્સ અને કિંમત જુઓ',
+    orDirect: 'અથવા સીધો સંપર્ક કરો',
+    callLabel: 'કૉલ કરો',
+    igLabel: 'ઇન્સ્ટાગ્રામ',
+    emailLabel: 'ઈમેલ',
+  },
+};
+
+const LANG_ORDER: Lang[] = ['en', 'hi', 'gu'];
+
 /**
- * Floating Swastik lead-capture icon with prompt:
- * "Do you want to create your own map? Click here"
- * Opens a compact modal with Apply Now (/onboard), Plans (/plans), and
- * direct contact options (WhatsApp, Call, Instagram, Email).
+ * High-CTR floating Swastik icon with 3-language rotating CTA
+ * (English / Hindi / Gujarati) + interactive popup with custom message editor,
+ * Apply Now (/onboard), Plans (/plans), WhatsApp, Call, Instagram & Email.
  */
 export default function CreateMapFab() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [bubbleDismissed, setBubbleDismissed] = useState(false);
+  const [lang, setLang] = useState<Lang>('en');
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [customMessage, setCustomMessage] = useState(COPY.en.defaultMsg);
+  const [msgEdited, setMsgEdited] = useState(false);
+
+  // Auto-rotate bubble language every 4s until user picks a language manually or opens modal
+  useEffect(() => {
+    if (!autoRotate || open || bubbleDismissed) return undefined;
+    const timer = window.setInterval(() => {
+      setLang((prev) => LANG_ORDER[(LANG_ORDER.indexOf(prev) + 1) % LANG_ORDER.length]);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [autoRotate, open, bubbleDismissed]);
+
+  const selectLang = (next: Lang) => {
+    setAutoRotate(false);
+    setLang(next);
+    if (!msgEdited) setCustomMessage(COPY[next].defaultMsg);
+  };
 
   const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
   const isViewer =
@@ -43,23 +146,22 @@ export default function CreateMapFab() {
 
   if (isEmbedded || isInternal) return null;
 
-  const waHref = whatsappUrl(
-    'Hi Swastik Enterprises, I want to create my own interactive 3D plot map for my project.',
-  );
+  const t = COPY[lang];
+  const waHref = whatsappUrl(customMessage.trim() || t.defaultMsg);
 
   return (
     <>
       <div
         className={`cmf-wrap${isViewer ? ' is-viewer' : ''}`}
         role="region"
-        aria-label="Create your own interactive map"
+        aria-label="Create your own custom 3D map"
       >
         <button
           type="button"
           className="cmf-icon-btn"
           onClick={() => setOpen(true)}
-          aria-label="Do you want to create your own map? Click here"
-          title="Do you want to create your own map? Click here"
+          aria-label={`${t.bubbleQ} ${t.bubbleCta}`}
+          title={`${t.bubbleQ} ${t.bubbleCta}`}
         >
           <img src={SWASTIK_LOGO} alt="Swastik" />
           <span className="cmf-pulse" aria-hidden="true" />
@@ -67,10 +169,29 @@ export default function CreateMapFab() {
 
         {!bubbleDismissed && (
           <div className="cmf-bubble">
-            <button type="button" className="cmf-bubble-cta" onClick={() => setOpen(true)}>
-              <span>Do you want to create your own map?</span>
-              <strong>Click here</strong>
-            </button>
+            <div className="cmf-bubble-body">
+              <div className="cmf-lang-pills" role="tablist" aria-label="Message language">
+                {LANG_ORDER.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    role="tab"
+                    aria-selected={lang === l}
+                    className={lang === l ? 'is-active' : ''}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectLang(l);
+                    }}
+                  >
+                    {COPY[l].code}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="cmf-bubble-cta" onClick={() => setOpen(true)}>
+                <span>{t.bubbleQ}</span>
+                <strong>{t.bubbleCta} →</strong>
+              </button>
+            </div>
             <button
               type="button"
               className="cmf-bubble-close"
@@ -101,9 +222,9 @@ export default function CreateMapFab() {
                 <img src={SWASTIK_LOGO} alt="Swastik" />
                 <div>
                   <span className="cmf-kicker">
-                    <Sparkles size={11} /> Swastik Interactive Maps
+                    <Sparkles size={11} /> {t.kicker}
                   </span>
-                  <h3 id="cmf-title">Create your own 3D plot map</h3>
+                  <h3 id="cmf-title">{t.title}</h3>
                 </div>
               </div>
               <button
@@ -116,24 +237,56 @@ export default function CreateMapFab() {
               </button>
             </div>
 
-            <p className="cmf-desc">
-              Turn your approved layout into a shareable interactive satellite map with live plot
-              status, your agency logo, gallery, brochure, and direct WhatsApp inquiries.
-            </p>
+            {/* 3-Language Switcher Tabs */}
+            <div className="cmf-modal-langs" role="tablist" aria-label="Choose language">
+              {LANG_ORDER.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="tab"
+                  aria-selected={lang === l}
+                  className={lang === l ? 'is-active' : ''}
+                  onClick={() => selectLang(l)}
+                >
+                  {COPY[l].label}
+                </button>
+              ))}
+            </div>
+
+            <p className="cmf-desc">{t.desc}</p>
+
+            {/* Editable Custom Message Box */}
+            <div className="cmf-msg-box">
+              <label htmlFor="cmf-custom-msg">{t.customMsgLabel}</label>
+              <textarea
+                id="cmf-custom-msg"
+                rows={3}
+                value={customMessage}
+                onChange={(e) => {
+                  setCustomMessage(e.target.value);
+                  setMsgEdited(true);
+                }}
+              />
+              <a href={waHref} target="_blank" rel="noreferrer" className="cmf-btn-wa">
+                <Send size={15} />
+                <span>{t.sendWa}</span>
+                <ExternalLink size={13} />
+              </a>
+            </div>
 
             {/* Primary Apply Option */}
             <div className="cmf-primary-actions">
               <Link to="/onboard" className="cmf-btn-apply" onClick={() => setOpen(false)}>
-                <span>Apply Now — Create Your Map</span>
+                <span>{t.applyBtn}</span>
                 <ArrowRight size={16} />
               </Link>
               <Link to="/plans" className="cmf-btn-plans" onClick={() => setOpen(false)}>
-                <span>View Plans &amp; Pricing</span>
+                <span>{t.plansBtn}</span>
               </Link>
             </div>
 
             <div className="cmf-divider">
-              <span>Or contact our team directly</span>
+              <span>{t.orDirect}</span>
             </div>
 
             {/* Direct Contact Options */}
@@ -150,7 +303,7 @@ export default function CreateMapFab() {
               <a href="tel:+919825799754" className="cmf-contact-tile">
                 <Phone size={18} />
                 <div>
-                  <strong>Call Us</strong>
+                  <strong>{t.callLabel}</strong>
                   <small>+91 98257 99754</small>
                 </div>
               </a>
@@ -158,7 +311,7 @@ export default function CreateMapFab() {
               <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="cmf-contact-tile is-ig">
                 <Instagram size={18} />
                 <div>
-                  <strong>Instagram</strong>
+                  <strong>{t.igLabel}</strong>
                   <small>@swastik_by_shreeji</small>
                 </div>
                 <ExternalLink size={13} />
@@ -167,7 +320,7 @@ export default function CreateMapFab() {
               <a href="mailto:care@swastiklands.online" className="cmf-contact-tile">
                 <Mail size={18} />
                 <div>
-                  <strong>Email</strong>
+                  <strong>{t.emailLabel}</strong>
                   <small>care@swastiklands.online</small>
                 </div>
               </a>
@@ -209,13 +362,13 @@ export default function CreateMapFab() {
         }
         .cmf-icon-btn {
           position: relative;
-          width: 52px;
-          height: 52px;
+          width: 56px;
+          height: 56px;
           padding: 0;
           border-radius: 50%;
-          border: 2px solid rgba(251, 146, 60, 0.85);
+          border: 2.5px solid #fb923c;
           background: #ffffff;
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(249, 115, 22, 0.16);
+          box-shadow: 0 12px 32px rgba(234, 88, 12, 0.42), 0 0 0 4px rgba(249, 115, 22, 0.18);
           cursor: pointer;
           flex: none;
           display: grid;
@@ -223,8 +376,8 @@ export default function CreateMapFab() {
           transition: transform 0.18s ease, box-shadow 0.18s ease;
         }
         .cmf-icon-btn:hover {
-          transform: scale(1.07);
-          box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52), 0 0 0 6px rgba(249, 115, 22, 0.24);
+          transform: scale(1.08);
+          box-shadow: 0 16px 38px rgba(234, 88, 12, 0.55), 0 0 0 6px rgba(249, 115, 22, 0.28);
         }
         .cmf-icon-btn img {
           width: 100%;
@@ -235,29 +388,54 @@ export default function CreateMapFab() {
         }
         .cmf-pulse {
           position: absolute;
-          inset: -4px;
+          inset: -5px;
           border-radius: 50%;
-          border: 2px solid rgba(251, 146, 60, 0.55);
-          animation: cmf-ring 2.4s ease-out infinite;
+          border: 2px solid rgba(251, 146, 60, 0.7);
+          animation: cmf-ring 2s ease-out infinite;
           pointer-events: none;
         }
         @keyframes cmf-ring {
-          0% { transform: scale(1); opacity: 0.7; }
-          100% { transform: scale(1.32); opacity: 0; }
+          0% { transform: scale(1); opacity: 0.85; }
+          100% { transform: scale(1.38); opacity: 0; }
         }
         .cmf-bubble {
           display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 8px 10px 8px 13px;
-          border-radius: 14px;
-          border: 1px solid rgba(251, 146, 60, 0.45);
-          background: rgba(16, 19, 25, 0.94);
+          align-items: flex-start;
+          gap: 8px;
+          padding: 9px 10px 9px 13px;
+          border-radius: 16px;
+          border: 1.5px solid rgba(251, 146, 60, 0.65);
+          background: linear-gradient(145deg, rgba(24, 18, 16, 0.96), rgba(16, 19, 25, 0.96));
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
-          box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52), 0 0 18px rgba(249, 115, 22, 0.18);
           color: #f8fafc;
-          max-width: 245px;
+          max-width: 280px;
+        }
+        .cmf-bubble-body {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+          min-width: 0;
+        }
+        .cmf-lang-pills {
+          display: inline-flex;
+          gap: 4px;
+        }
+        .cmf-lang-pills button {
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: rgba(255, 255, 255, 0.08);
+          color: #cbd5e1;
+          border-radius: 999px;
+          padding: 1px 7px;
+          font-size: 9.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .cmf-lang-pills button.is-active {
+          border-color: #fb923c;
+          background: #ea580c;
+          color: #ffffff;
         }
         .cmf-bubble-cta {
           border: 0;
@@ -268,16 +446,16 @@ export default function CreateMapFab() {
           cursor: pointer;
           display: flex;
           flex-direction: column;
-          gap: 1px;
-          line-height: 1.25;
+          gap: 2px;
+          line-height: 1.3;
         }
         .cmf-bubble-cta span {
-          font-size: 11.5px;
-          color: #e2e8f0;
-          font-weight: 500;
+          font-size: 12px;
+          color: #f8fafc;
+          font-weight: 600;
         }
         .cmf-bubble-cta strong {
-          font-size: 12px;
+          font-size: 12.5px;
           color: #fb923c;
           font-weight: 800;
         }
@@ -304,7 +482,7 @@ export default function CreateMapFab() {
           position: fixed;
           inset: 0;
           z-index: 10120;
-          background: rgba(5, 8, 12, 0.78);
+          background: rgba(5, 8, 12, 0.8);
           backdrop-filter: blur(8px);
           -webkit-backdrop-filter: blur(8px);
           display: grid;
@@ -312,15 +490,15 @@ export default function CreateMapFab() {
           padding: 16px;
         }
         .cmf-modal {
-          width: min(460px, 100%);
-          max-height: 90dvh;
+          width: min(480px, 100%);
+          max-height: 92dvh;
           overflow-y: auto;
           border-radius: 20px;
-          border: 1px solid rgba(251, 146, 60, 0.38);
+          border: 1.5px solid rgba(251, 146, 60, 0.45);
           background: #12151c;
           color: #f8fafc;
           padding: 20px;
-          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.68);
         }
         .cmf-modal-head {
           display: flex;
@@ -334,12 +512,12 @@ export default function CreateMapFab() {
           gap: 12px;
         }
         .cmf-modal-brand img {
-          width: 46px;
-          height: 46px;
+          width: 48px;
+          height: 48px;
           border-radius: 50%;
           object-fit: cover;
           background: #ffffff;
-          border: 2px solid rgba(251, 146, 60, 0.6);
+          border: 2px solid #fb923c;
           flex: none;
         }
         .cmf-kicker {
@@ -348,14 +526,13 @@ export default function CreateMapFab() {
           gap: 5px;
           font: 600 10px 'DM Mono', monospace;
           text-transform: uppercase;
-          letter-spacing: 0.1em;
+          letter-spacing: 0.08em;
           color: #fb923c;
         }
         .cmf-modal-head h3 {
           margin: 3px 0 0;
           font-size: 19px;
-          line-height: 1.2;
-          letter-spacing: -0.02em;
+          line-height: 1.25;
         }
         .cmf-close-btn {
           width: 34px;
@@ -369,34 +546,93 @@ export default function CreateMapFab() {
           cursor: pointer;
           flex: none;
         }
+        .cmf-modal-langs {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 6px;
+          margin-top: 14px;
+          padding: 4px;
+          border-radius: 12px;
+          background: rgba(255, 255, 255, 0.06);
+        }
+        .cmf-modal-langs button {
+          border: 0;
+          border-radius: 9px;
+          padding: 8px 6px;
+          background: transparent;
+          color: #cbd5e1;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .cmf-modal-langs button.is-active {
+          background: linear-gradient(135deg, #f97316, #ea580c);
+          color: #ffffff;
+        }
         .cmf-desc {
-          margin: 14px 0 16px;
+          margin: 12px 0;
           color: #cbd5e1;
           font-size: 13px;
           line-height: 1.55;
         }
+        .cmf-msg-box {
+          display: grid;
+          gap: 8px;
+          padding: 12px;
+          border-radius: 14px;
+          border: 1px solid rgba(107, 227, 148, 0.35);
+          background: rgba(22, 138, 68, 0.12);
+          margin-bottom: 12px;
+        }
+        .cmf-msg-box label {
+          font-size: 11.5px;
+          font-weight: 700;
+          color: #86efac;
+        }
+        .cmf-msg-box textarea {
+          width: 100%;
+          border-radius: 10px;
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          background: rgba(11, 15, 20, 0.9);
+          color: #ffffff;
+          font-family: inherit;
+          font-size: 12.5px;
+          line-height: 1.45;
+          padding: 9px 10px;
+          resize: vertical;
+          box-sizing: border-box;
+        }
+        .cmf-btn-wa {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 11px 14px;
+          border-radius: 10px;
+          background: #16a34a;
+          color: #ffffff;
+          font-size: 13px;
+          font-weight: 800;
+          text-decoration: none;
+        }
+        .cmf-btn-wa:hover { filter: brightness(1.1); }
         .cmf-primary-actions {
           display: grid;
-          gap: 9px;
+          gap: 8px;
         }
         .cmf-btn-apply {
           display: flex;
           align-items: center;
           justify-content: center;
           gap: 8px;
-          padding: 13px 16px;
+          padding: 12px 16px;
           border-radius: 12px;
           background: linear-gradient(135deg, #f97316, #ea580c);
           color: #ffffff;
-          font-size: 14px;
+          font-size: 13.5px;
           font-weight: 800;
           text-decoration: none;
           box-shadow: 0 10px 26px rgba(234, 88, 12, 0.35);
-          transition: transform 0.15s ease, filter 0.15s ease;
-        }
-        .cmf-btn-apply:hover {
-          transform: translateY(-1px);
-          filter: brightness(1.08);
         }
         .cmf-btn-plans {
           display: flex;
@@ -407,18 +643,15 @@ export default function CreateMapFab() {
           border: 1px solid rgba(255, 255, 255, 0.16);
           background: rgba(255, 255, 255, 0.05);
           color: #f1f5f9;
-          font-size: 13px;
+          font-size: 12.5px;
           font-weight: 700;
           text-decoration: none;
-        }
-        .cmf-btn-plans:hover {
-          border-color: rgba(251, 146, 60, 0.55);
         }
         .cmf-divider {
           display: flex;
           align-items: center;
           gap: 10px;
-          margin: 16px 0 12px;
+          margin: 14px 0 10px;
           color: #94a3b8;
           font-size: 11px;
           text-transform: uppercase;
@@ -434,24 +667,19 @@ export default function CreateMapFab() {
         .cmf-contact-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 9px;
+          gap: 8px;
         }
         .cmf-contact-tile {
           display: flex;
           align-items: center;
           gap: 9px;
-          padding: 11px 12px;
+          padding: 10px 11px;
           border-radius: 12px;
           border: 1px solid rgba(255, 255, 255, 0.14);
           background: rgba(255, 255, 255, 0.05);
           color: #f8fafc;
           text-decoration: none;
           min-width: 0;
-          transition: border-color 0.15s ease, background 0.15s ease;
-        }
-        .cmf-contact-tile:hover {
-          border-color: rgba(251, 146, 60, 0.55);
-          background: rgba(255, 255, 255, 0.09);
         }
         .cmf-contact-tile.is-wa {
           background: rgba(22, 138, 68, 0.24);
@@ -465,10 +693,7 @@ export default function CreateMapFab() {
           min-width: 0;
           flex: 1;
         }
-        .cmf-contact-tile strong {
-          display: block;
-          font-size: 12.5px;
-        }
+        .cmf-contact-tile strong { display: block; font-size: 12px; }
         .cmf-contact-tile small {
           display: block;
           font-size: 10.5px;
@@ -477,15 +702,12 @@ export default function CreateMapFab() {
           overflow: hidden;
           text-overflow: ellipsis;
         }
-        .cmf-contact-tile > svg:first-child {
-          flex: none;
-          color: #fb923c;
-        }
+        .cmf-contact-tile > svg:first-child { flex: none; color: #fb923c; }
         .cmf-contact-tile.is-wa > svg:first-child { color: #6be394; }
         .cmf-contact-tile.is-ig > svg:first-child { color: #f472b6; }
         .cmf-modal-foot {
-          margin-top: 16px;
-          padding-top: 12px;
+          margin-top: 14px;
+          padding-top: 10px;
           border-top: 1px solid rgba(255, 255, 255, 0.1);
           font-size: 11px;
           color: #94a3b8;
@@ -494,7 +716,6 @@ export default function CreateMapFab() {
         .cmf-modal-foot strong { color: #fed7aa; }
         .cmf-modal-foot a { color: #fb923c; font-weight: 700; text-decoration: none; }
 
-        /* Mobile tweaks: compact, zero collision with bottom-right WhatsApp/IG FABs or viewer controls */
         @media (max-width: 720px) {
           .cmf-wrap {
             left: 10px;
@@ -508,29 +729,23 @@ export default function CreateMapFab() {
             bottom: auto;
           }
           .cmf-icon-btn {
-            width: 42px;
-            height: 42px;
+            width: 44px;
+            height: 44px;
           }
           .cmf-bubble {
-            padding: 6px 8px 6px 10px;
-            max-width: 175px;
+            padding: 7px 8px 7px 10px;
+            max-width: 215px;
             border-radius: 12px;
           }
           .cmf-wrap:not(.is-viewer) .cmf-bubble {
             position: absolute;
             left: 0;
-            bottom: 50px;
-            max-width: 195px;
+            bottom: 52px;
+            max-width: 230px;
           }
-          .cmf-bubble-cta span {
-            font-size: 10px;
-          }
-          .cmf-bubble-cta strong {
-            font-size: 10.5px;
-          }
-          .cmf-contact-grid {
-            grid-template-columns: 1fr;
-          }
+          .cmf-bubble-cta span { font-size: 10.5px; }
+          .cmf-bubble-cta strong { font-size: 11px; }
+          .cmf-contact-grid { grid-template-columns: 1fr; }
         }
       `}</style>
     </>

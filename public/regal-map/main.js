@@ -807,9 +807,32 @@ async function initializeMapbox() {
 
   isMapboxInitializing = true;
   try {
-    const res = await fetch("https://farmsregal.vercel.app/api/config");
-    if (!res.ok) throw new Error("Failed to load map config");
-    const config = await res.json();
+    const CONFIG_CACHE_KEY = "regal_mapbox_cfg_v1";
+    let config = null;
+    try {
+      const cached = JSON.parse(localStorage.getItem(CONFIG_CACHE_KEY) || "null");
+      if (cached && cached.mapboxToken && Date.now() - (cached.ts || 0) < 86400000) {
+        config = cached;
+        // Refresh silently in background so any token rotation propagates next load
+        fetch("https://farmsregal.vercel.app/api/config")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((fresh) => {
+            if (fresh && fresh.mapboxToken) {
+              try { localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify({ ...fresh, ts: Date.now() })); } catch (_) {}
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (_) {}
+
+    if (!config) {
+      const res = await fetch("https://farmsregal.vercel.app/api/config");
+      if (!res.ok) throw new Error("Failed to load map config");
+      config = await res.json();
+      if (config && config.mapboxToken) {
+        try { localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify({ ...config, ts: Date.now() })); } catch (_) {}
+      }
+    }
     mapboxToken = config.mapboxToken;
     if (!mapboxToken) {
       console.warn("Mapbox token missing");
@@ -853,7 +876,7 @@ async function initializeMapbox() {
       zoom: REGAL_GEO.initialZoom,
       bearing: 0,
       pitch: 0,
-      maxParallelImageRequests: 4,
+      maxParallelImageRequests: 12,
       minZoom: 15,
       maxZoom: 22,
       maxBounds: [

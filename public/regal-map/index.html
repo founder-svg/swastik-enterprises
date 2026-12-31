@@ -7,6 +7,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=0.9" />
   <link rel="icon" href="../swastik-logo.png?v=20261231" />
 
+  <!-- Fast parallel connection & asset preloads -->
+  <link rel="preconnect" href="https://api.mapbox.com" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+  <link rel="preconnect" href="https://farmsregal.vercel.app" crossorigin />
+  <link rel="preload" as="fetch" crossorigin href="./fills.svg" />
+  <link rel="preload" as="fetch" crossorigin href="./data/roads.geojson?v=b7edb8d4d2" />
+  <link rel="preload" as="fetch" crossorigin href="./data/plots.json" />
+  <link rel="preload" as="fetch" crossorigin href="./data/content.json" />
+  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/build/three.module.js" crossorigin />
+  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/examples/jsm/controls/OrbitControls.js" crossorigin />
+  <link rel="modulepreload" href="https://unpkg.com/three@0.182.0/examples/jsm/loaders/SVGLoader.js" crossorigin />
+
   <!-- UI STYLES -->
   <link rel="stylesheet" href="./ui.css" />
 

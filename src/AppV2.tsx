@@ -2,9 +2,19 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, UserRound, X } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
-import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, findPublishedProject, publishedProjects } from './lib/clientProjects';
+import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, documentsForProject, findPublishedProject, publishedProjects, type ClientProject } from './lib/clientProjects';
 import CompanyBranding from './components/shared/CompanyBranding';
 import CreateMapFab from './components/shared/CreateMapFab';
+import BusinessMapBar from './components/shared/BusinessMapBar';
+import type { SvgProjectPlotData } from './components/viewer3d/AestheticMapCanvas';
+import {
+  GEO_CORNERS_BAKED_AT,
+  isValidBlocks,
+  isValidCorners,
+  isValidDimensionOverrides,
+  isValidLabelOverrides,
+  loadGeoCalibration,
+} from './lib/geoCalibration';
 import plotDataJson from './lib/plotData.json';
 import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
 import './pricing.css';
@@ -15,6 +25,7 @@ const plotCountsBySlug: Record<string, number> = Object.fromEntries(
 );
 
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
+const AestheticMapCanvas = lazy(() => import('./components/viewer3d/AestheticMapCanvas'));
 const AdminApp = lazy(() => import('./admin/AdminApp'));
 const PortalApp = lazy(() => import('./pages/portal/PortalApp'));
 const SuperAdminDashboardApp = lazy(() => import('./pages/super-admin/SuperAdminDashboardApp'));
@@ -84,6 +95,88 @@ function SiteHeader() {
   );
 }
 
+function InlineProjectPreviewMap({ project }: { project: ClientProject }) {
+  const [interactive, setInteractive] = useState(false);
+  const svgPlotData = (plotDataJson as unknown as Record<string, SvgProjectPlotData>)[project.slug];
+  const saved = loadGeoCalibration(project.slug);
+  const geoCorners =
+    saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT
+      ? saved.corners
+      : project.cadPreview?.geoCorners && isValidCorners(project.cadPreview.geoCorners)
+        ? project.cadPreview.geoCorners
+        : undefined;
+  const blocks = saved && isValidBlocks(saved.blocks) ? saved.blocks : [];
+  const labelOverrides = saved && isValidLabelOverrides(saved.labelOverrides) ? saved.labelOverrides : {};
+  const dimensionOverrides =
+    saved && isValidDimensionOverrides(saved.dimensionOverrides) ? saved.dimensionOverrides : {};
+  const documents = [
+    ...documentsForProject(project.slug),
+    ...clientDocuments.filter((doc) => !doc.projectSlug),
+  ];
+
+  // Start preloading AestheticMapCanvas chunk immediately
+  useEffect(() => {
+    void import('./components/viewer3d/AestheticMapCanvas');
+  }, []);
+
+  return (
+    <div className={`regal-farms-frame-wrap is-inline-map${interactive ? ' is-interactive' : ''}`}>
+      <Suspense
+        fallback={
+          <div className="inline-map-loading">
+            <span>Loading {project.name}…</span>
+          </div>
+        }
+      >
+        <AestheticMapCanvas
+          projectName={project.name}
+          projectSlug={project.slug}
+          center={project.center}
+          plots={[]}
+          locationLabel={project.location}
+          mapUrl={project.mapUrl}
+          summary={project.summary}
+          highlights={project.highlights}
+          nearbyFallback={project.nearbyFallback}
+          cadPreview={project.cadPreview}
+          documents={documents}
+          svgPlotData={svgPlotData}
+          geoCorners={geoCorners}
+          blocks={blocks}
+          labelOverrides={labelOverrides}
+          googleMapsUrl={project.mapUrl}
+          dimensionOverrides={dimensionOverrides}
+        />
+        <BusinessMapBar
+          projectSlug={project.slug}
+          fallbackName={project.name}
+          fallbackLocation={project.location}
+          fallbackMapUrl={project.mapUrl}
+        />
+      </Suspense>
+      {!interactive ? (
+        <button
+          type="button"
+          className="map-touch-shield"
+          onClick={() => setInteractive(true)}
+          aria-label={`Interact with ${project.name}`}
+        >
+          <span>Tap to explore map</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="map-touch-done"
+          onClick={() => setInteractive(false)}
+          aria-label="Lock map scrolling"
+        >
+          Done
+        </button>
+      )}
+    </div>
+  );
+}
+
 function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
   const [interactive, setInteractive] = useState(false);
   return (
@@ -93,6 +186,7 @@ function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
         src={src}
         title={title}
         allow="fullscreen; geolocation"
+        loading="eager"
       />
       {!interactive ? (
         <button
@@ -159,7 +253,7 @@ function HomeV2() {
                   )}
                 </div>
               </div>
-              <EmbeddedMapFrame src={viewerPath} title={`${project.name} — Interactive 3D Plot Map`} />
+              <InlineProjectPreviewMap project={project} />
             </article>
           );
         })}

@@ -387,8 +387,12 @@ async function netlifySaveCalibration(
 }
 
 async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibration | undefined> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  const timer = controller ? window.setTimeout(() => controller.abort(), 2500) : undefined;
   try {
-    const res = await fetch(apiUrl(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`));
+    const res = await fetch(apiUrl(`/api/geo-calibrations/${encodeURIComponent(projectSlug)}`), {
+      signal: controller?.signal,
+    });
     if (!res.ok) return undefined;
     if (!(res.headers.get('content-type') || '').includes('application/json')) return undefined;
     const data = (await res.json()) as { corners?: GeoCorners; updatedAt?: string; blocks?: unknown; hiddenPlotIds?: unknown; labelOverrides?: unknown; dimensionOverrides?: unknown };
@@ -407,6 +411,8 @@ async function netlifyFetchCalibration(projectSlug: string): Promise<GeoCalibrat
     };
   } catch {
     return undefined;
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
   }
 }
 
