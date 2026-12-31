@@ -727,6 +727,7 @@ export default function CreateMapFab() {
             right: 10px;
             top: 56px;
             bottom: auto;
+            max-width: calc(100vw - 20px);
           }
           .cmf-icon-btn {
             width: 44px;
@@ -734,18 +735,48 @@ export default function CreateMapFab() {
           }
           .cmf-bubble {
             padding: 7px 8px 7px 10px;
-            max-width: 215px;
+            max-width: min(210px, calc(100vw - 84px));
             border-radius: 12px;
           }
           .cmf-wrap:not(.is-viewer) .cmf-bubble {
             position: absolute;
             left: 0;
             bottom: 52px;
-            max-width: 230px;
+            max-width: min(245px, calc(100vw - 24px));
           }
           .cmf-bubble-cta span { font-size: 10.5px; }
           .cmf-bubble-cta strong { font-size: 11px; }
+          .cmf-backdrop {
+            align-items: end;
+            padding: 0;
+          }
+          .cmf-modal {
+            width: 100%;
+            max-height: 88dvh;
+            border-radius: 22px 22px 0 0;
+            border-bottom: 0;
+            padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+          }
+          .cmf-modal-langs button,
+          .cmf-btn-wa,
+          .cmf-btn-apply,
+          .cmf-btn-plans,
+          .cmf-contact-tile {
+            min-height: 44px;
+          }
+          .cmf-msg-box textarea {
+            font-size: 14px;
+          }
           .cmf-contact-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 390px) {
+          .cmf-wrap.is-viewer .cmf-bubble {
+            max-width: 175px;
+          }
+          .cmf-lang-pills button {
+            padding: 1px 6px;
+            font-size: 9px;
+          }
         }
       `}</style>
     </>

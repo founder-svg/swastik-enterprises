@@ -682,6 +682,25 @@ body {
   }
 }
 
+@media (max-width: 400px) {
+  .ui-action-grid .ui-pill-btn {
+    font-size: 11px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .ui-action-grid .ui-pill-icon {
+    width: 14px;
+    height: 14px;
+  }
+  .ui-search-pill .ui-search-input {
+    width: 40px;
+    font-size: 11px;
+  }
+  .ui-status-label {
+    font-size: 11.5px;
+  }
+}
+
 @media (max-width: 768px) {
   .ui-brand {
     top: 10px;

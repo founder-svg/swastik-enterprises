@@ -190,19 +190,26 @@ html, body { overflow-x: clip; }
 @media (max-width: 680px) {
   .regal-farms-embed { margin-top: 32px; padding-top: 28px; }
   .regal-farms-frame-wrap {
-    height: clamp(480px, 74dvh, 620px);
+    height: clamp(460px, 72dvh, 580px);
     border-radius: 12px;
   }
-  .home-main { padding-bottom: 76px !important; }
+  .home-main { padding-bottom: 84px !important; }
   .contact-actions {
     right: 10px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    gap: 7px;
+    gap: 6px;
   }
   .whatsapp-fab, .instagram-fab {
-    padding: 9px 13px;
+    padding: 9px 12px;
     font-size: 11px;
-    gap: 6px;
+    gap: 5px;
+    min-height: 40px;
+  }
+}
+@media (max-width: 380px) {
+  .whatsapp-fab, .instagram-fab {
+    padding: 8px 10px;
+    font-size: 10.5px;
   }
 }
 
