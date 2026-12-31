@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import { INSTAGRAM_URL, whatsappUrl } from '../../lib/contact';
 
-const SWASTIK_LOGO = `${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`;
+const SWASTIK_LOGO = `${import.meta.env.BASE_URL}swastik-logo.png?v=20261231b`;
+// Instant inline SVG fallback of the upright right-facing Hindu Swastika on white circle
+const SWASTIK_FALLBACK_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#fff" stroke="#2a2a2f" stroke-width="6"/><g fill="none" stroke="#d9534f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M60 32v56M32 60h56M60 32h26M88 60v26M60 88H34M32 60V34"/></g><circle cx="46" cy="46" r="4.5" fill="#d9534f"/><circle cx="74" cy="46" r="4.5" fill="#d9534f"/><circle cx="46" cy="74" r="4.5" fill="#d9534f"/><circle cx="74" cy="74" r="4.5" fill="#d9534f"/></svg>',
+  );
 
 type Lang = 'en' | 'hi' | 'gu';
 
@@ -163,7 +169,16 @@ export default function CreateMapFab() {
           aria-label={`${t.bubbleQ} ${t.bubbleCta}`}
           title={`${t.bubbleQ} ${t.bubbleCta}`}
         >
-          <img src={SWASTIK_LOGO} alt="Swastik" />
+          <img
+            src={SWASTIK_LOGO}
+            alt="Swastik"
+            loading="eager"
+            decoding="sync"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.src !== SWASTIK_FALLBACK_SVG) img.src = SWASTIK_FALLBACK_SVG;
+            }}
+          />
           <span className="cmf-pulse" aria-hidden="true" />
         </button>
 
@@ -219,7 +234,16 @@ export default function CreateMapFab() {
           <div className="cmf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="cmf-modal-head">
               <div className="cmf-modal-brand">
-                <img src={SWASTIK_LOGO} alt="Swastik" />
+                <img
+                  src={SWASTIK_LOGO}
+                  alt="Swastik"
+                  loading="eager"
+                  decoding="sync"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.src !== SWASTIK_FALLBACK_SVG) img.src = SWASTIK_FALLBACK_SVG;
+                  }}
+                />
                 <div>
                   <span className="cmf-kicker">
                     <Sparkles size={11} /> {t.kicker}
@@ -362,17 +386,18 @@ export default function CreateMapFab() {
         }
         .cmf-icon-btn {
           position: relative;
-          width: 56px;
-          height: 56px;
+          width: 64px;
+          height: 64px;
           padding: 0;
           border-radius: 50%;
           border: 2.5px solid #fb923c;
           background: #ffffff;
-          box-shadow: 0 12px 32px rgba(234, 88, 12, 0.42), 0 0 0 4px rgba(249, 115, 22, 0.18);
+          box-shadow: 0 12px 34px rgba(234, 88, 12, 0.45), 0 0 0 5px rgba(249, 115, 22, 0.18);
           cursor: pointer;
           flex: none;
           display: grid;
           place-items: center;
+          overflow: hidden;
           transition: transform 0.18s ease, box-shadow 0.18s ease;
         }
         .cmf-icon-btn:hover {
@@ -383,8 +408,9 @@ export default function CreateMapFab() {
           width: 100%;
           height: 100%;
           border-radius: 50%;
-          object-fit: cover;
+          object-fit: contain;
           display: block;
+          background: #ffffff;
         }
         .cmf-pulse {
           position: absolute;
@@ -401,34 +427,37 @@ export default function CreateMapFab() {
         .cmf-bubble {
           display: inline-flex;
           align-items: flex-start;
-          gap: 8px;
-          padding: 9px 10px 9px 13px;
-          border-radius: 16px;
-          border: 1.5px solid rgba(251, 146, 60, 0.65);
-          background: linear-gradient(145deg, rgba(24, 18, 16, 0.96), rgba(16, 19, 25, 0.96));
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52), 0 0 18px rgba(249, 115, 22, 0.18);
+          justify-content: space-between;
+          gap: 10px;
+          padding: 13px 14px 13px 16px;
+          border-radius: 18px;
+          border: 1.5px solid rgba(251, 146, 60, 0.72);
+          background: linear-gradient(145deg, rgba(28, 20, 17, 0.97), rgba(14, 18, 25, 0.97));
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56), 0 0 22px rgba(249, 115, 22, 0.22);
           color: #f8fafc;
-          max-width: 280px;
+          min-width: 270px;
+          max-width: 390px;
         }
         .cmf-bubble-body {
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          gap: 6px;
           min-width: 0;
+          flex: 1;
         }
         .cmf-lang-pills {
           display: inline-flex;
-          gap: 4px;
+          gap: 5px;
         }
         .cmf-lang-pills button {
-          border: 1px solid rgba(255, 255, 255, 0.18);
+          border: 1px solid rgba(255, 255, 255, 0.22);
           background: rgba(255, 255, 255, 0.08);
-          color: #cbd5e1;
+          color: #e2e8f0;
           border-radius: 999px;
-          padding: 1px 7px;
-          font-size: 9.5px;
+          padding: 2px 9px;
+          font-size: 11px;
           font-weight: 700;
           cursor: pointer;
         }
@@ -446,16 +475,16 @@ export default function CreateMapFab() {
           cursor: pointer;
           display: flex;
           flex-direction: column;
-          gap: 2px;
-          line-height: 1.3;
+          gap: 3px;
+          line-height: 1.32;
         }
         .cmf-bubble-cta span {
-          font-size: 12px;
-          color: #f8fafc;
+          font-size: 14px;
+          color: #ffffff;
           font-weight: 600;
         }
         .cmf-bubble-cta strong {
-          font-size: 12.5px;
+          font-size: 14.5px;
           color: #fb923c;
           font-weight: 800;
         }
@@ -490,15 +519,15 @@ export default function CreateMapFab() {
           padding: 16px;
         }
         .cmf-modal {
-          width: min(480px, 100%);
+          width: min(540px, 94vw);
           max-height: 92dvh;
           overflow-y: auto;
-          border-radius: 20px;
-          border: 1.5px solid rgba(251, 146, 60, 0.45);
+          border-radius: 22px;
+          border: 1.5px solid rgba(251, 146, 60, 0.5);
           background: #12151c;
           color: #f8fafc;
-          padding: 20px;
-          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.68);
+          padding: 26px;
+          box-shadow: 0 30px 80px rgba(0, 0, 0, 0.72);
         }
         .cmf-modal-head {
           display: flex;
@@ -509,13 +538,13 @@ export default function CreateMapFab() {
         .cmf-modal-brand {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 14px;
         }
         .cmf-modal-brand img {
-          width: 48px;
-          height: 48px;
+          width: 56px;
+          height: 56px;
           border-radius: 50%;
-          object-fit: cover;
+          object-fit: contain;
           background: #ffffff;
           border: 2px solid #fb923c;
           flex: none;
@@ -524,14 +553,14 @@ export default function CreateMapFab() {
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          font: 600 10px 'DM Mono', monospace;
+          font: 600 10.5px 'DM Mono', monospace;
           text-transform: uppercase;
           letter-spacing: 0.08em;
           color: #fb923c;
         }
         .cmf-modal-head h3 {
           margin: 3px 0 0;
-          font-size: 19px;
+          font-size: 22px;
           line-height: 1.25;
         }
         .cmf-close-btn {
@@ -720,7 +749,7 @@ export default function CreateMapFab() {
           .cmf-wrap {
             left: 10px;
             bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-            gap: 6px;
+            gap: 8px;
           }
           .cmf-wrap.is-viewer {
             left: auto;
@@ -730,52 +759,71 @@ export default function CreateMapFab() {
             max-width: calc(100vw - 20px);
           }
           .cmf-icon-btn {
-            width: 44px;
-            height: 44px;
+            width: 52px;
+            height: 52px;
           }
           .cmf-bubble {
-            padding: 7px 8px 7px 10px;
-            max-width: min(210px, calc(100vw - 84px));
-            border-radius: 12px;
+            padding: 11px 12px 11px 14px;
+            min-width: 0;
+            max-width: min(280px, calc(100vw - 84px));
+            border-radius: 15px;
           }
           .cmf-wrap:not(.is-viewer) .cmf-bubble {
             position: absolute;
             left: 0;
-            bottom: 52px;
-            max-width: min(245px, calc(100vw - 24px));
+            bottom: 62px;
+            width: calc(100vw - 24px);
+            max-width: 346px;
           }
-          .cmf-bubble-cta span { font-size: 10.5px; }
-          .cmf-bubble-cta strong { font-size: 11px; }
+          .cmf-lang-pills button {
+            padding: 2px 9px;
+            font-size: 10.5px;
+          }
+          .cmf-bubble-cta span {
+            font-size: 13px;
+            line-height: 1.32;
+          }
+          .cmf-bubble-cta strong {
+            font-size: 13.5px;
+          }
           .cmf-backdrop {
             align-items: end;
             padding: 0;
           }
           .cmf-modal {
             width: 100%;
-            max-height: 88dvh;
-            border-radius: 22px 22px 0 0;
+            max-height: 92dvh;
+            border-radius: 24px 24px 0 0;
             border-bottom: 0;
-            padding: 18px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+            padding: 22px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+          }
+          .cmf-modal-brand img {
+            width: 52px;
+            height: 52px;
+          }
+          .cmf-modal-head h3 {
+            font-size: 20px;
           }
           .cmf-modal-langs button,
           .cmf-btn-wa,
           .cmf-btn-apply,
           .cmf-btn-plans,
           .cmf-contact-tile {
-            min-height: 44px;
+            min-height: 46px;
+            font-size: 14px;
           }
           .cmf-msg-box textarea {
-            font-size: 14px;
+            font-size: 14.5px;
           }
           .cmf-contact-grid { grid-template-columns: 1fr; }
         }
         @media (max-width: 390px) {
           .cmf-wrap.is-viewer .cmf-bubble {
-            max-width: 175px;
+            max-width: min(240px, calc(100vw - 78px));
           }
           .cmf-lang-pills button {
-            padding: 1px 6px;
-            font-size: 9px;
+            padding: 2px 7px;
+            font-size: 10px;
           }
         }
       `}</style>
