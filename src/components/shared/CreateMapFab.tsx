@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
+  BadgeCheck,
   ExternalLink,
   Instagram,
   Mail,
@@ -9,6 +10,7 @@ import {
   Phone,
   Send,
   Sparkles,
+  Zap,
   X,
 } from 'lucide-react';
 import { INSTAGRAM_URL, whatsappUrl } from '../../lib/contact';
@@ -42,6 +44,13 @@ const COPY: Record<
     callLabel: string;
     igLabel: string;
     emailLabel: string;
+    online: string;
+    bubbleTitle: string;
+    bubbleTrust: string;
+    miniCta: string;
+    chipsLabel: string;
+    strip: [string, string, string];
+    chips: Array<{ label: string; msg: string }>;
   }
 > = {
   en: {
