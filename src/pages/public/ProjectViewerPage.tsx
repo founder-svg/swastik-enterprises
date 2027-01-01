@@ -225,7 +225,7 @@ export default function ProjectViewerPage() {
       tenant.project.name.toLowerCase().includes('regal');
     const centerPoint =
       tenantCentroid(tenantCorners) ??
-      (isRegalTenant ? ([70.1418956, 23.0670268] as Coordinates) : ([70.062175, 23.033689] as Coordinates));
+      (isRegalTenant ? ([70.006299, 22.991583] as Coordinates) : ([70.062175, 23.033689] as Coordinates));
     const brochureDocs = tenant.media.brochure
       ? [{ id: 'tenant-brochure', title: 'Project Brochure', fileName: tenant.media.brochure.name, format: 'PDF' as const, projectSlug: tenant.slug }]
       : [];
