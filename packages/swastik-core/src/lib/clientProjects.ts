@@ -50,10 +50,10 @@ export const clientProjects: ClientProject[] = [
     center: [70.1418956, 23.0670268],
     mapUrl: 'https://goo.gl/maps/NJFkK3CrmxMVHK296?g_st=aw',
     summary: 'Premium commercial plots on a 12 m internal road near Gandhidham — tap any parcel to see its exact area (Sq.Ft / Sq.Yd / Acre / Katha / Bigha), length × width and live availability. Green is available, amber is on hold, blue is reserved and red is sold.',
-    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '218 m × 136 m site', 'Areas in Acre · Katha · Bigha'],
+    highlights: ['13 commercial plots', '12 m internal road', 'Common plot', '262 m × 136 m site', 'Areas in Sq.Yd · Sq.Ft · Acre'],
     cadPreview: {
-      asset: 'cad-previews/regal-commercial.svg',
-      widthMeters: 218,
+      asset: 'cad-previews/regal-commercial.svg?v=20261227',
+      widthMeters: 262,
       heightMeters: 136,
       rotationDeg: 4,
       geoCorners: [
@@ -73,13 +73,14 @@ export const clientProjects: ClientProject[] = [
   {
     slug: 'riva-residency',
     name: 'Riva Residency',
-    category: 'Residential project',
-    published: false,
-    location: 'Shinay · Gujarat 370205',
-    // Centre/rotation measured directly from Google Satellite z18 tiles (21.8° SSE axis).
-    center: [70.06212, 23.03374],
-    mapUrl: 'https://maps.app.goo.gl/SgA8YapWSJEx1bpw8?g_st=awb',
-    summary: 'View the Riva Residency location, nearby places, and the supplied project document.',
+    category: '2 & 3 BHK Bungalows',
+    published: true,
+    location: 'Survey No. 299, B/h. BPC Petrol Pump, Shinay – Mathak Road, Gandhidham, Kutch 370205',
+    // Exact pin resolved from client Google Maps link + aligned with Google Satellite compound axis.
+    center: [70.062070, 23.033882],
+    mapUrl: 'https://maps.app.goo.gl/pBXSX8J9eqwxhzySA?g_st=awb',
+    summary: 'A project by Anjani Developers featuring 60 planned 2 & 3 BHK bungalow plots (116 Sq.Yd) on 9.00 m internal roads with gym, multipurpose hall, landscape garden, children play area, entrance gate security, and direct connectivity to the 45 m Mathak–Shinay GDA DP Road.',
+    highlights: ['60 bungalow plots', '2 & 3 BHK Bungalows', '9.00 m internal road', 'Gym & Multipurpose Hall', 'Garden & Play Area', '116 Sq.Yd plots'],
     cadPreview: {
       asset: 'cad-previews/riva-residency.svg',
       widthMeters: 82,
