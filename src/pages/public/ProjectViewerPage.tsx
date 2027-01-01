@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, Layers, MapPin, Pencil } from 'lucide-react';
 import AestheticMapCanvas, { SvgProjectPlotData } from '../../components/viewer3d/AestheticMapCanvas';
 import BusinessMapBar from '../../components/shared/BusinessMapBar';
@@ -171,6 +171,9 @@ export default function ProjectViewerPage() {
 
   if (isTenantRoute) {
     if (!tenant) {
+      if (project) {
+        return <Navigate to={`/viewer/${project.slug}`} replace />;
+      }
       return (
         <main className="viewer-missing">
           <div className="viewer-missing-card">
@@ -217,52 +220,65 @@ export default function ProjectViewerPage() {
     }
 
     const effectiveBlocks = tenant.blocks && tenant.blocks.length > 0 ? tenant.blocks : blocks;
-    const centerPoint = tenantCentroid(tenantCorners) ?? ([70.062175, 23.033689] as Coordinates);
+    const isRegalTenant =
+      tenant.slug.toLowerCase().includes('regal') ||
+      tenant.project.name.toLowerCase().includes('regal');
+    const centerPoint =
+      tenantCentroid(tenantCorners) ??
+      (isRegalTenant ? ([70.1418956, 23.0670268] as Coordinates) : ([70.062175, 23.033689] as Coordinates));
     const brochureDocs = tenant.media.brochure
       ? [{ id: 'tenant-brochure', title: 'Project Brochure', fileName: tenant.media.brochure.name, format: 'PDF' as const, projectSlug: tenant.slug }]
       : [];
     return (
-      <AestheticMapCanvas
-        projectName={tenant.project.name}
-        projectSlug={tenant.slug}
-        center={centerPoint}
-        plots={[]}
-        locationLabel={[tenant.project.tagline, tenant.project.city].filter(Boolean).join(' · ') || tenant.project.city}
-        summary={tenant.project.summary || tenant.project.tagline || ''}
-        highlights={[`${tenant.plots.length} plots`, tenant.project.city, tenant.payment.plan ? `${tenant.payment.plan} plan` : ''].filter(Boolean)}
-        nearbyFallback={[]}
-        documents={brochureDocs}
-        svgPlotData={tenantSvgData}
-        geoCorners={tenantCorners}
-        blocks={effectiveBlocks}
-        brandLogoUrl={tenant.project.logoUrl || undefined}
-        whatsappNumber={tenant.project.whatsapp || tenant.builder.mobile || undefined}
-        instagram={tenant.project.instagram || undefined}
-        googleMapsUrl={tenant.project.googleMapsUrl || undefined}
-        dimensionOverrides={(() => {
-          const fromOverrides = tenant.dimensionOverrides ?? {};
-          const merged: Record<string, import('../../lib/geoCalibration').PlotDimensions> = { ...fromOverrides };
-          for (const p of tenant.plots) {
-            const existing = merged[p.name];
-            const lengthM = p.lengthM && p.lengthM > 0 ? p.lengthM : existing?.lengthM ?? 0;
-            const length2M = p.length2M && p.length2M > 0 ? p.length2M : existing?.length2M;
-            const breadthM = p.breadthM && p.breadthM > 0 ? p.breadthM : existing?.breadthM ?? 0;
-            const breadth2M = p.breadth2M && p.breadth2M > 0 ? p.breadth2M : existing?.breadth2M;
-            if (lengthM || length2M || breadthM || breadth2M || p.areaSqFt) {
-              merged[p.name] = {
-                ...(existing ?? {}),
-                lengthM,
-                ...(length2M ? { length2M } : {}),
-                breadthM,
-                ...(breadth2M ? { breadth2M } : {}),
-                areaSqFt: p.areaSqFt,
-              };
+      <>
+        <AestheticMapCanvas
+          projectName={tenant.project.name}
+          projectSlug={tenant.slug}
+          center={centerPoint}
+          plots={[]}
+          locationLabel={[tenant.project.tagline, tenant.project.city].filter(Boolean).join(' · ') || tenant.project.city}
+          summary={tenant.project.summary || tenant.project.tagline || ''}
+          highlights={[`${tenant.plots.length} plots`, tenant.project.city, tenant.payment.plan ? `${tenant.payment.plan} plan` : ''].filter(Boolean)}
+          nearbyFallback={[]}
+          documents={brochureDocs}
+          svgPlotData={tenantSvgData}
+          geoCorners={tenantCorners}
+          blocks={effectiveBlocks}
+          brandLogoUrl={tenant.project.logoUrl || undefined}
+          whatsappNumber={tenant.project.whatsapp || tenant.builder.mobile || undefined}
+          instagram={tenant.project.instagram || undefined}
+          googleMapsUrl={tenant.project.googleMapsUrl || undefined}
+          dimensionOverrides={(() => {
+            const fromOverrides = tenant.dimensionOverrides ?? {};
+            const merged: Record<string, import('../../lib/geoCalibration').PlotDimensions> = { ...fromOverrides };
+            for (const p of tenant.plots) {
+              const existing = merged[p.name];
+              const lengthM = p.lengthM && p.lengthM > 0 ? p.lengthM : existing?.lengthM ?? 0;
+              const length2M = p.length2M && p.length2M > 0 ? p.length2M : existing?.length2M;
+              const breadthM = p.breadthM && p.breadthM > 0 ? p.breadthM : existing?.breadthM ?? 0;
+              const breadth2M = p.breadth2M && p.breadth2M > 0 ? p.breadth2M : existing?.breadth2M;
+              if (lengthM || length2M || breadthM || breadth2M || p.areaSqFt) {
+                merged[p.name] = {
+                  ...(existing ?? {}),
+                  lengthM,
+                  ...(length2M ? { length2M } : {}),
+                  breadthM,
+                  ...(breadth2M ? { breadth2M } : {}),
+                  areaSqFt: p.areaSqFt,
+                };
+              }
             }
-          }
-          return merged;
-        })()}
-        labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
-      />
+            return merged;
+          })()}
+          labelOverrides={{ ...labelOverrides, ...(tenant.labelOverrides ?? {}) }}
+        />
+        <BusinessMapBar
+          projectSlug={tenant.slug}
+          fallbackName={tenant.project.name}
+          fallbackLocation={tenant.project.city}
+          fallbackMapUrl={tenant.project.googleMapsUrl || undefined}
+        />
+      </>
     );
   }
 
