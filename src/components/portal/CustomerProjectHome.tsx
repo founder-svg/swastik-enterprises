@@ -19,6 +19,7 @@ import { AREA_UNITS, formatAreaInUnit, type AreaUnitKey } from '../../lib/areaUn
 import { clientProjects } from '../../lib/clientProjects';
 import {
   isValidDimensionOverrides,
+  GEO_CORNERS_BAKED_AT,
   loadGeoCalibration,
   saveGeoCalibration,
   saveGeoCalibrationLocal,
@@ -77,7 +78,12 @@ function persistPortalDimOverrides(slug: string, all: Record<string, PlotDimensi
   } catch {}
   const geo = loadGeoCalibration(slug);
   const bakedCorners = clientProjects.find((p) => p.slug === slug)?.cadPreview?.geoCorners;
-  const corners = geo?.corners ?? (bakedCorners && bakedCorners.length === 4 ? bakedCorners : FALLBACK_CORNERS);
+  const corners =
+    geo?.corners && geo.updatedAt >= GEO_CORNERS_BAKED_AT
+      ? geo.corners
+      : bakedCorners && bakedCorners.length === 4
+        ? bakedCorners
+        : FALLBACK_CORNERS;
   saveGeoCalibrationLocal(slug, corners, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
   void saveGeoCalibration(slug, corners, undefined, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
   try {

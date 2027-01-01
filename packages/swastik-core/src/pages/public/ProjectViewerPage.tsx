@@ -89,7 +89,11 @@ export default function ProjectViewerPage() {
     let alive = true;
     const refresh = () => {
       const saved = loadGeoCalibration(slug);
-      if (saved && isValidCorners(saved.corners)) setGeoCorners(saved.corners);
+      if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) {
+        setGeoCorners(saved.corners);
+      } else if (project?.cadPreview?.geoCorners && isValidCorners(project.cadPreview.geoCorners)) {
+        setGeoCorners(project.cadPreview.geoCorners);
+      }
       if (saved && isValidBlocks(saved.blocks)) setBlocks(saved.blocks);
       if (saved && Array.isArray(saved.hiddenPlotIds)) {
         setHiddenPlotIds(saved.hiddenPlotIds.filter((x) => typeof x === 'string'));
@@ -101,7 +105,9 @@ export default function ProjectViewerPage() {
     const unsubscribe = subscribeToGeoCalibrationChanges(refresh);
     fetchGeoCalibrationFromSupabase(slug).then((cloud) => {
       if (!alive || !cloud) return;
-      if (isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
+      if (isValidCorners(cloud.corners) && cloud.updatedAt >= GEO_CORNERS_BAKED_AT) {
+        setGeoCorners(cloud.corners);
+      }
       if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
       if (Array.isArray(cloud.hiddenPlotIds)) {
         setHiddenPlotIds(cloud.hiddenPlotIds.filter((x) => typeof x === 'string'));

@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowUpRight, Copy, MapPin, Search, Check, ExternalLink, Lin
 import { Link, useParams } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { getProject, setPlotStatus, formatStatus, statusColor } from '../store';
-import { loadGeoCalibration, saveGeoCalibration, saveGeoCalibrationLocal, isValidDimensionOverrides, type GeoCorners, type PlotDimensions } from '../../lib/geoCalibration';
+import { GEO_CORNERS_BAKED_AT, loadGeoCalibration, saveGeoCalibration, saveGeoCalibrationLocal, isValidDimensionOverrides, type GeoCorners, type PlotDimensions } from '../../lib/geoCalibration';
 import { clientProjects } from '../../lib/clientProjects';
 import { AREA_UNITS, areaToSqft, convertArea, formatAreaInUnit, formatLengthMeters, type AreaUnitKey } from '../../lib/areaUnits';
 
@@ -35,7 +35,12 @@ function saveDimOverrides(slug: string, all: Record<string, PlotDimensions>) {
   // so the buyer viewer, buyer portal, Map Studio, and cloud all see the saved 4-side dimensions.
   const geo = loadGeoCalibration(slug);
   const bakedCorners = clientProjects.find((p) => p.slug === slug)?.cadPreview?.geoCorners;
-  const corners = geo?.corners ?? (bakedCorners && bakedCorners.length === 4 ? bakedCorners : FALLBACK_CORNERS);
+  const corners =
+    geo?.corners && geo.updatedAt >= GEO_CORNERS_BAKED_AT
+      ? geo.corners
+      : bakedCorners && bakedCorners.length === 4
+        ? bakedCorners
+        : FALLBACK_CORNERS;
   saveGeoCalibrationLocal(slug, corners, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
   void saveGeoCalibration(slug, corners, undefined, geo?.blocks ?? [], geo?.hiddenPlotIds ?? [], geo?.labelOverrides ?? {}, all);
   try {

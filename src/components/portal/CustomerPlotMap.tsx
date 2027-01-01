@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { clientProjects } from '../../lib/clientProjects';
 import {
   fetchGeoCalibrationFromSupabase,
+  GEO_CORNERS_BAKED_AT,
   isValidBlocks,
   isValidCorners,
   isValidDimensionOverrides,
@@ -40,7 +41,7 @@ export default function CustomerPlotMap({ plots, selectedPlot, onSelectPlot }: P
 
   const [geoCorners, setGeoCorners] = useState<GeoCorners | undefined>(() => {
     const saved = loadGeoCalibration(project.slug);
-    if (saved && isValidCorners(saved.corners)) return saved.corners;
+    if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) return saved.corners;
     return project.cadPreview?.geoCorners;
   });
   const [blocks, setBlocks] = useState<DrawnBlock[]>(() => {
@@ -60,7 +61,11 @@ export default function CustomerPlotMap({ plots, selectedPlot, onSelectPlot }: P
     let alive = true;
     const refresh = () => {
       const saved = loadGeoCalibration(project.slug);
-      if (saved && isValidCorners(saved.corners)) setGeoCorners(saved.corners);
+      if (saved && isValidCorners(saved.corners) && saved.updatedAt >= GEO_CORNERS_BAKED_AT) {
+        setGeoCorners(saved.corners);
+      } else if (project.cadPreview?.geoCorners && isValidCorners(project.cadPreview.geoCorners)) {
+        setGeoCorners(project.cadPreview.geoCorners);
+      }
       if (saved && isValidBlocks(saved.blocks)) setBlocks(saved.blocks);
       if (saved && isValidLabelOverrides(saved.labelOverrides)) setLabelOverrides(saved.labelOverrides);
       if (saved && isValidDimensionOverrides(saved.dimensionOverrides)) setDimensionOverrides(saved.dimensionOverrides);
@@ -69,7 +74,7 @@ export default function CustomerPlotMap({ plots, selectedPlot, onSelectPlot }: P
     const unsub = subscribeToGeoCalibrationChanges(refresh);
     fetchGeoCalibrationFromSupabase(project.slug).then((cloud) => {
       if (!alive || !cloud) return;
-      if (isValidCorners(cloud.corners)) setGeoCorners(cloud.corners);
+      if (isValidCorners(cloud.corners) && cloud.updatedAt >= GEO_CORNERS_BAKED_AT) setGeoCorners(cloud.corners);
       if (isValidBlocks(cloud.blocks)) setBlocks(cloud.blocks);
       if (isValidLabelOverrides(cloud.labelOverrides)) setLabelOverrides(cloud.labelOverrides);
       if (isValidDimensionOverrides(cloud.dimensionOverrides)) setDimensionOverrides(cloud.dimensionOverrides);
