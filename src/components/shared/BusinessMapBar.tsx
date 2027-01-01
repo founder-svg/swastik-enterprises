@@ -336,7 +336,7 @@ export default function BusinessMapBar({
           position: fixed;
           left: 16px;
           bottom: 16px;
-          z-index: 10018;
+          z-index: 10012;
           pointer-events: none;
         }
         .bmb-pill-trigger {
