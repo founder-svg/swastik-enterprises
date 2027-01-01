@@ -758,6 +758,10 @@ export default function CreateMapFab() {
             bottom: auto;
             max-width: calc(100vw - 20px);
           }
+          /* Keep mobile viewer completely unobstructed; user taps the pulsing Swastik icon to open the 3-language popup */
+          .cmf-wrap.is-viewer .cmf-bubble {
+            display: none;
+          }
           .cmf-icon-btn {
             width: 52px;
             height: 52px;
