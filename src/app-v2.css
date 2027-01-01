@@ -296,3 +296,104 @@ html, body { overflow-x: clip; }
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Hero Regal-map stage + project chooser (exact Regal Farms viewer preview)
+   ========================================================================== */
+.hero-v2-map.hero-v2-map--regal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  padding: 0;
+}
+.hero-v2-map--regal .project-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hero-v2-map--regal .project-selector-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 13px;
+  border: 1px solid #4b4340;
+  border-radius: 12px;
+  background: #1d1b1c;
+  color: #d7cec8;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.hero-v2-map--regal .project-selector-btn:hover {
+  border-color: #ff9478;
+  color: #ffffff;
+}
+.hero-v2-map--regal .project-selector-btn.is-active {
+  border-color: #ff9478;
+  background: linear-gradient(135deg, rgba(227, 86, 59, 0.3), rgba(255, 148, 120, 0.12));
+  color: #ffffff;
+}
+.hero-v2-map--regal .project-selector-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.hero-v2-map--regal .project-selector-meta {
+  color: #a19b98;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hero-v2-map--regal .project-selector-btn.is-active .project-selector-meta {
+  color: #fed7aa;
+}
+.hero-v2-map--regal .hero-v2-map-frame {
+  position: relative;
+  height: clamp(430px, 56vh, 540px);
+  border: 1px solid #655348;
+  border-radius: 25px;
+  overflow: hidden;
+  background: #121417;
+  box-shadow: 0 35px 80px #0008;
+}
+.hero-v2-map--regal .hero-v2-map-frame .regal-farms-frame-wrap {
+  height: 100%;
+  border-radius: 24px;
+  box-shadow: none;
+}
+@media (max-width: 900px) {
+  .hero-v2-map--regal .hero-v2-map-frame {
+    height: clamp(380px, 54vh, 480px);
+  }
+}
+@media (max-width: 680px) {
+  .hero-v2-map.hero-v2-map--regal {
+    height: auto;
+    gap: 10px;
+  }
+  .hero-v2-map--regal .project-selector {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .hero-v2-map--regal .project-selector-btn {
+    flex: none;
+    padding: 8px 11px;
+  }
+  .hero-v2-map--regal .hero-v2-map-frame {
+    height: 360px;
+    border-radius: 16px;
+  }
+  .hero-v2-map--regal .hero-v2-map-frame .regal-farms-frame-wrap {
+    border-radius: 15px;
+  }
+}

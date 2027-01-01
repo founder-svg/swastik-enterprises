@@ -4,6 +4,8 @@ import { homeRouteForRole, useAuth } from '../context/AuthContext';
 import { isAuthed } from './store';
 import AdminLayout from './pages/AdminLayout';
 import LoginPage from './pages/LoginPage';
+import SignupPage from '../pages/auth/SignupPage';
+import VerifyOtpPage from '../pages/auth/VerifyOtpPage';
 import DashboardPage from './pages/DashboardPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
@@ -49,6 +51,10 @@ export default function AdminApp() {
       <Routes>
         <Route path="login" element={<LoginPage />} />
         <Route path="admin/login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
+        <Route path="admin/signup" element={<SignupPage />} />
+        <Route path="verify-otp" element={<VerifyOtpPage />} />
+        <Route path="admin/verify-otp" element={<VerifyOtpPage />} />
         <Route
           path="/*"
           element={

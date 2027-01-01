@@ -1,5 +1,5 @@
-import { useId, useRef } from 'react';
-import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { useId, useRef, type CSSProperties } from 'react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import {
   AreaHistogramBin,
   AreaUnit,
@@ -30,6 +30,20 @@ type PlotFilterSheetProps = {
   hasActiveFilters: boolean;
   onReset: () => void;
   onClose: () => void;
+};
+
+const hexToRgba = (hex: string, alpha: number) => {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : clean;
+  const num = Number.parseInt(full, 16);
+  if (Number.isNaN(num)) return `rgba(255, 255, 255, ${alpha})`;
+  return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
 };
 
 export default function PlotFilterSheet({
@@ -90,29 +104,34 @@ export default function PlotFilterSheet({
       }}
     >
       <div className="sheet-grip" aria-hidden="true" />
-      <div className="sheet-header">
-        <div className="sheet-title">
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          <strong>Filter plots</strong>
+      <div className="filter-head">
+        <div className="filter-title">
+          <SlidersHorizontal size={19} aria-hidden="true" />
+          <h2>Filters</h2>
         </div>
-        <div className="sheet-header-actions">
-          <span className="match-pill" aria-live="polite">
-            {matchCount} / {totalCount}
-          </span>
+        <div className="filter-head-actions">
           <button
             type="button"
-            className="close-panel"
+            className="filter-reset-link"
+            onClick={onReset}
+            disabled={!hasActiveFilters}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            className="filter-close-btn"
             onClick={onClose}
             aria-label="Close filter panel"
           >
-            <X size={16} />
+            <X size={19} />
           </button>
         </div>
       </div>
 
       <div className="filter-section">
         <div className="filter-section-head">
-          <span>Area ({unitSuffix(unit)})</span>
+          <span className="filter-section-title">Area</span>
           <div className="unit-switch" role="group" aria-label="Area unit">
             {(['sqft', 'sqyd', 'sqm'] as AreaUnit[]).map((candidate) => (
               <button
@@ -130,6 +149,18 @@ export default function PlotFilterSheet({
 
         {histogram.length > 0 && maxBound > minBound ? (
           <>
+            <div className="filter-area-values">
+              <span className="filter-value-chip">
+                {Math.round(areaRange[0]).toLocaleString('en-IN')} {unitSuffix(unit)}
+              </span>
+              <span className="filter-value-sep" aria-hidden="true">
+                –
+              </span>
+              <span className="filter-value-chip">
+                {Math.round(areaRange[1]).toLocaleString('en-IN')} {unitSuffix(unit)}
+              </span>
+            </div>
+
             <div className="area-histogram" aria-hidden="true">
               {histogram.map((bin, idx) => {
                 const inRange = bin.to >= areaRange[0] && bin.from <= areaRange[1];
@@ -210,24 +241,34 @@ export default function PlotFilterSheet({
         )}
       </div>
 
+      <div className="filter-divider" aria-hidden="true" />
+
       <div className="filter-section">
         <div className="filter-section-head">
-          <span>Availability status</span>
+          <span className="filter-section-title">Status</span>
         </div>
-        <div className="chip-grid" role="group" aria-label="Filter by availability status">
+        <div className="status-chip-grid" role="group" aria-label="Filter by availability status">
           {STATUS_ORDER.map((statusKey) => {
             const count = statusCounts[statusKey] ?? 0;
             const active = selectedStatuses.includes(statusKey);
+            const palette = STATUS_COLORS[statusKey];
+            const chipStyle = {
+              '--chip-bg': hexToRgba(palette.fill, active ? 0.34 : 0.16),
+              '--chip-border': hexToRgba(palette.fill, active ? 0.62 : 0.22),
+              '--chip-text': active ? palette.border : hexToRgba(palette.fill, 0.62),
+              '--chip-dot': palette.fill,
+            } as CSSProperties;
             return (
               <button
                 key={statusKey}
                 type="button"
-                className={`filter-chip ${active ? 'active' : ''}`}
+                className={`status-chip ${active ? 'active' : ''}`}
+                style={chipStyle}
                 aria-pressed={active}
                 disabled={count === 0 && !active}
                 onClick={() => onToggleStatus(statusKey)}
               >
-                <i className="chip-dot" style={{ background: STATUS_COLORS[statusKey].fill }} />
+                <i className="chip-dot" aria-hidden="true" />
                 <span>{statusKey}</span>
                 <b>{count}</b>
               </button>
@@ -237,43 +278,45 @@ export default function PlotFilterSheet({
       </div>
 
       {availableZones.length > 1 && (
-        <div className="filter-section">
-          <div className="filter-section-head">
-            <span>Zones &amp; sectors</span>
+        <>
+          <div className="filter-divider" aria-hidden="true" />
+          <div className="filter-section">
+            <div className="filter-section-head">
+              <span className="filter-section-title">Zones</span>
+            </div>
+            <div className="chip-grid" role="group" aria-label="Filter by zone">
+              {availableZones.map((zone) => {
+                const active = selectedZones.includes(zone);
+                const zoneColor = ZONE_PALETTE[zone] ?? '#7ac143';
+                const chipStyle = {
+                  '--chip-bg': hexToRgba(zoneColor, active ? 0.3 : 0.1),
+                  '--chip-border': hexToRgba(zoneColor, active ? 0.6 : 0.2),
+                  '--chip-text': active ? '#ffffff' : '#b9b9b9',
+                  '--chip-dot': zoneColor,
+                } as CSSProperties;
+                return (
+                  <button
+                    key={zone}
+                    type="button"
+                    className={`filter-chip ${active ? 'active' : ''}`}
+                    style={chipStyle}
+                    aria-pressed={active}
+                    onClick={() => onToggleZone(zone)}
+                  >
+                    <i className="chip-dot" aria-hidden="true" />
+                    <span>{zone}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="chip-grid" role="group" aria-label="Filter by zone">
-            {availableZones.map((zone) => {
-              const active = selectedZones.includes(zone);
-              return (
-                <button
-                  key={zone}
-                  type="button"
-                  className={`filter-chip ${active ? 'active' : ''}`}
-                  aria-pressed={active}
-                  onClick={() => onToggleZone(zone)}
-                >
-                  <i
-                    className="chip-dot"
-                    style={{ background: ZONE_PALETTE[zone] ?? '#d8a46c' }}
-                  />
-                  <span>{zone}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        </>
       )}
 
       <div className="filter-footer">
-        <button
-          type="button"
-          className="filter-reset-btn"
-          onClick={onReset}
-          disabled={!hasActiveFilters}
-        >
-          <RotateCcw size={13} aria-hidden="true" />
-          Reset filters
-        </button>
+        <span className="filter-match" aria-live="polite">
+          Match: <b>{matchCount}</b> / {totalCount}
+        </span>
         <button type="button" className="filter-done-btn" onClick={onClose}>
           Done
         </button>

@@ -16,29 +16,51 @@
 //   DELETE /api/tenant-projects?slug=xx
 //   GET    /api/tenant-leads                  -> { leads: [] }
 //   POST   /api/tenant-leads                  { name, mobile, projectName, ... }
-//   POST   /api/auth/send-whatsapp-otp        { phone, role } -> generates hashed OTP, dispatches via Meta Cloud API / CRM webhook / CRM queue
-//   POST   /api/auth/verify-whatsapp-otp      { phone, code, role } -> verifies hashed OTP (single-use, 5-min TTL)
-//   GET    /api/auth/otp-requests             -> lists active OTP requests (requires x-crm-admin-pin if CRM_ADMIN_PIN/GEO_ADMIN_PIN set)
-//   POST   /api/auth/crm-issue-otp            { phone, role } -> CRM operator issues OTP & dispatches via WhatsApp
+//   POST   /api/auth/signup/request-otp       { role, fullName, email, phone, password, companyName?, address?, paymentRef? }
+//                                             -> creates a pending signup + emails the OTP ONLY to the 3 fixed Swastik Gmail desks
+//   POST   /api/auth/signup/resend-otp        { signupId } -> rotates the OTP + re-emails the 3 fixed Swastik Gmail desks
+//   POST   /api/auth/signup/verify-otp        { signupId, code } -> verifies OTP (single-use, 10-min TTL, 5 attempts) + creates account
+//   POST   /api/auth/login                    { email, password } -> verifies an account created via signup and returns the user
+//   GET    /api/auth/signup-requests          -> lists pending signups (requires x-crm-admin-pin if CRM_ADMIN_PIN/GEO_ADMIN_PIN set)
 //
-// Optional Cloudflare Worker secrets:
-//   WA_PHONE_NUMBER_ID  (Meta WhatsApp Business Phone Number ID)
-//   WA_ACCESS_TOKEN     (Permanent System User Token with whatsapp_business_messaging)
-//   WA_TEMPLATE_NAME    (optional approved auth template name; otherwise sends plain text message)
-//   WA_TEMPLATE_LANG    (optional, default 'en')
-//   CRM_OTP_WEBHOOK_URL (optional external CRM webhook called with { phone, otp, role, expiresAt })
-//   CRM_ADMIN_PIN       (optional PIN protecting /api/auth/otp-requests and /api/auth/crm-issue-otp; falls back to GEO_ADMIN_PIN)
+// Signup OTP delivery (all recipients are fixed in code — never accepted from the client):
+//   managementbyswastik@gmail.com, adminbyswastik@gmail.com, wixfoxtechnicianbyswastik@gmail.com
+// Configure ONE of these Cloudflare Worker secrets so the Worker can send email:
+//   GMAIL_RELAY_URL      (Google Apps Script Web App URL that calls GmailApp.sendEmail; recommended, see docs/SIGNUP_OTP_SETUP.md)
+//   GMAIL_RELAY_SECRET   (shared secret checked by the Apps Script relay)
+//   RESEND_API_KEY       (Resend HTTP API key; optional OTP_EMAIL_FROM, e.g. "Swastik <otp@swastiklands.online>")
+//   SENDGRID_API_KEY     (SendGrid HTTP API key; optional OTP_EMAIL_FROM sender email)
+//   CRM_ADMIN_PIN        (optional PIN protecting /api/auth/signup-requests; falls back to GEO_ADMIN_PIN)
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const GEO_DIR = 'data/geo-calibrations';
 const TENANT_DIR = 'data/tenant-projects';
 const LEADS_PATH = 'data/tenant-leads/all.json';
-const OTP_DIR = 'data/auth-otps';
+const SIGNUP_DIR = 'data/auth-signups';
+const ACCOUNT_DIR = 'data/auth-accounts';
+const SIGNUP_OTP_RECIPIENTS = [
+  'managementbyswastik@gmail.com',
+  'adminbyswastik@gmail.com',
+  'wixfoxtechnicianbyswastik@gmail.com',
+];
+const signupRateBuckets = new Map();
+function signupRateLimited(key, max = 25, windowMs = 10 * 60 * 1000) {
+  const now = Date.now();
+  const bucket = (signupRateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+  if (bucket.length >= max) {
+    signupRateBuckets.set(key, bucket);
+    return true;
+  }
+  bucket.push(now);
+  signupRateBuckets.set(key, bucket);
+  if (signupRateBuckets.size > 2000) signupRateBuckets.clear();
+  return false;
+}
 
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-  'access-control-allow-headers': 'content-type',
+  'access-control-allow-headers': 'content-type, x-crm-admin-pin, x-geo-admin-pin',
 };
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -285,7 +307,7 @@ export default {
         return json({ error: 'Method not allowed.' }, 405);
       }
 
-      // ---------------- WhatsApp / CRM OTP Auth ----------------
+      // ---------------- Unified Signup + Email OTP Auth (Gmail verification desk) ----------------
       const requireCrmPin = () => {
         const expected = env.CRM_ADMIN_PIN || env.GEO_ADMIN_PIN;
         if (!expected) return true;
@@ -295,118 +317,393 @@ export default {
         );
       };
 
-      const issueAndStoreOtp = async (normalizedPhone, role, source) => {
-        const arr = new Uint32Array(1);
+      const escapeHtml = (value) =>
+        String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      const randomHex = (bytes = 16) => {
+        const arr = new Uint8Array(bytes);
         crypto.getRandomValues(arr);
-        const otp = String(100000 + (arr[0] % 900000));
-        const expiresAt = Date.now() + 5 * 60 * 1000;
-        const otpHash = await sha256Hex(`${normalizedPhone}:${otp}:${role}`);
-        const record = {
-          phone: normalizedPhone,
-          role,
-          otpHash,
-          source,
-          status: 'pending',
-          expiresAt,
-          createdAt: new Date().toISOString(),
-        };
-        await putFile(`${OTP_DIR}/${normalizedPhone}.json`, record, `auth-otp ${normalizedPhone}: issue OTP (${source})`);
-        return { otp, expiresAt, record };
+        return [...arr].map((b) => b.toString(16).padStart(2, '0')).join('');
       };
 
-      if (url.pathname === '/api/auth/send-whatsapp-otp' && req.method === 'POST') {
-        let body;
-        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
-        const phone = String(body.phone || '').replace(/[^\d]/g, '');
-        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
-        const role = String(body.role || 'customer');
-        if (normalizedPhone.length < 10) {
-          return json({ ok: false, error: 'Enter a valid WhatsApp number with country code.' }, 400);
+      const randomOtp = () => {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        return String(100000 + (arr[0] % 900000));
+      };
+
+      const SIGNUP_OTP_TTL_MS = 10 * 60 * 1000;
+      const SIGNUP_RESEND_COOLDOWN_MS = 30 * 1000;
+      const SIGNUP_MAX_ATTEMPTS = 5;
+      const VALID_ROLES = new Set(['customer', 'admin', 'super_admin', 'technician']);
+      const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const SIGNUP_ID_RE = /^sg-[a-f0-9]{20}$/;
+
+      async function hashPassword(password, saltHex) {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+        const salt = Uint8Array.from(saltHex.match(/.{2}/g).map((h) => parseInt(h, 16)));
+        const bits = await crypto.subtle.deriveBits(
+          { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+          key,
+          256,
+        );
+        return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      const signupOtpHash = (signupId, otp, otpSalt) => sha256Hex(`${signupId}:${otpSalt}:${otp}`);
+      const signupIdFor = async (email) => `sg-${(await sha256Hex(`swastik-signup:${email}`)).slice(0, 20)}`;
+      const accountPathFor = async (email) =>
+        `${ACCOUNT_DIR}/${(await sha256Hex(`swastik-account:${email}`)).slice(0, 24)}.json`;
+
+      const slugifyCompany = (name) =>
+        String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') ||
+        `company-${Date.now().toString().slice(-4)}`;
+
+      const roleLabel = (role) =>
+        ({ customer: 'Customer', admin: 'Admin', super_admin: 'Super Admin', technician: 'Technician' }[role] || role);
+
+      async function sendSignupOtpEmail({ record, otp }) {
+        // Recipients are a fixed server-side allowlist. The request body is never used to pick recipients.
+        const recipients = [...SIGNUP_OTP_RECIPIENTS];
+        const expiresAtText = new Date(record.expiresAt).toLocaleString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+        const subject = `Swastik Signup OTP ${otp} - ${record.fullName} (${roleLabel(record.role)})`;
+        const detailRows = [
+          ['Role', roleLabel(record.role)],
+          ['Full name', record.fullName],
+          ['Email', record.email],
+          ['Phone', record.phone || '-'],
+          ['Company / Organisation', record.companyName || '-'],
+          ['Address', record.address || '-'],
+          ['Payment reference', record.paymentRef || '-'],
+          ['Signup ID', record.signupId],
+          ['Expires', expiresAtText],
+        ];
+        const text = [
+          'New Swastik Enterprises signup verification request',
+          '',
+          `OTP: ${otp}  (valid 10 minutes, single use)`,
+          ...detailRows.map(([k, v]) => `${k}: ${v}`),
+          '',
+          'Share this OTP with the applicant only after verifying their details. It is required on /verify-otp to activate the account.',
+        ].join('\n');
+        const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+    <div style="padding:18px 22px;background:#0b3b2e;color:#ffffff">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#fbbf24">Swastik Enterprises</div>
+      <div style="font-size:20px;font-weight:800;margin-top:4px">Signup verification OTP</div>
+    </div>
+    <div style="padding:22px">
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.55">A new account requested access to a Swastik portal. Share the OTP below with the applicant after verifying their details.</p>
+      <div style="text-align:center;padding:16px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;font-size:34px;font-weight:900;letter-spacing:10px;color:#9a3412">${otp}</div>
+      <p style="margin:10px 0 18px;text-align:center;font-size:12px;color:#64748b">Valid for 10 minutes &middot; Single use &middot; Expires ${escapeHtml(expiresAtText)}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:13px">${detailRows
+        .map(
+          ([k, v]) =>
+            `<tr><td style="padding:7px 0;color:#64748b;width:42%;border-top:1px solid #eef2f7">${escapeHtml(k)}</td><td style="padding:7px 0;font-weight:700;border-top:1px solid #eef2f7;overflow-wrap:anywhere">${escapeHtml(v)}</td></tr>`,
+        )
+        .join('')}</table>
+    </div>
+  </div>
+</body></html>`;
+
+        const from = env.OTP_EMAIL_FROM || 'Swastik Enterprises <onboarding@resend.dev>';
+
+        if (env.RESEND_API_KEY) {
+          const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ from, to: recipients, subject, html, text }),
+          });
+          if (!res.ok) throw new Error(`Resend delivery failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+          return 'resend';
         }
 
-        const { otp, expiresAt } = await issueAndStoreOtp(normalizedPhone, role, 'login-request');
-        const waToken = env.WA_ACCESS_TOKEN;
-        const waPhoneId = env.WA_PHONE_NUMBER_ID;
-
-        // 1) Direct Meta WhatsApp Business Cloud API delivery when secrets are configured
-        if (waToken && waPhoneId) {
-          const roleLabel = role.replace('_', ' ').toUpperCase();
-          const waPayload = env.WA_TEMPLATE_NAME
-            ? {
-                messaging_product: 'whatsapp',
-                to: normalizedPhone,
-                type: 'template',
-                template: {
-                  name: env.WA_TEMPLATE_NAME,
-                  language: { code: env.WA_TEMPLATE_LANG || 'en' },
-                  components: [
-                    { type: 'body', parameters: [{ type: 'text', text: otp }] },
-                    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
-                  ],
-                },
-              }
-            : {
-                messaging_product: 'whatsapp',
-                to: normalizedPhone,
-                type: 'text',
-                text: {
-                  body: `Your Swastik Enterprises login OTP (${roleLabel}) is: *${otp}*\n\nValid for 5 minutes. Do not share this code with anyone.`,
-                },
-              };
-
-          const waRes = await fetch(`https://graph.facebook.com/v20.0/${waPhoneId}/messages`, {
+        if (env.SENDGRID_API_KEY) {
+          const senderEmail = (from.match(/<([^>]+)>/)?.[1] || from || 'managementbyswastik@gmail.com').trim();
+          const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
             method: 'POST',
-            headers: {
-              authorization: `Bearer ${waToken}`,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify(waPayload),
-          });
-          if (!waRes.ok) {
-            const errTxt = await waRes.text();
-            return json({ ok: false, error: `WhatsApp API error (${waRes.status}): ${errTxt}` }, 502);
-          }
-          return json({
-            ok: true,
-            expiresAt: new Date(expiresAt).toISOString(),
-            message: `OTP sent automatically to WhatsApp +${normalizedPhone}.`,
-          });
-        }
-
-        // 2) Optional external CRM webhook delivery
-        if (env.CRM_OTP_WEBHOOK_URL) {
-          const hookRes = await fetch(env.CRM_OTP_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              ...(env.CRM_API_KEY ? { authorization: `Bearer ${env.CRM_API_KEY}` } : {}),
-            },
+            headers: { authorization: `Bearer ${env.SENDGRID_API_KEY}`, 'content-type': 'application/json' },
             body: JSON.stringify({
-              phone: normalizedPhone,
-              role,
-              otp,
-              expiresAt: new Date(expiresAt).toISOString(),
+              personalizations: recipients.map((email) => ({ to: [{ email }] })),
+              from: { email: senderEmail, name: 'Swastik Enterprises' },
+              subject,
+              content: [
+                { type: 'text/plain', value: text },
+                { type: 'text/html', value: html },
+              ],
             }),
           });
-          if (!hookRes.ok) {
-            return json({ ok: false, error: `CRM webhook failed (${hookRes.status}).` }, 502);
-          }
-          return json({
-            ok: true,
-            expiresAt: new Date(expiresAt).toISOString(),
-            message: `OTP requested via CRM for WhatsApp +${normalizedPhone}.`,
-          });
+          if (!res.ok) throw new Error(`SendGrid delivery failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+          return 'sendgrid';
         }
 
-        // 3) Default Swastik CRM queue (OTP is NEVER returned in public response!)
+        if (env.GMAIL_RELAY_URL) {
+          const res = await fetch(env.GMAIL_RELAY_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              secret: env.GMAIL_RELAY_SECRET || '',
+              to: recipients,
+              subject,
+              html,
+              text,
+            }),
+          });
+          if (!res.ok) throw new Error(`Gmail relay delivery failed (${res.status})`);
+          const payload = await res.json().catch(() => null);
+          if (!payload?.ok) throw new Error(payload?.error || 'Gmail relay rejected the message.');
+          return 'gmail-relay';
+        }
+
+        throw new Error(
+          'Email delivery is not configured on the Worker. Add the GMAIL_RELAY_URL secret (or RESEND_API_KEY / SENDGRID_API_KEY) and redeploy.',
+        );
+      }
+
+      const freshOtpFields = async (signupId, now) => {
+        const otp = randomOtp();
+        const otpSalt = randomHex(8);
+        return {
+          otp,
+          fields: {
+            otpSalt,
+            otpHash: await signupOtpHash(signupId, otp, otpSalt),
+            attempts: 0,
+            otpIssuedAt: now,
+            expiresAt: now + SIGNUP_OTP_TTL_MS,
+          },
+        };
+      };
+
+      if (url.pathname === '/api/auth/signup/request-otp' && req.method === 'POST') {
+        const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+        if (signupRateLimited(`signup:${ip}`)) {
+          return json({ ok: false, error: 'Too many signup attempts. Please wait a few minutes and try again.' }, 429);
+        }
+        let body;
+        try { body = await req.json(); } catch { return json({ ok: false, error: 'Invalid JSON body.' }, 400); }
+        const role = String(body.role || 'customer');
+        if (!VALID_ROLES.has(role)) return json({ ok: false, error: 'Invalid account role.' }, 400);
+        const fullName = String(body.fullName || body.contactName || '').trim().slice(0, 120);
+        const email = String(body.email || '').trim().toLowerCase();
+        const phone = String(body.phone || '').trim().slice(0, 30);
+        const password = String(body.password || '');
+        const companyName = String(body.companyName || '').trim().slice(0, 160);
+        const address = String(body.address || '').trim().slice(0, 300);
+        const paymentRef = String(body.paymentRef || '').trim().slice(0, 120);
+
+        if (fullName.length < 2) return json({ ok: false, error: 'Enter your full name.' }, 400);
+        if (!EMAIL_RE.test(email) || email.length > 160) return json({ ok: false, error: 'Enter a valid email address.' }, 400);
+        if (password.length < 8 || password.length > 128) return json({ ok: false, error: 'Password must be 8 to 128 characters.' }, 400);
+        if (role === 'customer' && companyName.length < 2) return json({ ok: false, error: 'Enter your company / developer name.' }, 400);
+        if (phone.replace(/[^\d]/g, '').length < 10) return json({ ok: false, error: 'Enter a valid phone number with country code.' }, 400);
+
+        const accountPath = await accountPathFor(email);
+        const existingAccount = await getFile(accountPath).catch(() => null);
+        if (existingAccount?.data) {
+          return json({ ok: false, error: 'An account already exists for this email. Please sign in instead.' }, 409);
+        }
+
+        const signupId = await signupIdFor(email);
+        const path = `${SIGNUP_DIR}/${signupId}.json`;
+        const existing = await getFile(path).catch(() => null);
+        const now = Date.now();
+        if (existing?.data?.otpIssuedAt && now - Number(existing.data.otpIssuedAt) < SIGNUP_RESEND_COOLDOWN_MS) {
+          const retryAfter = Math.ceil((SIGNUP_RESEND_COOLDOWN_MS - (now - Number(existing.data.otpIssuedAt))) / 1000);
+          return json({ ok: false, error: `Please wait ${retryAfter}s before requesting another OTP.`, retryAfter }, 429);
+        }
+
+        const { otp, fields } = await freshOtpFields(signupId, now);
+        const passwordSalt = randomHex(16);
+        const record = {
+          signupId,
+          role,
+          fullName,
+          email,
+          phone,
+          companyName: companyName || (role === 'customer' ? '' : 'Swastik Enterprises'),
+          companySlug: slugifyCompany(companyName || (role === 'customer' ? 'customer' : `${role}-workspace`)),
+          address,
+          paymentRef,
+          passwordSalt,
+          passwordHash: await hashPassword(password, passwordSalt),
+          status: 'pending',
+          createdAt: new Date(now).toISOString(),
+          ...fields,
+        };
+
+        await putFile(path, record, `auth-signup ${signupId}: request OTP (${role})`);
+        try {
+          await sendSignupOtpEmail({ record, otp });
+        } catch (emailErr) {
+          await putFile(path, { ...record, otpIssuedAt: 0 }, `auth-signup ${signupId}: email failed, allow retry`).catch(() => {});
+          return json({ ok: false, error: emailErr instanceof Error ? emailErr.message : 'Could not send OTP email.' }, 502);
+        }
+
         return json({
           ok: true,
-          expiresAt: new Date(expiresAt).toISOString(),
-          message: `OTP request queued in Swastik CRM for +${normalizedPhone}. Enter the 6-digit OTP issued by your CRM on WhatsApp.`,
+          signupId,
+          role,
+          expiresAt: new Date(record.expiresAt).toISOString(),
+          dispatchedTo: [...SIGNUP_OTP_RECIPIENTS],
+          message: 'Signup OTP emailed to Swastik verification Gmail accounts.',
         });
       }
 
-      if (url.pathname === '/api/auth/otp-requests' && req.method === 'GET') {
+      if (url.pathname === '/api/auth/signup/resend-otp' && req.method === 'POST') {
+        const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+        if (signupRateLimited(`resend:${ip}`, 15)) {
+          return json({ ok: false, error: 'Too many OTP resend attempts. Please wait a few minutes and try again.' }, 429);
+        }
+        let body;
+        try { body = await req.json(); } catch { return json({ ok: false, error: 'Invalid JSON body.' }, 400); }
+        const signupId = String(body.signupId || '');
+        if (!SIGNUP_ID_RE.test(signupId)) {
+          return json({ ok: false, error: 'Invalid signup session. Please submit the signup form again.' }, 400);
+        }
+        const path = `${SIGNUP_DIR}/${signupId}.json`;
+        const file = await getFile(path);
+        if (!file?.data) {
+          return json({ ok: false, error: 'No pending signup found. Please submit the signup form again.' }, 404);
+        }
+        const record = file.data;
+        const now = Date.now();
+        if (record.otpIssuedAt && now - Number(record.otpIssuedAt) < SIGNUP_RESEND_COOLDOWN_MS) {
+          const retryAfter = Math.ceil((SIGNUP_RESEND_COOLDOWN_MS - (now - Number(record.otpIssuedAt))) / 1000);
+          return json({ ok: false, error: `Please wait ${retryAfter}s before resending the OTP.`, retryAfter }, 429);
+        }
+        const { otp, fields } = await freshOtpFields(signupId, now);
+        const next = { ...record, ...fields };
+        await putFile(path, next, `auth-signup ${signupId}: resend OTP`);
+        try {
+          await sendSignupOtpEmail({ record: next, otp });
+        } catch (emailErr) {
+          await putFile(path, { ...next, otpIssuedAt: record.otpIssuedAt || 0 }, `auth-signup ${signupId}: email failed, allow retry`).catch(() => {});
+          return json({ ok: false, error: emailErr instanceof Error ? emailErr.message : 'Could not send OTP email.' }, 502);
+        }
+        return json({
+          ok: true,
+          signupId,
+          expiresAt: new Date(next.expiresAt).toISOString(),
+          dispatchedTo: [...SIGNUP_OTP_RECIPIENTS],
+          message: 'A fresh OTP was emailed to the Swastik verification Gmail accounts.',
+        });
+      }
+
+      if (url.pathname === '/api/auth/signup/verify-otp' && req.method === 'POST') {
+        let body;
+        try { body = await req.json(); } catch { return json({ ok: false, error: 'Invalid JSON body.' }, 400); }
+        const signupId = String(body.signupId || '');
+        const code = String(body.code || '').replace(/[^\d]/g, '');
+        if (!SIGNUP_ID_RE.test(signupId)) {
+          return json({ ok: false, error: 'Invalid signup session. Please submit the signup form again.' }, 400);
+        }
+        if (code.length !== 6) return json({ ok: false, error: 'Enter the 6-digit OTP.' }, 400);
+        const path = `${SIGNUP_DIR}/${signupId}.json`;
+        const file = await getFile(path);
+        if (!file?.data) {
+          return json({ ok: false, error: 'No pending signup found. It may already be verified. Please sign in or sign up again.' }, 404);
+        }
+        const record = file.data;
+        if (Date.now() > Number(record.expiresAt || 0)) {
+          return json({ ok: false, error: 'OTP expired. Ask the Swastik team to resend a fresh OTP.' }, 410);
+        }
+        if (Number(record.attempts || 0) >= SIGNUP_MAX_ATTEMPTS) {
+          return json({ ok: false, error: 'Too many incorrect attempts. Ask the Swastik team to resend the OTP.' }, 429);
+        }
+        const expected = await signupOtpHash(signupId, code, record.otpSalt);
+        if (expected !== record.otpHash) {
+          const attempts = Number(record.attempts || 0) + 1;
+          await putFile(path, { ...record, attempts }, `auth-signup ${signupId}: failed OTP attempt ${attempts}`);
+          const remaining = Math.max(0, SIGNUP_MAX_ATTEMPTS - attempts);
+          return json(
+            {
+              ok: false,
+              error: remaining > 0
+                ? `Incorrect OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+                : 'Too many incorrect attempts. Ask the Swastik team to resend the OTP.',
+            },
+            401,
+          );
+        }
+
+        const accountPath = await accountPathFor(record.email);
+        const existingAccount = await getFile(accountPath).catch(() => null);
+        if (existingAccount?.data) {
+          await deleteFile(path).catch(() => {});
+          return json({ ok: false, error: 'An account already exists for this email. Please sign in.' }, 409);
+        }
+        const account = {
+          id: `usr-${Date.now().toString(36)}-${randomHex(3)}`,
+          role: record.role,
+          name: record.fullName,
+          email: record.email,
+          phone: record.phone,
+          companyName: record.companyName,
+          companySlug: record.companySlug,
+          address: record.address || '',
+          paymentRef: record.paymentRef || '',
+          status: 'Active',
+          passwordSalt: record.passwordSalt,
+          passwordHash: record.passwordHash,
+          createdAt: record.createdAt,
+          verifiedAt: new Date().toISOString(),
+        };
+        await putFile(accountPath, account, `auth-account ${record.email}: verified signup (${record.role})`);
+        await deleteFile(path).catch(() => {});
+        return json({
+          ok: true,
+          user: {
+            id: account.id,
+            name: account.name,
+            email: account.email,
+            role: account.role,
+            companySlug: account.companySlug,
+            companyName: account.companyName,
+          },
+        });
+      }
+
+      if (url.pathname === '/api/auth/login' && req.method === 'POST') {
+        let body;
+        try { body = await req.json(); } catch { return json({ ok: false, error: 'Invalid JSON body.' }, 400); }
+        const email = String(body.email || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        if (!EMAIL_RE.test(email) || !password) {
+          return json({ ok: false, error: 'Enter your email and password.' }, 400);
+        }
+        const path = await accountPathFor(email);
+        const file = await getFile(path).catch(() => null);
+        if (!file?.data) {
+          return json({ ok: false, code: 'ACCOUNT_NOT_FOUND', error: 'No Swastik account found for this email.' }, 404);
+        }
+        const account = file.data;
+        if (account.status && account.status !== 'Active') {
+          return json({ ok: false, code: 'ACCOUNT_INACTIVE', error: 'This account is not active. Contact Swastik support.' }, 403);
+        }
+        const hash = await hashPassword(password, account.passwordSalt);
+        if (hash !== account.passwordHash) {
+          return json({ ok: false, code: 'INVALID_PASSWORD', error: 'Incorrect email or password.' }, 401);
+        }
+        return json({
+          ok: true,
+          user: {
+            id: account.id,
+            name: account.name,
+            email: account.email,
+            role: account.role,
+            companySlug: account.companySlug || undefined,
+            companyName: account.companyName || undefined,
+          },
+        });
+      }
+
+      if (url.pathname === '/api/auth/signup-requests' && req.method === 'GET') {
         if (!requireCrmPin()) return json({ ok: false, error: 'CRM Admin PIN required.' }, 401);
         const treeRes = await fetch(
           `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${encodeURIComponent(BRANCH)}?recursive=1`,
@@ -416,65 +713,30 @@ export default {
         const tree = await treeRes.json();
         const paths = (tree.tree || [])
           .map((n) => n.path)
-          .filter((p) => p.startsWith(`${OTP_DIR}/`) && p.endsWith('.json'));
+          .filter((p) => p.startsWith(`${SIGNUP_DIR}/`) && p.endsWith('.json'));
         const requests = [];
         for (const p of paths) {
           const file = await getFile(p).catch(() => null);
           if (!file?.data) continue;
           const d = file.data;
           requests.push({
-            phone: d.phone,
+            signupId: d.signupId,
+            fullName: d.fullName,
+            email: d.email,
+            phone: d.phone || '',
             role: d.role,
-            source: d.source || 'login-request',
-            expiresAt: d.expiresAt,
+            companyName: d.companyName || '',
+            companySlug: d.companySlug || '',
+            paymentRef: d.paymentRef || '',
             createdAt: d.createdAt,
+            otpIssuedAt: d.otpIssuedAt || 0,
+            expiresAt: d.expiresAt,
+            attempts: Number(d.attempts || 0),
             expired: Date.now() > Number(d.expiresAt || 0),
           });
         }
-        requests.sort((a, b) => Number(b.expiresAt || 0) - Number(a.expiresAt || 0));
-        return json({ ok: true, requests });
-      }
-
-      if (url.pathname === '/api/auth/crm-issue-otp' && req.method === 'POST') {
-        if (!requireCrmPin()) return json({ ok: false, error: 'CRM Admin PIN required.' }, 401);
-        let body;
-        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
-        const phone = String(body.phone || '').replace(/[^\d]/g, '');
-        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
-        const role = String(body.role || 'customer');
-        if (normalizedPhone.length < 10) {
-          return json({ ok: false, error: 'Enter a valid WhatsApp number with country code.' }, 400);
-        }
-        const { otp, expiresAt } = await issueAndStoreOtp(normalizedPhone, role, 'crm-issued');
-        return json({
-          ok: true,
-          phone: normalizedPhone,
-          role,
-          otp,
-          expiresAt: new Date(expiresAt).toISOString(),
-        });
-      }
-
-      if (url.pathname === '/api/auth/verify-whatsapp-otp' && req.method === 'POST') {
-        let body;
-        try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
-        const phone = String(body.phone || '').replace(/[^\d]/g, '');
-        const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
-        const code = String(body.code || '').replace(/[^\d]/g, '');
-        const role = String(body.role || 'customer');
-        const path = `${OTP_DIR}/${normalizedPhone}.json`;
-        const file = await getFile(path);
-        if (!file?.data) return json({ ok: false, error: 'No pending OTP found for this number.' }, 404);
-        if (Date.now() > Number(file.data.expiresAt || 0)) {
-          await deleteFile(path).catch(() => {});
-          return json({ ok: false, error: 'OTP expired. Please request a new code.' }, 401);
-        }
-        const expectedHash = await sha256Hex(`${normalizedPhone}:${code}:${role}`);
-        if (expectedHash !== file.data.otpHash) {
-          return json({ ok: false, error: 'Incorrect OTP code.' }, 401);
-        }
-        await deleteFile(path).catch(() => {});
-        return json({ ok: true, phone: normalizedPhone, role });
+        requests.sort((a, b) => Number(b.otpIssuedAt || 0) - Number(a.otpIssuedAt || 0));
+        return json({ ok: true, requests, otpRecipients: [...SIGNUP_OTP_RECIPIENTS] });
       }
 
       // ---------------- Auto-Setup: Google Maps Short-Link Resolver ----------------

@@ -24,6 +24,23 @@ const plotCountsBySlug: Record<string, number> = Object.fromEntries(
   Object.entries(plotDataJson as Record<string, { plotCount?: number }>).map(([slug, data]) => [slug, data.plotCount ?? 0]),
 );
 
+const HERO_MAP_OPTIONS = [
+  {
+    slug: 'regal-farms',
+    label: 'Regal Farms',
+    meta: 'Luxury Farm Houses · Kutch',
+    src: '/regal-map/',
+    title: 'Regal Farms - Interactive 3D Plot Map',
+  },
+  ...publishedProjects.map((project) => ({
+    slug: project.slug,
+    label: project.name,
+    meta: project.category,
+    src: `/viewer/${project.slug}`,
+    title: `${project.name} - Interactive 3D Plot Map`,
+  })),
+] as const;
+
 const ProjectViewerPage = lazy(() => import('./pages/public/ProjectViewerPage'));
 const AestheticMapCanvas = lazy(() => import('./components/viewer3d/AestheticMapCanvas'));
 const AdminApp = lazy(() => import('./admin/AdminApp'));
@@ -249,12 +266,33 @@ function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
 }
 
 function HomeV2() {
+  const [heroMapSlug, setHeroMapSlug] = useState<string>(HERO_MAP_OPTIONS[0].slug);
+  const heroMap = HERO_MAP_OPTIONS.find((option) => option.slug === heroMapSlug) ?? HERO_MAP_OPTIONS[0];
   return <div className="app-shell"><SiteHeader /><main className="home-main">
     <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions">
   <Link className="primary-button" to={DEFAULT_VIEWER_PATH}><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link>
   <a className="secondary-button" href={MAP_URL} target="_blank" rel="noreferrer">Open Regal Commercial Plot map <ExternalLink size={15} /></a>
   <a className="secondary-button" href="#regal-farms">Regal Farms Map <ArrowRight size={15} /></a>
-</div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map"><div className="map-surface" /><div className="map-polygon polygon-a" /><div className="map-polygon polygon-b" /><div className="map-polygon polygon-c" /><span className="map-tag tag-a">A-12 <small>Available</small></span><span className="map-tag tag-b">B-07 <small>Featured</small></span><span className="map-tag tag-c">C-21 <small>Reserved</small></span><div className="map-topbar"><span><Layers3 size={14} /> Satellite</span><span><span className="live-dot" /> Live inventory</span></div><div className="map-bottom"><span>REGAL COMMERCIAL PLOT</span><small>PROJECT PREVIEW · PHASE 01</small></div></div></section>
+</div><div className="hero-note"><BadgeCheck size={15} /> One link for every buyer conversation</div></div><div className="hero-v2-map hero-v2-map--regal">
+  <div className="project-selector" role="tablist" aria-label="Choose a project map">
+    {HERO_MAP_OPTIONS.map((option) => (
+      <button
+        key={option.slug}
+        type="button"
+        role="tab"
+        aria-selected={heroMap.slug === option.slug}
+        className={`project-selector-btn${heroMap.slug === option.slug ? ' is-active' : ''}`}
+        onClick={() => setHeroMapSlug(option.slug)}
+      >
+        <span className="project-selector-label">{option.label}</span>
+        <small className="project-selector-meta">{option.meta}</small>
+      </button>
+    ))}
+  </div>
+  <div className="hero-v2-map-frame">
+    <EmbeddedMapFrame key={heroMap.slug} src={heroMap.src} title={heroMap.title} />
+  </div>
+</div></section>
     <section className="trust-row"><span>Inspired by the best plot-viewing experiences</span><div /><span>Built for Indian real-estate teams</span><div /><span>Mobile · Desktop · WhatsApp</span></section>
     <section className="home-section" id="projects">
       <div className="section-lead">
@@ -512,7 +550,7 @@ const SUBDOMAIN_RULES: Array<{ host: string; home: string; allowed: (p: string) 
   {
     host: 'create.swastiklands.online',
     home: '/onboard',
-    allowed: (p) => p === '/onboard' || p === '/create' || p.startsWith('/onboard/') || p.startsWith('/create/') || p === '/login',
+    allowed: (p) => p === '/onboard' || p === '/create' || p.startsWith('/onboard/') || p.startsWith('/create/') || p === '/login' || p === '/signup' || p === '/verify-otp',
   },
 ];
 

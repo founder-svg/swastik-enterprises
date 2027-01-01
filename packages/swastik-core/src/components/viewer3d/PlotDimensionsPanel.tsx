@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AREA_UNITS, formatAreaInUnit, summarizeDimensions, type AreaUnitKey } from '../../lib/areaUnits';
 import type { NormalizedPlot } from './plotGeometry';
 import './viewer3d.css';
@@ -13,14 +13,37 @@ type Props = {
  * Plot dimensions panel (customer viewer): area in any unit
  * (Sq.Ft / Sq.Yd / Sq.M / Acre / Hectare / Katha / Bigha) + length × width.
  */
-export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimensionOverrides }: Props) {
+export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqyd', dimensionOverrides }: Props) {
   const [unit, setUnit] = useState<AreaUnitKey>(defaultUnit);
   const [lenUnit, setLenUnit] = useState<'m' | 'ft' | 'yd'>('m');
+
+  useEffect(() => {
+    setUnit(defaultUnit);
+  }, [defaultUnit]);
 
   const dims = useMemo(() => {
     const derived = summarizeDimensions(plot.edges.map((e) => e.lengthMeters), plot.areaSqFt);
     const override = dimensionOverrides?.[plot.id];
-    if (!override) return derived;
+    if (!override) {
+      if (plot.edges.length === 4) {
+        const [e0, e1, e2, e3] = plot.edges.map((e) => e.lengthMeters);
+        const pairA = [e0, e2];
+        const pairB = [e1, e3];
+        const avgA = (e0 + e2) / 2;
+        const avgB = (e1 + e3) / 2;
+        const [lenPair, widPair] = avgA >= avgB ? [pairA, pairB] : [pairB, pairA];
+        return {
+          lengthM: lenPair[0],
+          length2M: Math.abs(lenPair[1] - lenPair[0]) > 0.01 ? lenPair[1] : lenPair[0],
+          breadthM: widPair[0],
+          breadth2M: Math.abs(widPair[1] - widPair[0]) > 0.01 ? widPair[1] : widPair[0],
+          widthM: widPair[0],
+          areaSqFt: plot.areaSqFt,
+          summary: derived.summary,
+        };
+      }
+      return derived;
+    }
     return {
       lengthM: override.lengthM > 0 ? override.lengthM : derived.lengthM,
       length2M: override.length2M && override.length2M > 0 ? override.length2M : undefined,
@@ -41,10 +64,10 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
     !Number.isFinite(m) || m <= 0
       ? '—'
       : lenUnit === 'ft'
-        ? `${(m * 3.28084).toFixed(1)} ft`
+        ? `${(m * 3.28084).toFixed(2)} ft`
         : lenUnit === 'yd'
-          ? `${(m * 1.09361).toFixed(1)} yd`
-          : `${m.toFixed(1)} m`;
+          ? `${(m * 1.09361).toFixed(2)} yd`
+          : `${m.toFixed(2)} m`;
 
   return (
     <div className="plot-dims" aria-label={`Dimensions of plot ${plot.id}`}>
@@ -73,8 +96,12 @@ export default function PlotDimensionsPanel({ plot, defaultUnit = 'sqft', dimens
       <div className="plot-dims-grid">
         <div className="plot-dims-cell is-primary">
           <span>Area</span>
-          <strong>{formatAreaInUnit(plot.areaSqFt, unit)}</strong>
-          <small>= {Math.round(plot.areaSqFt).toLocaleString('en-IN')} sq ft</small>
+          <strong>{formatAreaInUnit(dims.areaSqFt, unit)}</strong>
+          <small>
+            {unit === 'sqyd'
+              ? `= ${Math.round(dims.areaSqFt).toLocaleString('en-IN')} sq ft`
+              : `= ${Math.round(dims.areaSqFt / 9).toLocaleString('en-IN')} sq yd`}
+          </small>
         </div>
         {'length2M' in dims && dims.length2M ? (
           <>

@@ -1,14 +1,12 @@
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
 import { homeRouteForRole, useAuth } from '../../context/AuthContext';
-import WhatsappOtpPanel from '../../components/auth/WhatsappOtpPanel';
 import '../portal/portal.css';
 
 export default function UnifiedLoginPage() {
-  const { user, effectiveRole, login, loginWithWhatsapp } = useAuth();
+  const { user, effectiveRole, login } = useAuth();
   const navigate = useNavigate();
-  const [authMode, setAuthMode] = useState<'whatsapp' | 'password'>('whatsapp');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +37,7 @@ export default function UnifiedLoginPage() {
             <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="Swastik Enterprises" />
             <div>
               <strong>SWASTIK ENTERPRISES</strong>
-              <span>4-Tier Platform · swastiklands.online</span>
+              <span>All Portals · swastiklands.online</span>
             </div>
           </div>
           <Link to="/" className="portal-ghost-btn" style={{ padding: '6px 10px', fontSize: 11.5 }}>
@@ -49,78 +47,77 @@ export default function UnifiedLoginPage() {
 
         <span className="portal-kicker"><ShieldCheck size={13} /> Unified Role-Based Sign In</span>
         <h1 style={{ margin: '6px 0 4px', fontSize: 24, color: '#fff' }}>Sign in to your workspace</h1>
-        <p style={{ margin: '0 0 16px', fontSize: 13, color: '#94a3b8' }}>
-          Routes automatically to Super Admin, Admin, Customer Portal, or Technician Diagnostics based on your role.
+        <p style={{ margin: '0 0 16px', fontSize: 13, color: '#94a3b8', lineHeight: 1.55 }}>
+          Sign in with the email and password you created at signup. We route you automatically to Super Admin, Admin
+          Workspace, Buyer Portal, or Technician Diagnostics based on your account role.
         </p>
 
-        <div className="portal-tabs" role="tablist">
-          <button
-            type="button"
-            className={`portal-tab ${authMode === 'whatsapp' ? 'is-active' : ''}`}
-            onClick={() => { setAuthMode('whatsapp'); setError(null); }}
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-          >
-            <MessageCircle size={14} /> WhatsApp OTP
-          </button>
-          <button
-            type="button"
-            className={`portal-tab ${authMode === 'password' ? 'is-active' : ''}`}
-            onClick={() => { setAuthMode('password'); setError(null); }}
-          >
-            Email &amp; Password
-          </button>
-        </div>
-
-        {authMode === 'whatsapp' ? (
-          <WhatsappOtpPanel
-            defaultRole="admin"
-            onVerified={(phoneDigits, role) => {
-              const logged = loginWithWhatsapp(phoneDigits, role);
-              navigate(homeRouteForRole(logged.role), { replace: true });
+        {error && (
+          <div
+            role="alert"
+            style={{
+              marginBottom: 12,
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: 'rgba(239,68,68,0.16)',
+              border: '1px solid rgba(248,113,113,0.4)',
+              color: '#fecaca',
+              fontSize: 12.5,
+              lineHeight: 1.5,
             }}
-          />
-        ) : (
-          <>
-            {error && (
-              <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.16)', border: '1px solid rgba(248,113,113,0.4)', color: '#fecaca', fontSize: 12.5 }}>
-                {error}
-              </div>
-            )}
-
-            <form className="portal-form" onSubmit={handleSubmit}>
-              <div className="portal-field">
-                <label htmlFor="unified-email">Work / Registered Email</label>
-                <input
-                  id="unified-email"
-                  type="email"
-                  className="portal-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="portal-field">
-                <label htmlFor="unified-pass">Password</label>
-                <input
-                  id="unified-pass"
-                  type="password"
-                  className="portal-input"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <button type="submit" className="portal-btn is-gold" disabled={busy}>
-                <KeyRound size={15} /> {busy ? 'Authenticating…' : 'Sign In & Route to Panel'}
-              </button>
-            </form>
-          </>
+          >
+            {error}
+          </div>
         )}
 
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(148,163,184,0.16)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-          <span style={{ color: '#94a3b8' }}>Paid for a new Swastik plan?</span>
+        <form className="portal-form" onSubmit={handleSubmit}>
+          <div className="portal-field">
+            <label htmlFor="unified-email">Registered Email</label>
+            <input
+              id="unified-email"
+              type="email"
+              className="portal-input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.in"
+              autoComplete="email"
+              required
+            />
+          </div>
+          <div className="portal-field">
+            <label htmlFor="unified-pass">Password</label>
+            <input
+              id="unified-pass"
+              type="password"
+              className="portal-input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          <button type="submit" className="portal-btn is-gold" disabled={busy} style={{ minHeight: 46 }}>
+            <KeyRound size={15} /> {busy ? 'Signing in…' : 'Sign In & Open My Portal'}
+          </button>
+        </form>
+
+        <div
+          style={{
+            marginTop: 16,
+            paddingTop: 14,
+            borderTop: '1px solid rgba(148,163,184,0.16)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 8,
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: '#94a3b8' }}>New to Swastik?</span>
           <Link to="/signup" style={{ color: '#fbbf24', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Sparkles size={13} /> Activate Company Workspace →
+            <Sparkles size={13} /> Create account &amp; verify OTP
           </Link>
         </div>
       </div>

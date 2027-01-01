@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
 const src = (...parts) => path.join(repoRoot, 'src', ...parts);
-const dst = (...parts) => path.join(here, 'src', ...parts);
+const dst = (...parts) => path.resolve(here, '..', 'src', ...parts);
 
 function copyTree(fromDir, toDir, exts) {
   if (!fs.existsSync(fromDir)) return;
