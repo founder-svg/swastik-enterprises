@@ -16,6 +16,7 @@ import {
   UserCircle2,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { getUser, logout } from '../store';
 import { AdminToaster } from '../ui';
@@ -28,6 +29,7 @@ const groups = [
     items: [
       { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/admin/profile', label: 'Profile', icon: UserCircle2, end: false },
+      { to: '/admin/auto-setup', label: 'Auto-Setup Links', icon: Zap, end: false },
     ],
   },
   {

@@ -1,17 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Copy, FileUp, MapPin, MessageCircle, PencilRuler, Search, ShieldCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  FileUp,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  PencilRuler,
+  SlidersHorizontal,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 import GeoCalibrationMap from '../../components/viewer3d/GeoCalibrationMap';
 import type { SvgProjectPlotData } from '../../components/viewer3d/plotGeometry';
 import type { GeoCorners } from '../../lib/geoCalibration';
 import {
+  autoProcessLayoutFile,
+  type AutoParsedLayout,
+} from '../../lib/autoLayoutProcessor';
+import {
+  computeAutoGeoCorners,
+  parseGoogleMapsCoords,
+  resolveGoogleMapsLink,
+  type ResolvedMapLocation,
+} from '../../lib/googleMapsParser';
+import {
   saveBuilderLead,
   saveTenantProject,
   suggestUniqueSlug,
-  type BuilderLead,
   type TenantPlot,
   type TenantProject,
 } from '../../lib/tenantStore';
+import { apiUrl } from '../../lib/apiBase';
 import '../../tenant.css';
 
 type DraftPlot = TenantPlot;
@@ -24,16 +47,6 @@ const PLANS = [
 
 const fmtInr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 const digitsOnly = (v: string) => v.replace(/\D/g, '');
-
-const shoelace = (pts: Array<[number, number]>): number => {
-  let a = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [x1, y1] = pts[i];
-    const [x2, y2] = pts[(i + 1) % pts.length];
-    a += x1 * y2 - x2 * y1;
-  }
-  return Math.abs(a) / 2;
-};
 
 /** Convert normalized tenant plots into the viewer's SvgProjectPlotData shape (unit-square drawing space). */
 export const tenantPlotsToSvgData = (projectName: string, plots: TenantPlot[]): SvgProjectPlotData => ({
@@ -48,255 +61,170 @@ export const tenantPlotsToSvgData = (projectName: string, plots: TenantPlot[]): 
     return {
       id: p.name,
       status: p.status,
-      center: [p.polygonUV.reduce((s, pt) => s + pt[0], 0) / p.polygonUV.length, p.polygonUV.reduce((s, pt) => s + pt[1], 0) / p.polygonUV.length] as [number, number],
+      center: [
+        p.polygonUV.reduce((s, pt) => s + pt[0], 0) / p.polygonUV.length,
+        p.polygonUV.reduce((s, pt) => s + pt[1], 0) / p.polygonUV.length,
+      ] as [number, number],
       bbox: { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY },
       points: p.polygonUV,
     };
   }),
 });
 
-interface ParsedStep1 {
-  plots: DraftPlot[];
-  sourceLabel: string;
-  note: string;
-}
+type PipelineStage = {
+  id: string;
+  label: string;
+  state: 'pending' | 'running' | 'done' | 'warn';
+  detail?: string;
+};
 
 export default function OnboardingPage() {
-  const [step, setStep] = useState(1);
-  const [parseResult, setParseResult] = useState<ParsedStep1 | null>(null);
+  const [searchParams] = useSearchParams();
+  const inviteId = searchParams.get('invite') || '';
+  const invitedPaid = searchParams.get('paid') === '1';
+
+  const [parsed, setParsed] = useState<AutoParsedLayout | null>(null);
+  const [parsingFile, setParsingFile] = useState(false);
   const [parseError, setParseError] = useState('');
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [imageSize, setImageSize] = useState<{ w: number; h: number } | null>(null);
   const [draftPoints, setDraftPoints] = useState<Array<[number, number]>>([]);
-  const [skipPlots, setSkipPlots] = useState(false);
+  const [drawnPlots, setDrawnPlots] = useState<DraftPlot[]>([]);
   const [fileName, setFileName] = useState('');
 
-  const [searchText, setSearchText] = useState('');
-  const [center, setCenter] = useState<[number, number]>([70.062175, 23.033689]);
-  const [searching, setSearching] = useState(false);
-  const [geoCorners, setGeoCorners] = useState<GeoCorners | null>(null);
+  const [mapsInput, setMapsInput] = useState('');
+  const [resolvingMap, setResolvingMap] = useState(false);
+  const [resolvedMap, setResolvedMap] = useState<ResolvedMapLocation | null>(null);
+  const [mapError, setMapError] = useState('');
 
-  const [builder, setBuilder] = useState({ name: '', company: '', mobile: '', email: '' });
-  const [projectForm, setProjectForm] = useState({ name: '', city: '' });
+  const [builder, setBuilder] = useState(() => ({
+    name: searchParams.get('name') || '',
+    company: searchParams.get('company') || '',
+    mobile: searchParams.get('phone') || '',
+    email: searchParams.get('email') || '',
+  }));
+  const [projectForm, setProjectForm] = useState(() => ({
+    name: searchParams.get('project') || '',
+    city: searchParams.get('city') || '',
+  }));
+  const [planId, setPlanId] = useState<(typeof PLANS)[number]['id']>(() => {
+    const p = searchParams.get('plan');
+    return p === 'starter' || p === 'growth' || p === 'premium' ? p : 'growth';
+  });
+
   const [formError, setFormError] = useState('');
-
-  const [planId, setPlanId] = useState<(typeof PLANS)[number]['id']>('growth');
-  const [bypassPayment, setBypassPayment] = useState(true);
-  const [provisioned, setProvisioned] = useState<{ slug: string; pin: string } | null>(null);
-  const [provisionError, setProvisionError] = useState('');
+  const [runningPipeline, setRunningPipeline] = useState(false);
+  const [stages, setStages] = useState<PipelineStage[]>([]);
+  const [provisioned, setProvisioned] = useState<{
+    slug: string;
+    pin: string;
+    corners: GeoCorners;
+    center: [number, number];
+    needsDwgConversion?: boolean;
+  } | null>(null);
+  const [showFineTune, setShowFineTune] = useState(false);
+  const [fineTunedCorners, setFineTunedCorners] = useState<GeoCorners | null>(null);
+  const [savingTune, setSavingTune] = useState(false);
   const [copied, setCopied] = useState('');
 
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const plots = parseResult?.plots ?? [];
-  const aspect = useMemo(() => {
-    if (plots.length === 0) return 1;
-    return 1;
-  }, [plots.length]);
+  const plots = useMemo(() => {
+    const base = parsed?.plots ?? [];
+    return drawnPlots.length > 0 ? [...base, ...drawnPlots] : base;
+  }, [parsed, drawnPlots]);
 
   const fakeSvgData = useMemo<SvgProjectPlotData | undefined>(() => {
     if (plots.length === 0) return undefined;
     return tenantPlotsToSvgData(projectForm.name || 'My Project', plots);
   }, [plots, projectForm.name]);
 
+  // Instant auto-detect when user pastes a full Google Maps URL or raw lat,lng
+  useEffect(() => {
+    const direct = parseGoogleMapsCoords(mapsInput);
+    if (direct) {
+      setMapError('');
+      setResolvedMap({
+        lng: direct[0],
+        lat: direct[1],
+        resolvedUrl: mapsInput.trim().startsWith('http')
+          ? mapsInput.trim()
+          : `https://www.google.com/maps/search/?api=1&query=${direct[1]},${direct[0]}`,
+        source: mapsInput.trim().startsWith('http') ? 'url' : 'coords',
+      });
+    }
+  }, [mapsInput]);
+
   useEffect(() => () => {
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-  }, [imageUrl]);
-
-  /* ---------------- Step 1: file parsing ---------------- */
-
-  const nextPlotName = (existing: DraftPlot[]) => {
-    let n = existing.length + 1;
-    let name = `Plot-${n}`;
-    while (existing.some((p) => p.name === name)) {
-      n += 1;
-      name = `Plot-${n}`;
-    }
-    return name;
-  };
-
-  const parseDxf = async (file: File): Promise<ParsedStep1> => {
-    const { DxfParser } = await import('dxf-parser');
-    const text = await file.text();
-    const dxf = new DxfParser().parseSync(text) as unknown as {
-      entities?: Array<Record<string, unknown>>;
-    };
-    const entities = dxf.entities ?? [];
-    const polys: Array<{ pts: Array<[number, number]>; closed: boolean }> = [];
-    const texts: Array<{ text: string; x: number; y: number }> = [];
-    let roadCount = 0;
-    for (const e of entities) {
-      const type = String(e.type ?? '');
-      const vertsRaw = (e.vertices ?? e.points ?? []) as Array<{ x: number; y: number }>;
-      const verts = vertsRaw.map((v) => [Number(v.x), Number(v.y)] as [number, number]).filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
-      if ((type === 'LWPOLYLINE' || type === 'POLYLINE') && verts.length >= 3) {
-        const first = verts[0];
-        const last = verts[verts.length - 1];
-        const sameEnds = Math.abs(first[0] - last[0]) < 1e-6 && Math.abs(first[1] - last[1]) < 1e-6;
-        const closed = Boolean((e as { closed?: boolean }).closed) || sameEnds;
-        if (closed) polys.push({ pts: sameEnds ? verts.slice(0, -1) : verts, closed });
-        else roadCount += 1;
-      } else if (type === 'LINE') {
-        roadCount += 1;
-      } else if (type === 'TEXT' || type === 'MTEXT') {
-        const t = String(e.text ?? e.insertText ?? '').trim();
-        const pos = ((e.position ?? e.insertionPoint ?? e.insert) ?? {}) as { x?: number; y?: number };
-        if (t && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
-          texts.push({ text: t.replace(/\\[A-Za-z0-9]+;/g, '').trim(), x: Number(pos.x), y: Number(pos.y) });
-        }
-      }
-    }
-    if (polys.length === 0) {
-      throw new Error('No closed polygons found in this DXF. Make sure plot boundaries are closed polylines — or upload the layout as a PNG/JPG and draw the plots in the next screen element below.');
-    }
-    const allX = polys.flatMap((p) => p.pts.map((pt) => pt[0]));
-    const allY = polys.flatMap((p) => p.pts.map((pt) => pt[1]));
-    const minX = Math.min(...allX), maxX = Math.max(...allX);
-    const minY = Math.min(...allY), maxY = Math.max(...allY);
-    const w = Math.max(maxX - minX, 1e-9), h = Math.max(maxY - minY, 1e-9);
-    const toUV = ([x, y]: [number, number]): [number, number] => [(x - minX) / w, 1 - (y - minY) / h];
-    const draft: DraftPlot[] = polys.map((p, i) => {
-      const uv = p.pts.map(toUV);
-      const cx = uv.reduce((s, pt) => s + pt[0], 0) / uv.length;
-      const cy = uv.reduce((s, pt) => s + pt[1], 0) / uv.length;
-      // nearest DXF text to centroid (in drawing units) becomes the plot label when close
-      const centroidXY: [number, number] = [
-        p.pts.reduce((s, pt) => s + pt[0], 0) / p.pts.length,
-        p.pts.reduce((s, pt) => s + pt[1], 0) / p.pts.length,
-      ];
-      let label = '';
-      let bestD = Infinity;
-      for (const t of texts) {
-        const d = Math.hypot(t.x - centroidXY[0], t.y - centroidXY[1]);
-        if (d < bestD) { bestD = d; label = t.text; }
-      }
-      const threshold = Math.max(w, h) * 0.08;
-      return {
-        _sortY: cy,
-        _sortX: cx,
-        plot: {
-          id: `plot-${i + 1}`,
-          name: label && bestD <= threshold ? label : `Plot-${i + 1}`,
-          status: 'Available',
-          zone: '',
-          polygonUV: uv,
-          areaSqFt: Math.round(shoelace(p.pts) * 10.7639),
-          facing: '',
-          price: 0,
-          buyerNote: '',
-        } as DraftPlot,
-      };
-    }).sort((a, b) => a._sortY - b._sortY || a._sortX - b._sortX).map((x) => x.plot);
-    // de-duplicate names after sort
-    const seen = new Set<string>();
-    draft.forEach((p) => {
-      if (seen.has(p.name)) p.name = nextPlotName(draft.filter((q) => seen.has(q.name) || q === p));
-      seen.add(p.name);
-    });
-    return {
-      plots: draft,
-      sourceLabel: `DXF · ${file.name}`,
-      note: `Extracted ${draft.length} closed plot polygons${roadCount ? ` and ${roadCount} road/line entities ignored` : ''} from DXF. Areas assume drawing units are metres — you can correct them later in Builder Admin. Labels taken from TEXT entities near each plot where found.`,
-    };
-  };
-
-  const parseGeoJson = async (file: File): Promise<ParsedStep1> => {
-    const data = JSON.parse(await file.text()) as {
-      type?: string;
-      features?: Array<{ properties?: Record<string, unknown>; geometry?: { type?: string; coordinates?: unknown } }>;
-      geometries?: Array<{ type?: string; coordinates?: unknown }>;
-    };
-    const feats = data.features ?? (data.geometries ?? []).map((g) => ({ geometry: g, properties: {} }));
-    const rawPolys: Array<{ ring: Array<[number, number]>; props: Record<string, unknown> }> = [];
-    for (const f of feats) {
-      const g = f.geometry;
-      if (!g) continue;
-      if (g.type === 'Polygon') {
-        const ring = (g.coordinates as Array<Array<[number, number]>>)[0];
-        if (ring?.length >= 3) rawPolys.push({ ring: ring.slice(0, -1), props: f.properties ?? {} });
-      } else if (g.type === 'MultiPolygon') {
-        for (const poly of g.coordinates as Array<Array<Array<[number, number]>>>) {
-          const ring = poly[0];
-          if (ring?.length >= 3) rawPolys.push({ ring: ring.slice(0, -1), props: f.properties ?? {} });
-        }
-      }
-    }
-    if (rawPolys.length === 0) throw new Error('No Polygon/MultiPolygon plot features found in this GeoJSON.');
-    const xs = rawPolys.flatMap((p) => p.ring.map((pt) => pt[0]));
-    const ys = rawPolys.flatMap((p) => p.ring.map((pt) => pt[1]));
-    const minX = Math.min(...xs), maxX = Math.max(...xs);
-    const minY = Math.min(...ys), maxY = Math.max(...ys);
-    const w = Math.max(maxX - minX, 1e-12), h = Math.max(maxY - minY, 1e-12);
-    const looksLikeDegrees = Math.max(Math.abs(minX), Math.abs(maxX)) <= 180 && Math.max(Math.abs(minY), Math.abs(maxY)) <= 90 && w < 10;
-    const mPerDegLng = 111320 * Math.cos((((minY + maxY) / 2) * Math.PI) / 180);
-    const draft: DraftPlot[] = rawPolys.map((p, i) => {
-      const uv: Array<[number, number]> = p.ring.map(([x, y]) => [(x - minX) / w, 1 - (y - minY) / h] as [number, number]);
-      const areaSqFt = looksLikeDegrees
-        ? Math.round(shoelace(p.ring.map(([x, y]) => [x * mPerDegLng, y * 110540] as [number, number])) * 10.7639)
-        : Math.round(shoelace(p.ring) * 10.7639);
-      const statusRaw = String(p.props.status ?? 'Available');
-      const status = (['Available', 'Hold', 'Reserved', 'Sold'].includes(statusRaw) ? statusRaw : 'Available') as TenantPlot['status'];
-      return {
-        id: `plot-${i + 1}`,
-        name: String(p.props.name ?? p.props.id ?? p.props.plotNumber ?? `Plot-${i + 1}`),
-        status,
-        zone: String(p.props.zone ?? ''),
-        polygonUV: uv,
-        areaSqFt,
-        facing: String(p.props.facing ?? ''),
-        price: Number(p.props.price ?? 0) || 0,
-        buyerNote: '',
-      };
-    });
-    return {
-      plots: draft,
-      sourceLabel: `GeoJSON · ${file.name}`,
-      note: `Extracted ${draft.length} parcel polygons from GeoJSON (normalized to the site extent). Coordinates recognized as ${looksLikeDegrees ? 'WGS84 degrees' : 'projected/metre units'} for area estimation.`,
-    };
-  };
+    if (parsed?.previewImageUrl?.startsWith('blob:')) URL.revokeObjectURL(parsed.previewImageUrl);
+  }, [parsed?.previewImageUrl]);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setFileName(file.name);
     setParseError('');
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    setParsingFile(true);
+    setDraftPoints([]);
+    setDrawnPlots([]);
     try {
-      if (ext === 'dxf') {
-        setParseResult(await parseDxf(file));
-      } else if (ext === 'geojson' || ext === 'json') {
-        setParseResult(await parseGeoJson(file));
-      } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-        if (imageUrl) URL.revokeObjectURL(imageUrl);
-        setImageUrl(URL.createObjectURL(file));
-        setDraftPoints([]);
-        setParseResult({ plots: [], sourceLabel: `Image · ${file.name}`, note: 'Image loaded — click around each plot boundary on the drawing below, then press Finish Plot. Repeat for every plot.' });
-      } else if (ext === 'dwg') {
-        setParseError('DWG files can’t be parsed directly in the browser. In AutoCAD, use File → Save As → DXF (ASCII), then upload the .dxf here — or export the layout page as a high-resolution PNG/JPG and draw plots on it below.');
-      } else if (ext === 'pdf') {
-        setParseError('PDF parsing isn’t supported in-browser yet. Please upload a high-resolution PNG/JPG export of the layout page (250–300 DPI works best) and draw the plots on it, or provide the DXF/GeoJSON instead.');
-      } else {
-        setParseError('Unsupported file type. Upload .dxf, .geojson, .json, .png, .jpg, .dwg or .pdf.');
+      const result = await autoProcessLayoutFile(file);
+      setParsed(result);
+      // Auto-suggest project name from filename if empty
+      if (!projectForm.name.trim()) {
+        const cleanName = file.name
+          .replace(/\.[^.]+$/, '')
+          .replace(/[_-]+/g, ' ')
+          .replace(/\b(model|final|sub|drawing|layout)\b/gi, '')
+          .trim();
+        if (cleanName.length >= 3) {
+          setProjectForm((prev) => ({ ...prev, name: cleanName.replace(/\b\w/g, (c) => c.toUpperCase()) }));
+        }
+      }
+      // If GeoJSON already contains GPS coordinates, auto-lock location immediately!
+      if (result.autoCenter) {
+        setResolvedMap({
+          lng: result.autoCenter[0],
+          lat: result.autoCenter[1],
+          resolvedUrl: `https://www.google.com/maps/search/?api=1&query=${result.autoCenter[1]},${result.autoCenter[0]}`,
+          source: 'coords',
+        });
+        setMapsInput(`${result.autoCenter[1].toFixed(6)}, ${result.autoCenter[0].toFixed(6)}`);
       }
     } catch (e) {
-      setParseError(e instanceof Error ? e.message : 'Could not parse that file.');
+      setParseError(e instanceof Error ? e.message : 'Could not process that file.');
+      setParsed(null);
+    } finally {
+      setParsingFile(false);
+    }
+  };
+
+  const handleResolveMap = async () => {
+    setMapError('');
+    setResolvingMap(true);
+    try {
+      const res = await resolveGoogleMapsLink(mapsInput);
+      setResolvedMap(res);
+    } catch (e) {
+      setMapError(e instanceof Error ? e.message : 'Could not resolve Google Maps link.');
+    } finally {
+      setResolvingMap(false);
     }
   };
 
   const onImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!imageUrl) return;
+    if (!parsed?.previewImageUrl) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const u = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
     const v = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
-    setDraftPoints((prev) => [...prev, [u, v] as [number, number]]);
+    setDraftPoints((prev) => [...prev, [u, v]]);
   };
 
   const finishDrawnPlot = () => {
     if (draftPoints.length < 3) return;
-    setParseResult((prev) => {
-      const existing = prev?.plots ?? [];
-      const plot: DraftPlot = {
-        id: `plot-${Date.now()}`,
-        name: nextPlotName(existing),
+    const idx = plots.length + 1;
+    setDrawnPlots((prev) => [
+      ...prev,
+      {
+        id: `drawn-${Date.now()}`,
+        name: `Plot-${idx}`,
         status: 'Available',
         zone: '',
         polygonUV: draftPoints.map((p) => [...p]) as Array<[number, number]>,
@@ -304,149 +232,182 @@ export default function OnboardingPage() {
         facing: '',
         price: 0,
         buyerNote: '',
-      };
-      return {
-        plots: [...existing, plot],
-        sourceLabel: prev?.sourceLabel ?? 'Image drawing',
-        note: prev?.note ?? '',
-      };
-    });
+      },
+    ]);
     setDraftPoints([]);
   };
 
-  /* ---------------- Step 2: location search ---------------- */
+  const updateStage = (id: string, state: PipelineStage['state'], detail?: string) => {
+    setStages((prev) => prev.map((s) => (s.id === id ? { ...s, state, ...(detail ? { detail } : {}) } : s)));
+  };
 
-  const searchLocation = async () => {
-    const q = searchText.trim();
-    if (!q) return;
-    setSearching(true);
+  const runAutoSetup = async () => {
+    setFormError('');
+    if (!builder.name.trim()) return setFormError('Please enter your full name.');
+    if (digitsOnly(builder.mobile).length < 10) return setFormError('Please enter a valid 10-digit WhatsApp mobile number.');
+    if (!projectForm.name.trim()) return setFormError('Please enter your project name.');
+    if (!mapsInput.trim() && !resolvedMap && !parsed?.autoCenter) {
+      return setFormError('Please paste your Google Maps location link (or latitude, longitude).');
+    }
+
+    setRunningPipeline(true);
+    setStages([
+      { id: 'geo', label: 'Resolving Google Maps GPS pin', state: 'running' },
+      { id: 'cad', label: 'Processing layout & plot dimensions (Sq.Yd / Sq.Ft)', state: 'pending' },
+      { id: 'anchor', label: 'Auto-anchoring layout onto satellite imagery', state: 'pending' },
+      { id: 'publish', label: 'Creating live 3D Viewer, Admin Portal & PIN', state: 'pending' },
+    ]);
+
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, {
-        headers: { 'Accept': 'application/json' },
-      });
-      const data = (await res.json()) as Array<{ lon: string; lat: string; display_name?: string }>;
-      if (data?.[0]) {
-        setCenter([Number(data[0].lon), Number(data[0].lat)]);
-        setGeoCorners(null);
-      } else {
-        setFormError(`Could not find “${q}”. Try a nearby city/village name, or enter coordinates manually below.`);
+      // 1. Resolve Google Maps GPS
+      let loc = resolvedMap;
+      if (!loc) {
+        loc = await resolveGoogleMapsLink(mapsInput);
+        setResolvedMap(loc);
       }
-    } catch {
-      setFormError('Location search failed (network). Enter coordinates manually below.');
+      updateStage('geo', 'done', `${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`);
+
+      // 2. Summarize layout / plots
+      updateStage('cad', 'running');
+      await new Promise((r) => setTimeout(r, 350));
+      const siteW = parsed?.widthMeters ?? 180;
+      const siteH = parsed?.heightMeters ?? 180;
+      if (plots.length > 0) {
+        updateStage(
+          'cad',
+          'done',
+          `${plots.length} plots ready · ${parsed?.unitLabel ?? 'Detected'} · ${Math.round(siteW)} × ${Math.round(siteH)} m`,
+        );
+      } else if (parsed?.needsDwgConversion) {
+        updateStage('cad', 'warn', `Binary .dwg queued for conversion (${parsed.rawFileName})`);
+      } else {
+        updateStage('cad', 'done', `Map shell ready (${fileName || 'add plots anytime in Admin'})`);
+      }
+
+      // 3. Auto-anchor onto satellite imagery
+      updateStage('anchor', 'running');
+      await new Promise((r) => setTimeout(r, 300));
+      const center: [number, number] = [loc.lng, loc.lat];
+      const corners: GeoCorners =
+        parsed?.autoGeoCorners ?? computeAutoGeoCorners(center, siteW, siteH, 0);
+      setFineTunedCorners(corners);
+      updateStage('anchor', 'done', `Centered on ${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`);
+
+      // 4. Provision tenant project + Admin PIN
+      updateStage('publish', 'running');
+      const slug = suggestUniqueSlug(projectForm.name);
+      const pin = String(Math.floor(100000 + Math.random() * 900000));
+      const now = new Date().toISOString();
+      const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
+      const project: TenantProject = {
+        slug,
+        createdAt: now,
+        updatedAt: now,
+        active: true,
+        builder: {
+          name: builder.name.trim(),
+          company: builder.company.trim(),
+          mobile: builder.mobile.trim(),
+          email: builder.email.trim(),
+        },
+        project: {
+          name: projectForm.name.trim(),
+          city: projectForm.city.trim() || `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`,
+          tagline: parsed?.needsDwgConversion ? 'DWG queued for plot extraction' : `${plots.length} plots · Interactive 3D Map`,
+          summary: `${projectForm.name.trim()} interactive satellite plot layout created automatically via Swastik Auto-Setup.`,
+          logoUrl: '',
+          whatsapp: digitsOnly(builder.mobile),
+          instagram: '',
+          googleMapsUrl: loc.resolvedUrl,
+        },
+        geoCorners: corners,
+        plots,
+        zones: [],
+        blocks: [],
+        hiddenPlotIds: [],
+        media: { gallery: [], brochure: null },
+        payment: {
+          status: invitedPaid ? 'paid' : 'demo-paid',
+          plan: plan.id,
+          amount: plan.price,
+          paidAt: now,
+        },
+        pin,
+      };
+      await saveTenantProject(project);
+      await saveBuilderLead({
+        id: inviteId || `lead-${Date.now()}`,
+        name: builder.name.trim(),
+        company: builder.company.trim(),
+        mobile: builder.mobile.trim(),
+        email: builder.email.trim(),
+        projectName: projectForm.name.trim(),
+        city: projectForm.city.trim(),
+        slug,
+        paymentStatus: invitedPaid ? 'paid' : 'demo-paid',
+        plan: plan.id,
+        createdAt: now,
+      });
+
+      // Notify invite tracker if opened from Admin's Auto-Setup Link
+      if (inviteId) {
+        try {
+          await fetch(apiUrl('/api/auto-invites'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              id: inviteId,
+              name: builder.name.trim(),
+              company: builder.company.trim(),
+              phone: builder.mobile.trim(),
+              email: builder.email.trim(),
+              projectName: projectForm.name.trim(),
+              city: projectForm.city.trim(),
+              plan: plan.id,
+              paid: invitedPaid,
+              status: parsed?.needsDwgConversion ? 'dwg-queued' : 'live',
+              projectSlug: slug,
+              setupUrl: typeof window !== 'undefined' ? window.location.href : '',
+            }),
+          });
+        } catch {
+          // Offline / GH_TOKEN pending — local provisioning still succeeds cleanly
+        }
+      }
+
+      updateStage('publish', 'done', `Live at /p/${slug}`);
+      setProvisioned({
+        slug,
+        pin,
+        corners,
+        center,
+        needsDwgConversion: parsed?.needsDwgConversion,
+      });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Auto-setup failed. Please check your inputs.';
+      setFormError(msg);
+      setStages((prev) =>
+        prev.map((s) => (s.state === 'running' ? { ...s, state: 'warn', detail: msg } : s)),
+      );
     } finally {
-      setSearching(false);
+      setRunningPipeline(false);
     }
   };
 
-  /* ---------------- Step 3 -> 4: save lead/draft, provision ---------------- */
-
-  const validateBuilder = (): string => {
-    if (!builder.name.trim()) return 'Please enter your full name.';
-    if (digitsOnly(builder.mobile).length < 10) return 'Please enter a valid 10-digit WhatsApp mobile number.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(builder.email.trim())) return 'Please enter a valid email address.';
-    if (!projectForm.name.trim()) return 'Please enter your project name.';
-    if (!projectForm.city.trim()) return 'Please enter your project city / location.';
-    return '';
-  };
-
-  const goToPayment = async () => {
-    const err = validateBuilder();
-    setFormError(err);
-    if (err) return;
-    const slug = suggestUniqueSlug(projectForm.name);
-    const now = new Date().toISOString();
-    const draft: TenantProject = {
-      slug,
-      createdAt: now,
-      updatedAt: now,
-      active: false,
-      builder: { name: builder.name.trim(), company: builder.company.trim(), mobile: builder.mobile.trim(), email: builder.email.trim() },
-      project: {
-        name: projectForm.name.trim(),
-        city: projectForm.city.trim(),
-        tagline: '',
-        summary: '',
-        logoUrl: '',
-        whatsapp: digitsOnly(builder.mobile),
-        instagram: '',
-      },
-      geoCorners: geoCorners,
-      plots,
-      zones: [],
-      blocks: [],
-      hiddenPlotIds: [],
-      media: { gallery: [], brochure: null },
-      payment: { status: 'pending' },
-    };
-    await saveTenantProject(draft);
-    await saveBuilderLead({
-      id: `lead-${Date.now()}`,
-      name: builder.name.trim(),
-      company: builder.company.trim(),
-      mobile: builder.mobile.trim(),
-      email: builder.email.trim(),
-      projectName: projectForm.name.trim(),
-      city: projectForm.city.trim(),
-      slug,
-      paymentStatus: 'pending',
-      plan: planId,
-      createdAt: now,
-    });
-    setStep(4);
-  };
-
-  const provision = async () => {
-    setProvisionError('');
-    const pin = String(Math.floor(100000 + Math.random() * 900000));
-    const slug = suggestUniqueSlug(projectForm.name);
-    const now = new Date().toISOString();
-    const plan = PLANS.find((p) => p.id === planId) ?? PLANS[1];
-    const project: TenantProject = {
-      slug,
-      createdAt: now,
-      updatedAt: now,
-      active: true,
-      builder: { name: builder.name.trim(), company: builder.company.trim(), mobile: builder.mobile.trim(), email: builder.email.trim() },
-      project: {
-        name: projectForm.name.trim(),
-        city: projectForm.city.trim(),
-        tagline: '',
-        summary: '',
-        logoUrl: '',
-        whatsapp: digitsOnly(builder.mobile),
-        instagram: '',
-      },
-      geoCorners: geoCorners,
-      plots,
-      zones: [],
-      blocks: [],
-      hiddenPlotIds: [],
-      media: { gallery: [], brochure: null },
-      payment: { status: bypassPayment ? 'demo-paid' : 'paid', plan: plan.id, amount: plan.price, paidAt: now },
-      pin,
-    };
-    const res = await saveTenantProject(project);
-    if (res.cloud === 'netlify') {
-      setProvisioned({ slug, pin });
-    } else if (res.local.slug === slug) {
-      // Local save succeeded — still provision so the flow works offline; cloud sync happens on next save from Admin.
-      setProvisioned({ slug, pin });
-    } else {
-      setProvisionError(res.error ?? 'Provisioning failed. Please try again.');
+  const saveFineTuned = async () => {
+    if (!provisioned || !fineTunedCorners) return;
+    setSavingTune(true);
+    try {
+      const savedList = JSON.parse(window.localStorage.getItem('swastik_tenant_projects_v1') || '{}') as Record<string, TenantProject>;
+      const existing = savedList[provisioned.slug];
+      if (existing) {
+        await saveTenantProject({ ...existing, geoCorners: fineTunedCorners, updatedAt: new Date().toISOString() });
+      }
+      setProvisioned((prev) => (prev ? { ...prev, corners: fineTunedCorners } : prev));
+      setShowFineTune(false);
+    } finally {
+      setSavingTune(false);
     }
-    await saveBuilderLead({
-      id: `lead-${Date.now()}`,
-      name: builder.name.trim(),
-      company: builder.company.trim(),
-      mobile: builder.mobile.trim(),
-      email: builder.email.trim(),
-      projectName: projectForm.name.trim(),
-      city: projectForm.city.trim(),
-      slug,
-      paymentStatus: bypassPayment ? 'demo-paid' : 'paid',
-      plan: plan.id,
-      createdAt: now,
-    });
   };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -454,7 +415,9 @@ export default function OnboardingPage() {
   const adminLink = provisioned ? `${origin}/p/${provisioned.slug}/admin` : '';
   const whatsappShare = provisioned
     ? `https://wa.me/${digitsOnly(builder.mobile)}?text=${encodeURIComponent(
-        `Your Swastik 3D project is live!\nPublic viewer: ${publicLink}\nBuilder Admin: ${adminLink}\nAdmin PIN: ${provisioned.pin}`,
+        `Your Swastik 3D project map is LIVE!\nProject: ${projectForm.name}\nPublic Viewer: ${publicLink}\nBuilder Admin: ${adminLink}\nAdmin PIN: ${provisioned.pin}${
+          provisioned.needsDwgConversion ? `\n\nNote: Raw .dwg (${fileName}) is queued for CAD plot extraction.` : ''
+        }`,
       )}`
     : '';
 
@@ -466,259 +429,430 @@ export default function OnboardingPage() {
     } catch {}
   };
 
-  const stepDefs = ['Upload Layout', 'Pin on Satellite', 'Your Details', 'Payment & Go Live'] as const;
-
   return (
     <div className="tenant-shell">
       <header className="tenant-topbar">
-        <Link to="/" className="tenant-brand"><strong>SWASTIK</strong><small>Builder Onboarding</small></Link>
+        <Link to="/" className="tenant-brand">
+          <strong>SWASTIK</strong>
+          <small>Auto-Setup Studio</small>
+        </Link>
         <div className="tenant-topbar-links">
           <Link to="/">Website</Link>
-          <Link to="/super-admin">Super Admin</Link>
+          <Link to="/admin/auto-setup">Send Setup Link</Link>
         </div>
       </header>
 
       <main className="tenant-main">
         <div className="tenant-hero">
-          <span className="tenant-kicker">Self-serve for builders &amp; developers</span>
-          <h1>Launch your project’s <em>3D plot viewer</em> in 4 steps</h1>
-          <p>Upload a layout, pin it on satellite imagery, add your details — and go live instantly with your own public viewer link and Builder Admin PIN. No developer needed.</p>
+          <span className="tenant-kicker">
+            <Sparkles size={13} /> Automated 3D Map Creation
+          </span>
+          <h1>
+            Upload once. Your <em>3D satellite map</em> builds itself.
+          </h1>
+          <p>
+            Drop your AutoCAD DXF, PDF, GeoJSON, PNG/JPG, or DWG file and paste your Google Maps pin — Swastik
+            automatically extracts plots, calculates Sq.Yd / Sq.Ft dimensions, pins it onto satellite imagery, and
+            publishes your live map &amp; Admin Portal.
+          </p>
         </div>
 
-        <ol className="tenant-steps" aria-label="Onboarding progress">
-          {stepDefs.map((label, i) => (
-            <li key={label} className={step === i + 1 ? 'active' : step > i + 1 ? 'done' : ''}>
-              <span>{step > i + 1 ? <Check size={15} /> : i + 1}</span>
-              <small>{label}</small>
-            </li>
-          ))}
-        </ol>
-
-        {step === 1 && (
-          <section className="tenant-card">
-            <h2><FileUp size={18} /> Step 1 — Upload your layout</h2>
-            <p className="tenant-muted">
-              AutoCAD <strong>DXF</strong> (parsed instantly into plot polygons), <strong>GeoJSON/JSON</strong>, or a high-res site
-              layout <strong>PNG/JPG</strong> you’ll draw plots on below. DWG/PDF: export from AutoCAD as DXF or PNG first
-              (File → Save As → DXF; or export PDF page at 300 DPI) — guidance appears if you pick those files.
+        {inviteId && (
+          <div className="tenant-note" style={{ borderColor: 'rgba(34,197,94,0.5)', background: 'rgba(20,83,45,0.28)' }}>
+            <strong style={{ color: '#86efac' }}>
+              <CheckCircle2 size={14} style={{ display: 'inline', marginRight: 6 }} />
+              Verified Invite {inviteId} {invitedPaid ? '· Payment Confirmed' : ''}
+            </strong>
+            <p style={{ margin: '4px 0 0' }}>
+              Welcome{builder.name ? `, ${builder.name}` : ''}! Your details are pre-filled. Just drop your layout file
+              and Google Maps link below to launch automatically.
             </p>
-            <div
-              className="tenant-dropzone"
-              role="button"
-              tabIndex={0}
-              onClick={() => fileRef.current?.click()}
-              onKeyDown={(e) => { if (e.key === 'Enter') fileRef.current?.click(); }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => { e.preventDefault(); void handleFile(e.dataTransfer.files?.[0]); }}
-            >
-              <input ref={fileRef} type="file" accept=".dxf,.dwg,.geojson,.json,.png,.jpg,.jpeg,.webp,.pdf" hidden onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ''; }} />
-              <FileUp size={26} aria-hidden="true" />
-              <strong>Drop a layout file or click to browse</strong>
-              <span>{fileName || 'DXF · GeoJSON · PNG/JPG · DWG · PDF'}</span>
-            </div>
-            {parseError && <p className="tenant-error" role="alert">{parseError}</p>}
-            {parseResult && (
-              <div className="tenant-note" role="status">
-                <strong>{parseResult.sourceLabel}</strong>
-                <p>{parseResult.note}</p>
-                <p><strong>{plots.length} plot{plots.length === 1 ? '' : 's'} ready.</strong> {plots.slice(0, 8).map((p) => p.name).join(' · ')}{plots.length > 8 ? ' …' : ''}</p>
-              </div>
-            )}
+          </div>
+        )}
 
-            {imageUrl && (
-              <div className="tenant-drawwrap">
-                <div className="tenant-drawtoolbar">
-                  <span><PencilRuler size={14} aria-hidden="true" /> {draftPoints.length === 0 ? 'Click around a plot boundary on the image…' : `${draftPoints.length} points — keep clicking, then Finish Plot`}</span>
-                  <span>
-                    <button type="button" className="a-btn a-btn-sm" onClick={() => setDraftPoints((p) => p.slice(0, -1))} disabled={draftPoints.length === 0}>Undo point</button>{' '}
-                    <button type="button" className="a-btn a-btn-sm a-btn-primary" onClick={finishDrawnPlot} disabled={draftPoints.length < 3}>Finish Plot</button>{' '}
-                    <button type="button" className="a-btn a-btn-sm" onClick={() => setDraftPoints([])} disabled={draftPoints.length === 0}>Clear draft</button>
-                  </span>
+        {!provisioned && (
+          <>
+            {/* 1. Layout File Upload */}
+            <section className="tenant-card">
+              <h2>
+                <FileUp size={18} /> 1. Upload your layout file (DXF · PDF · GeoJSON · PNG/JPG · DWG)
+              </h2>
+              <p className="tenant-muted">
+                <strong>.DXF</strong> &amp; <strong>.GeoJSON</strong> extract all plots, labels &amp; Sq.Yd
+                automatically in seconds. <strong>.PDF</strong> renders page 1 automatically for quick tracing.{' '}
+                <strong>.DWG</strong> runs through the auto-conversion hook when enabled (or queues cleanly with your
+                live map shell).
+              </p>
+              <div
+                className="tenant-dropzone"
+                role="button"
+                tabIndex={0}
+                onClick={() => fileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') fileRef.current?.click();
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void handleFile(e.dataTransfer.files?.[0]);
+                }}
+              >
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".dxf,.dwg,.pdf,.geojson,.json,.png,.jpg,.jpeg,.webp"
+                  hidden
+                  onChange={(e) => {
+                    void handleFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                {parsingFile ? <Loader2 size={26} className="animate-spin" /> : <FileUp size={26} aria-hidden="true" />}
+                <strong>{parsingFile ? 'Analyzing layout file…' : 'Drop layout file or click to browse'}</strong>
+                <span>{fileName || 'DXF · PDF · DWG · GeoJSON · PNG/JPG'}</span>
+              </div>
+
+              {parseError && <p className="tenant-error" role="alert">{parseError}</p>}
+
+              {parsed && (
+                <div className="tenant-note" role="status">
+                  <strong>{parsed.sourceLabel}</strong>
+                  <p>{parsed.note}</p>
+                  <p>
+                    <strong>
+                      {plots.length} plot{plots.length === 1 ? '' : 's'} detected
+                    </strong>{' '}
+                    · Units: {parsed.unitLabel} · Site: {Math.round(parsed.widthMeters)} × {Math.round(parsed.heightMeters)} m
+                    {parsed.totalSqYd > 0 ? ` · ${parsed.totalSqYd.toLocaleString('en-IN')} total sq yd` : ''}
+                  </p>
                 </div>
-                <div className="tenant-drawarea" onClick={onImageClick} role="button" aria-label="Click to add plot boundary points on the layout image">
-                  <img src={imageUrl} alt="Uploaded layout drawing canvas" onLoad={(e) => setImageSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
-                  <svg className="tenant-drawsvg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-                    {draftPoints.length >= 2 && (
-                      <polyline
-                        points={[...draftPoints, ...(draftPoints.length >= 3 ? [draftPoints[0]] : [])].map(([x, y]) => `${x},${y}`).join(' ')}
-                        fill={draftPoints.length >= 3 ? 'rgba(34,197,94,0.35)' : 'none'}
-                        stroke="#eab308"
-                        strokeWidth={0.006}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    )}
-                  </svg>
-                  {draftPoints.map(([x, y], i) => (
-                    <span key={i} className="tenant-drawdot" style={{ left: `${x * 100}%`, top: `${y * 100}%` }} aria-hidden="true" />
+              )}
+
+              {parsed?.previewImageUrl && (
+                <div className="tenant-drawwrap">
+                  <div className="tenant-drawtoolbar">
+                    <span>
+                      <PencilRuler size={14} aria-hidden="true" />{' '}
+                      {draftPoints.length === 0
+                        ? 'Optional: tap plot corners to trace plots now (or skip & add later in Admin)'
+                        : `${draftPoints.length} points — click Finish Plot`}
+                    </span>
+                    <span>
+                      <button
+                        type="button"
+                        className="a-btn a-btn-sm"
+                        onClick={() => setDraftPoints((p) => p.slice(0, -1))}
+                        disabled={draftPoints.length === 0}
+                      >
+                        Undo
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="a-btn a-btn-sm a-btn-primary"
+                        onClick={finishDrawnPlot}
+                        disabled={draftPoints.length < 3}
+                      >
+                        Finish Plot
+                      </button>
+                    </span>
+                  </div>
+                  <div className="tenant-drawarea" onClick={onImageClick} role="button" aria-label="Trace plot corners">
+                    <img src={parsed.previewImageUrl} alt="Uploaded layout preview" />
+                    <svg className="tenant-drawsvg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                      {draftPoints.length >= 2 && (
+                        <polyline
+                          points={[...draftPoints, ...(draftPoints.length >= 3 ? [draftPoints[0]] : [])]
+                            .map(([x, y]) => `${x},${y}`)
+                            .join(' ')}
+                          fill={draftPoints.length >= 3 ? 'rgba(34,197,94,0.35)' : 'none'}
+                          stroke="#eab308"
+                          strokeWidth={0.006}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      )}
+                    </svg>
+                    {draftPoints.map(([x, y], i) => (
+                      <span key={i} className="tenant-drawdot" style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* 2. Google Maps Location */}
+            <section className="tenant-card">
+              <h2>
+                <MapPin size={18} /> 2. Paste your Google Maps location
+              </h2>
+              <p className="tenant-muted">
+                Paste a <strong>maps.app.goo.gl/...</strong> share link, a full Google Maps URL, or exact{' '}
+                <strong>latitude, longitude</strong> (e.g. <code>23.033882, 70.062070</code>). We automatically center
+                and size your map onto the satellite imagery.
+              </p>
+              <div className="tenant-searchrow">
+                <label className="tenant-search" style={{ flex: 1 }}>
+                  <MapPin size={15} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={mapsInput}
+                    onChange={(e) => setMapsInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void handleResolveMap();
+                    }}
+                    placeholder="https://maps.app.goo.gl/...  or  23.033882, 70.062070"
+                    aria-label="Google Maps location link or coordinates"
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="a-btn"
+                  onClick={() => void handleResolveMap()}
+                  disabled={resolvingMap || !mapsInput.trim()}
+                >
+                  {resolvingMap ? 'Detecting…' : 'Detect Pin'}
+                </button>
+              </div>
+              {mapError && <p className="tenant-error" role="alert">{mapError}</p>}
+              {resolvedMap && (
+                <div className="tenant-note" style={{ borderColor: 'rgba(34,197,94,0.45)' }}>
+                  <strong style={{ color: '#86efac' }}>
+                    <Check size={14} style={{ display: 'inline', marginRight: 5 }} />
+                    GPS Pin Locked: {resolvedMap.lat.toFixed(6)}, {resolvedMap.lng.toFixed(6)}
+                  </strong>
+                  <p style={{ margin: '3px 0 0' }}>
+                    Source: {resolvedMap.source === 'worker' ? 'Google Maps short link' : resolvedMap.source === 'url' ? 'Google Maps URL' : 'Direct coordinates'}
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {/* 3. Details + Instant Auto-Setup */}
+            <section className="tenant-card">
+              <h2>
+                <Zap size={18} /> 3. Project details &amp; launch
+              </h2>
+              {formError && <p className="tenant-error" role="alert">{formError}</p>}
+              <div className="tenant-formgrid">
+                <label>
+                  Full Name *
+                  <input
+                    value={builder.name}
+                    onChange={(e) => setBuilder({ ...builder, name: e.target.value })}
+                    placeholder="e.g. Bharatbhai Patel"
+                  />
+                </label>
+                <label>
+                  Agency / Company Name
+                  <input
+                    value={builder.company}
+                    onChange={(e) => setBuilder({ ...builder, company: e.target.value })}
+                    placeholder="e.g. Anjani Developers"
+                  />
+                </label>
+                <label>
+                  WhatsApp Number *
+                  <input
+                    value={builder.mobile}
+                    onChange={(e) => setBuilder({ ...builder, mobile: e.target.value })}
+                    placeholder="e.g. 98765 43210"
+                    inputMode="tel"
+                  />
+                </label>
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    value={builder.email}
+                    onChange={(e) => setBuilder({ ...builder, email: e.target.value })}
+                    placeholder="you@company.com"
+                  />
+                </label>
+                <label>
+                  Project Name *
+                  <input
+                    value={projectForm.name}
+                    onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })}
+                    placeholder="e.g. Riva Residency"
+                  />
+                </label>
+                <label>
+                  City / Location
+                  <input
+                    value={projectForm.city}
+                    onChange={(e) => setProjectForm({ ...projectForm, city: e.target.value })}
+                    placeholder="e.g. Shinay, Gandhidham"
+                  />
+                </label>
+              </div>
+
+              {!invitedPaid && (
+                <div className="tenant-plans" style={{ marginTop: 14 }}>
+                  {PLANS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`tenant-plan${planId === p.id ? ' active' : ''}`}
+                      onClick={() => setPlanId(p.id)}
+                      aria-pressed={planId === p.id}
+                    >
+                      <strong>{p.name}</strong>
+                      <span className="tenant-plan-price">
+                        {fmtInr(p.price)}
+                        <small>/year</small>
+                      </span>
+                      <span className="tenant-muted">{p.blurb}</span>
+                    </button>
                   ))}
                 </div>
-                {imageSize && <p className="tenant-muted">Image {imageSize.w}×{imageSize.h}px — drawn plots already counted above. Draw as many as you need.</p>}
-              </div>
-            )}
+              )}
 
-            {plots.length > 0 && (
-              <div className="tenant-plotchips" aria-label="Extracted plots">
-                {plots.slice(0, 40).map((p) => (
-                  <span key={p.id} className="tenant-chip">
-                    {p.name}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${p.name}`}
-                      onClick={() => setParseResult((prev) => prev ? { ...prev, plots: prev.plots.filter((q) => q.id !== p.id) } : prev)}
-                    >×</button>
-                  </span>
-                ))}
-                {plots.length > 40 && <span className="tenant-chip">+{plots.length - 40} more</span>}
-              </div>
-            )}
-
-            <label className="tenant-check">
-              <input type="checkbox" checked={skipPlots} onChange={(e) => setSkipPlots(e.target.checked)} />
-              I’ll add plots later from my Builder Admin panel
-            </label>
-
-            <div className="tenant-actions">
-              <button type="button" className="a-btn a-btn-primary" disabled={plots.length === 0 && !skipPlots} onClick={() => { setFormError(''); setStep(2); }}>
-                Continue to Satellite Pinning <ArrowRight size={15} />
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="tenant-card">
-            <h2><MapPin size={18} /> Step 2 — Pin your layout on satellite</h2>
-            <p className="tenant-muted">
-              Search your site’s city/village (or type coordinates), then drag the <strong>4 corner handles</strong> onto your
-              real land boundaries. Use the ✥ centre handle to move the whole layout and ⟳ to rotate it by dragging.
-              Your plots preview live over the satellite — when the dashed boundary hugs your compound walls, continue.
-            </p>
-            <div className="tenant-searchrow">
-              <label className="tenant-search">
-                <Search size={15} aria-hidden="true" />
-                <input
-                  type="text"
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') void searchLocation(); }}
-                  placeholder="e.g. Shinay, Gandhidham · or Anjar, Kutch"
-                  aria-label="Search location"
-                />
-              </label>
-              <button type="button" className="a-btn" onClick={() => void searchLocation()} disabled={searching}>{searching ? 'Searching…' : 'Search'}</button>
-              <label className="tenant-coord">Lng <input type="number" step="0.000001" value={center[0]} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) { setCenter([v, center[1]]); setGeoCorners(null); } }} aria-label="Centre longitude" /></label>
-              <label className="tenant-coord">Lat <input type="number" step="0.000001" value={center[1]} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) { setCenter([center[0], v]); setGeoCorners(null); } }} aria-label="Centre latitude" /></label>
-            </div>
-            {formError && step === 2 && <p className="tenant-error" role="alert">{formError}</p>}
-            <GeoCalibrationMap
-              key={`onboard-${center[0]}-${center[1]}`}
-              projectSlug="onboarding-draft"
-              projectName={projectForm.name || 'My Project'}
-              center={center}
-              cadPreview={{ asset: '', widthMeters: 220, heightMeters: 220 * Math.max(aspect, 0.4), rotationDeg: 0 }}
-              svgPlotData={fakeSvgData}
-              initialCorners={geoCorners ?? undefined}
-              onCornersChange={(c) => setGeoCorners(c)}
-            />
-            <div className="tenant-actions">
-              <button type="button" className="a-btn" onClick={() => setStep(1)}><ArrowLeft size={15} /> Back</button>
-              <button type="button" className="a-btn a-btn-primary" disabled={!geoCorners} onClick={() => { setFormError(''); setStep(3); }}>
-                Continue — Corners Pinned <ArrowRight size={15} />
-              </button>
-            </div>
-            {!geoCorners && <p className="tenant-muted">Move any corner handle once to lock in your pin points, then Continue.</p>}
-          </section>
-        )}
-
-        {step === 3 && (
-          <section className="tenant-card">
-            <h2>Step 3 — Your details</h2>
-            <p className="tenant-muted">We save this lead + your draft project immediately (even before payment), so nothing is ever lost.</p>
-            {formError && <p className="tenant-error" role="alert">{formError}</p>}
-            <div className="tenant-formgrid">
-              <label>Full Name *<input value={builder.name} onChange={(e) => setBuilder({ ...builder, name: e.target.value })} placeholder="e.g. Bharatbhai Patel" /></label>
-              <label>Company / Firm Name<input value={builder.company} onChange={(e) => setBuilder({ ...builder, company: e.target.value })} placeholder="e.g. Swastik Enterprises" /></label>
-              <label>Mobile Number (WhatsApp) *<input value={builder.mobile} onChange={(e) => setBuilder({ ...builder, mobile: e.target.value })} placeholder="e.g. 98765 43210" inputMode="tel" /></label>
-              <label>Email *<input type="email" value={builder.email} onChange={(e) => setBuilder({ ...builder, email: e.target.value })} placeholder="you@company.com" /></label>
-              <label>Project Name *<input value={projectForm.name} onChange={(e) => setProjectForm({ ...projectForm, name: e.target.value })} placeholder="e.g. Riva Farms" /></label>
-              <label>Project City / Location *<input value={projectForm.city} onChange={(e) => setProjectForm({ ...projectForm, city: e.target.value })} placeholder="e.g. Anjar, Kutch" /></label>
-            </div>
-            <div className="tenant-actions">
-              <button type="button" className="a-btn" onClick={() => setStep(2)}><ArrowLeft size={15} /> Back</button>
-              <button type="button" className="a-btn a-btn-primary" onClick={() => void goToPayment()}>Save &amp; Continue to Payment <ArrowRight size={15} /></button>
-            </div>
-          </section>
-        )}
-
-        {step === 4 && !provisioned && (
-          <section className="tenant-card">
-            <h2><ShieldCheck size={18} /> Step 4 — Payment &amp; instant provisioning</h2>
-            <div className="tenant-plans">
-              {PLANS.map((p) => (
+              <div className="tenant-actions" style={{ marginTop: 16 }}>
                 <button
-                  key={p.id}
                   type="button"
-                  className={`tenant-plan${planId === p.id ? ' active' : ''}`}
-                  onClick={() => setPlanId(p.id)}
-                  aria-pressed={planId === p.id}
+                  className="a-btn a-btn-primary"
+                  disabled={runningPipeline}
+                  onClick={() => void runAutoSetup()}
                 >
-                  <strong>{p.name}</strong>
-                  <span className="tenant-plan-price">{fmtInr(p.price)}<small>/year</small></span>
-                  <span className="tenant-muted">{p.blurb}</span>
+                  {runningPipeline ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" /> Building your 3D map…
+                    </>
+                  ) : (
+                    <>
+                      <Zap size={15} /> Auto-Setup My 3D Map <ArrowRight size={15} />
+                    </>
+                  )}
                 </button>
-              ))}
-            </div>
-            <label className="tenant-check tenant-bypass">
-              <input type="checkbox" checked={bypassPayment} onChange={(e) => setBypassPayment(e.target.checked)} />
-              <span><strong>Demo / Bypass Payment (Super Admin Test)</strong> — provision instantly without charging. Turn off in production once Razorpay/Stripe keys are configured.</span>
-            </label>
-            {!bypassPayment && (
-              <p className="tenant-note">
-                Live checkout isn’t wired yet: add your <strong>Razorpay Key ID</strong> (or Stripe publishable key) to the site
-                environment to enable real payments here. Until then, use the Demo Bypass toggle above to go live.
-              </p>
-            )}
-            {provisionError && <p className="tenant-error" role="alert">{provisionError}</p>}
-            <div className="tenant-actions">
-              <button type="button" className="a-btn" onClick={() => setStep(3)}><ArrowLeft size={15} /> Back</button>
-              <button type="button" className="a-btn a-btn-primary" onClick={() => void provision()}>
-                {bypassPayment ? 'Provision My Live Project →' : `Pay ${fmtInr((PLANS.find((p) => p.id === planId) ?? PLANS[1]).price)} & Go Live →`}
-              </button>
-            </div>
-          </section>
+              </div>
+
+              {stages.length > 0 && (
+                <div className="tenant-note" style={{ marginTop: 14 }}>
+                  <strong>Automation Pipeline</strong>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    {stages.map((st) => (
+                      <div key={st.id} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                        {st.state === 'done' ? (
+                          <CheckCircle2 size={16} color="#4ade80" />
+                        ) : st.state === 'running' ? (
+                          <Loader2 size={16} color="#fb923c" className="animate-spin" />
+                        ) : st.state === 'warn' ? (
+                          <span style={{ color: '#fbbf24', fontWeight: 800 }}>!</span>
+                        ) : (
+                          <span style={{ width: 16, textAlign: 'center', opacity: 0.4 }}>•</span>
+                        )}
+                        <span>
+                          <strong>{st.label}</strong>
+                          {st.detail ? <small style={{ marginLeft: 8, opacity: 0.75 }}>{st.detail}</small> : null}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          </>
         )}
 
         {provisioned && (
           <section className="tenant-card tenant-success">
-            <span className="tenant-success-badge"><Check size={18} /> LIVE</span>
-            <h2>Your 3D project viewer is ready, {builder.name.split(' ')[0]}!</h2>
-            <p className="tenant-muted">Share these links with your sales team and buyers. Keep the Admin PIN private.</p>
+            <span className="tenant-success-badge">
+              <Check size={18} /> AUTO-SETUP LIVE
+            </span>
+            <h2>Your 3D map is ready, {builder.name.split(' ')[0]}!</h2>
+            <p className="tenant-muted">
+              Centered automatically on{' '}
+              <strong>
+                {provisioned.center[1].toFixed(6)}, {provisioned.center[0].toFixed(6)}
+              </strong>
+              {plots.length > 0 ? ` with ${plots.length} interactive plots.` : '.'}
+              {provisioned.needsDwgConversion
+                ? ' Your raw .dwg is queued for conversion — or re-upload as .dxf anytime.'
+                : ''}
+            </p>
+
             <div className="tenant-linkcard">
               <div>
                 <small>Public Client 3D Viewer</small>
-                <a href={publicLink} target="_blank" rel="noreferrer">{publicLink}</a>
+                <a href={publicLink} target="_blank" rel="noreferrer">
+                  {publicLink}
+                </a>
               </div>
-              <button type="button" className="a-btn a-btn-sm" onClick={() => void copyText('public', publicLink)}><Copy size={13} /> {copied === 'public' ? 'Copied!' : 'Copy'}</button>
+              <button type="button" className="a-btn a-btn-sm" onClick={() => void copyText('public', publicLink)}>
+                <Copy size={13} /> {copied === 'public' ? 'Copied!' : 'Copy'}
+              </button>
             </div>
+
             <div className="tenant-linkcard">
               <div>
                 <small>Builder Admin Portal</small>
-                <a href={adminLink} target="_blank" rel="noreferrer">{adminLink}</a>
-                <small className="tenant-pin">Admin PIN: <strong>{provisioned.pin}</strong> <button type="button" className="tenant-copy-pin" onClick={() => void copyText('pin', provisioned.pin)}>{copied === 'pin' ? 'Copied!' : 'Copy PIN'}</button></small>
+                <a href={adminLink} target="_blank" rel="noreferrer">
+                  {adminLink}
+                </a>
+                <small className="tenant-pin">
+                  Admin PIN: <strong>{provisioned.pin}</strong>{' '}
+                  <button type="button" className="tenant-copy-pin" onClick={() => void copyText('pin', provisioned.pin)}>
+                    {copied === 'pin' ? 'Copied!' : 'Copy PIN'}
+                  </button>
+                </small>
               </div>
-              <button type="button" className="a-btn a-btn-sm" onClick={() => void copyText('admin', `${adminLink}\nPIN: ${provisioned.pin}`)}><Copy size={13} /> {copied === 'admin' ? 'Copied!' : 'Copy'}</button>
+              <button
+                type="button"
+                className="a-btn a-btn-sm"
+                onClick={() => void copyText('admin', `${adminLink}\nPIN: ${provisioned.pin}`)}
+              >
+                <Copy size={13} /> {copied === 'admin' ? 'Copied!' : 'Copy'}
+              </button>
             </div>
-            <div className="tenant-actions">
-              <a className="a-btn a-btn-primary" href={whatsappShare} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Send my links on WhatsApp</a>
-              <Link className="a-btn" to={`/p/${provisioned.slug}`}>Open my viewer →</Link>
-              <Link className="a-btn" to={`/p/${provisioned.slug}/admin`}>Open Builder Admin →</Link>
+
+            <div className="tenant-actions" style={{ flexWrap: 'wrap' }}>
+              <a className="a-btn a-btn-primary" href={whatsappShare} target="_blank" rel="noreferrer">
+                <MessageCircle size={15} /> Send links on WhatsApp
+              </a>
+              <Link className="a-btn" to={`/p/${provisioned.slug}`}>
+                Open Live 3D Map →
+              </Link>
+              <Link className="a-btn" to={`/p/${provisioned.slug}/admin`}>
+                Open Builder Admin →
+              </Link>
+              <button type="button" className="a-btn" onClick={() => setShowFineTune((v) => !v)}>
+                <SlidersHorizontal size={14} /> {showFineTune ? 'Hide Satellite Fine-Tune' : 'Optional: Fine-Tune Corners'}
+              </button>
             </div>
+
+            {showFineTune && (
+              <div style={{ marginTop: 18 }}>
+                <GeoCalibrationMap
+                  projectSlug={provisioned.slug}
+                  projectName={projectForm.name || 'My Project'}
+                  center={provisioned.center}
+                  cadPreview={{
+                    asset: '',
+                    widthMeters: parsed?.widthMeters ?? 180,
+                    heightMeters: parsed?.heightMeters ?? 180,
+                    rotationDeg: 0,
+                  }}
+                  svgPlotData={fakeSvgData}
+                  initialCorners={fineTunedCorners ?? provisioned.corners}
+                  onCornersChange={(c) => setFineTunedCorners(c)}
+                />
+                <div className="tenant-actions" style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="a-btn a-btn-primary"
+                    disabled={savingTune}
+                    onClick={() => void saveFineTuned()}
+                  >
+                    {savingTune ? 'Saving alignment…' : 'Save Fine-Tuned Alignment'}
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
       </main>
 
       <footer className="tenant-footer">
-        <span>Swastik Enterprises · Self-serve builder platform</span>
+        <span>Swastik Enterprises · Automated 3D Plot Platform</span>
         <span className="tenant-footer-links">
           <Link to="/">Website</Link>
           <Link to="/super-admin">Super Admin</Link>

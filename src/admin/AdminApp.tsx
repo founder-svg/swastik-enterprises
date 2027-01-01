@@ -14,6 +14,7 @@ import MapStudioPage from './pages/MapStudioPage';
 import AdminCoPilotMapPage from './pages/AdminCoPilotMapPage';
 import OtpCenterPage from './pages/OtpCenterPage';
 import ProfileModulePage from './pages/ProfileModulePage';
+import AutoSetupLinksPage from './pages/AutoSetupLinksPage';
 import RegalMapEmbedPage from './pages/RegalMapEmbedPage';
 import MediaStudioPage from './pages/MediaStudioPage';
 import SettingsPage from './pages/SettingsPage';
@@ -58,6 +59,7 @@ export default function AdminApp() {
         >
           <Route index element={<DashboardPage />} />
           <Route path="profile" element={<ProfileModulePage />} />
+          <Route path="auto-setup" element={<AutoSetupLinksPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:slug" element={<ProjectDetailPage />} />
           <Route path="inventory" element={<CustomerPanelPage />} />

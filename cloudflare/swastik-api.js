@@ -477,6 +477,98 @@ export default {
         return json({ ok: true, phone: normalizedPhone, role });
       }
 
+      // ---------------- Auto-Setup: Google Maps Short-Link Resolver ----------------
+      if (url.pathname === '/api/resolve-map-link' && req.method === 'GET') {
+        const rawUrl = url.searchParams.get('url') || '';
+        let parsed;
+        try { parsed = new URL(rawUrl); } catch { return json({ ok: false, error: 'Invalid URL.' }, 400); }
+        const allowedHosts = new Set(['maps.app.goo.gl', 'goo.gl', 'g.co', 'www.google.com', 'maps.google.com', 'google.com']);
+        if (!allowedHosts.has(parsed.hostname.toLowerCase())) {
+          return json({ ok: false, error: 'Only Google Maps links are allowed.' }, 400);
+        }
+        const extractCoords = (u) => {
+          const m1 = u.match(/!3d(-?\d{1,3}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)/);
+          if (m1) return { lat: Number(m1[1]), lng: Number(m1[2]) };
+          const m2 = u.match(/(?:\/place\/|[?&](?:q|ll|query|center)=)(-?\d{1,3}(?:\.\d+)?)(?:,|%2C|\s+)(-?\d{1,3}(?:\.\d+)?)/i);
+          if (m2) return { lat: Number(m2[1]), lng: Number(m2[2]) };
+          const m3 = u.match(/@(-?\d{1,3}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)/);
+          if (m3) return { lat: Number(m3[1]), lng: Number(m3[2]) };
+          return null;
+        };
+        let current = rawUrl;
+        for (let hop = 0; hop < 4; hop++) {
+          const found = extractCoords(current);
+          if (found && Number.isFinite(found.lat) && Number.isFinite(found.lng)) {
+            return json({ ok: true, lat: found.lat, lng: found.lng, resolvedUrl: current });
+          }
+          const r = await fetch(current, {
+            method: 'GET',
+            redirect: 'manual',
+            headers: { 'user-agent': 'Mozilla/5.0' },
+          });
+          const next = r.headers.get('location');
+          if (!next) break;
+          current = new URL(next, current).toString();
+        }
+        const finalCoords = extractCoords(current);
+        if (finalCoords) return json({ ok: true, ...finalCoords, resolvedUrl: current });
+        return json({ ok: false, error: 'Could not extract coordinates from that link.', resolvedUrl: current }, 422);
+      }
+
+      // ---------------- Auto-Setup: DWG -> DXF Conversion Webhook Hook ----------------
+      if (url.pathname === '/api/convert-dwg' && req.method === 'POST') {
+        const hook = env.DWG_CONVERT_WEBHOOK_URL;
+        if (!hook) {
+          return json({
+            ok: false,
+            error: 'DWG auto-converter webhook not configured. Set DWG_CONVERT_WEBHOOK_URL in Cloudflare Worker secrets (e.g. ODA File Converter / LibreDWG / CloudConvert service).',
+          }, 501);
+        }
+        const formData = await req.formData();
+        const file = formData.get('file');
+        if (!file) return json({ ok: false, error: 'Missing file upload.' }, 400);
+        const forward = new FormData();
+        forward.append('file', file);
+        const conv = await fetch(hook, { method: 'POST', body: forward });
+        if (!conv.ok) return json({ ok: false, error: `Converter returned HTTP ${conv.status}` }, 502);
+        const payload = await conv.json();
+        return json({ ok: Boolean(payload?.dxfText), dxfText: payload?.dxfText || '' });
+      }
+
+      // ---------------- Auto-Setup: Customer Invite Links ----------------
+      if (url.pathname === '/api/auto-invites') {
+        const INVITES_PATH = 'data/auto-invites/all.json';
+        if (req.method === 'GET') {
+          const file = await getFile(INVITES_PATH);
+          return json({ ok: true, invites: Array.isArray(file?.data) ? file.data : [] });
+        }
+        if (req.method === 'POST') {
+          let body;
+          try { body = await req.json(); } catch { return json({ error: 'Invalid JSON body.' }, 400); }
+          const existing = await getFile(INVITES_PATH);
+          const list = Array.isArray(existing?.data) ? existing.data : [];
+          const invite = {
+            id: body.id || `SWK-${Date.now().toString(36).toUpperCase()}`,
+            name: String(body.name || ''),
+            company: String(body.company || ''),
+            phone: String(body.phone || ''),
+            email: String(body.email || ''),
+            projectName: String(body.projectName || ''),
+            city: String(body.city || ''),
+            plan: String(body.plan || 'growth'),
+            paid: Boolean(body.paid),
+            setupUrl: String(body.setupUrl || ''),
+            status: String(body.status || 'sent'),
+            projectSlug: body.projectSlug ? String(body.projectSlug) : undefined,
+            createdAt: body.createdAt || new Date().toISOString(),
+          };
+          const next = [invite, ...list.filter((i) => i.id !== invite.id)].slice(0, 500);
+          await putFile(INVITES_PATH, next, `auto-invite ${invite.id}: ${invite.status}`);
+          return json({ ok: true, invite });
+        }
+        return json({ error: 'Method not allowed.' }, 405);
+      }
+
       return json({ error: 'Not found.' }, 404);
     } catch (e) {
       return json({ error: e instanceof Error ? e.message : 'Server error.' }, 500);
