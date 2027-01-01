@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, X } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
@@ -17,6 +17,7 @@ import {
 } from './lib/geoCalibration';
 import plotDataJson from './lib/plotData.json';
 import { AuthProvider, homeRouteForRole, useAuth } from './context/AuthContext';
+import { useScrollReveal } from './lib/useScrollReveal';
 import './pricing.css';
 import './client-projects.css';
 
@@ -66,14 +67,23 @@ const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}
 function Logo() { return <Link className="app-logo" to="/"><img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231b`} alt="Swastik Enterprises" loading="eager" decoding="sync" /><span>SWASTIK<small>Interactive land experiences</small></span></Link>; }
 function SiteHeader() {
   const [menu, setMenu] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
     setMenu(false);
   }, [pathname, hash]);
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   return (
-    <header className="app-header">
+    <header className={scrolled ? 'app-header is-scrolled' : 'app-header'}>
+      <span className="scroll-progress" aria-hidden="true" />
       <div className="app-header-inner">
         <Logo />
         <nav className={menu ? 'app-nav mobile-open' : 'app-nav'} aria-label="Primary navigation">
@@ -256,6 +266,7 @@ function EmbeddedMapFrame({ src, title }: { src: string; title: string }) {
 function HomeV2() {
   const [heroMapSlug, setHeroMapSlug] = useState<string>(HERO_MAP_OPTIONS[0].slug);
   const heroMap = HERO_MAP_OPTIONS.find((option) => option.slug === heroMapSlug) ?? HERO_MAP_OPTIONS[0];
+  useScrollReveal();
   return <div className="app-shell"><SiteHeader /><main className="home-main">
     <section className="hero-v2"><div className="hero-v2-copy"><span className="kicker"><Sparkles size={14} /> Interactive project intelligence</span><h1>See the site.<br /><em>Sell the vision.</em></h1><p>Swastik turns approved layouts into a beautiful, shareable plot experience with live status, satellite context, and clear buyer journeys.</p><div className="hero-v2-actions">
   <Link className="primary-button" to={DEFAULT_VIEWER_PATH}><Box size={16} /> Launch 3D viewer <ArrowRight size={16} /></Link>
@@ -281,18 +292,35 @@ function HomeV2() {
     <EmbeddedMapFrame key={heroMap.slug} src={heroMap.src} title={heroMap.title} />
   </div>
 </div></section>
-    <section className="trust-row"><span>Inspired by the best plot-viewing experiences</span><div /><span>Built for Indian real-estate teams</span><div /><span>Mobile · Desktop · WhatsApp</span></section>
+    <section className="trust-row" aria-label="Why teams choose Swastik">
+      <span className="trust-marquee">
+        {[0, 1].map((copy) => (
+          <span className="trust-track" aria-hidden={copy === 1} key={copy}>
+            <span>Inspired by the best plot-viewing experiences</span><i />
+            <span>Built for Indian real-estate teams</span><i />
+            <span>Mobile · Desktop · WhatsApp</span><i />
+            <span>Live 3D plot maps</span><i />
+            <span>Instant buyer-ready links</span><i />
+          </span>
+        ))}
+      </span>
+    </section>
     <section className="home-section" id="projects">
-      <div className="section-lead">
+      <div className="section-lead" data-reveal="up">
         <div><span className="kicker">Client projects</span><h2>Explore the places<br /><em>and their context.</em></h2></div>
         <p>Each preview shows the project layout and its nearby surroundings. Open a map for detailed context.</p>
       </div>
       <div className="project-map-embeds">
-        {publishedProjects.map((project) => {
+        {publishedProjects.map((project, index) => {
           const plotCount = plotCountsBySlug[project.slug] ?? 0;
           const viewerPath = `/viewer/${project.slug}`;
           return (
-            <article className="regal-farms-embed project-map-embed" key={project.slug}>
+            <article
+              className="regal-farms-embed project-map-embed"
+              key={project.slug}
+              data-reveal="up"
+              style={{ '--reveal-delay': `${index * 90}ms` } as CSSProperties}
+            >
               <div className="regal-farms-embed-header">
                 <div>
                   <span className="kicker">
@@ -320,7 +348,12 @@ function HomeV2() {
             </article>
           );
         })}
-        <article className="regal-farms-embed project-map-embed" id="regal-farms">
+        <article
+          className="regal-farms-embed project-map-embed"
+          id="regal-farms"
+          data-reveal="up"
+          style={{ '--reveal-delay': `${publishedProjects.length * 90}ms` } as CSSProperties}
+        >
           <div className="regal-farms-embed-header">
             <div>
               <span className="kicker"><Layers3 size={13} /> Farm plots · live 3D map</span>
@@ -338,14 +371,19 @@ function HomeV2() {
       </div>
     </section>
     <section className="home-section home-pricing-section" id="pricing">
-      <div className="section-lead">
+      <div className="section-lead" data-reveal="up">
         <div><span className="kicker">Customer plans</span><h2>Simple terms.<br /><em>Clear pricing.</em></h2></div>
         <p>Choose a plan duration. GST at 18% is added to the listed plan price.</p>
       </div>
       <div className="home-pricing-grid">
-        {customerPlans.map(({ years, price }) => {
+        {customerPlans.map(({ years, price }, index) => {
           const gst = Math.round(price * 0.18);
-          return <article className={`home-pricing-card${years === 4 ? ' is-featured' : ''}`} key={years}>
+          return <article
+            className={`home-pricing-card${years === 4 ? ' is-featured' : ''}`}
+            key={years}
+            data-reveal="up"
+            style={{ '--reveal-delay': `${index * 85}ms` } as CSSProperties}
+          >
             <div className="pricing-card-top">
               <span>{years} {years === 1 ? 'year' : 'years'}</span>
               {years === 4 && <em className="pricing-badge">Best value</em>}
@@ -356,31 +394,100 @@ function HomeV2() {
           </article>;
         })}
       </div>
-      <Link className="primary-button home-pricing-link" to="/plans">View plans and contact us <ArrowRight size={15} /></Link>
+      <Link className="primary-button home-pricing-link" to="/plans" data-reveal="fade">View plans and contact us <ArrowRight size={15} /></Link>
     </section>
-    <section className="home-section client-files-section"><div className="section-lead"><div><span className="kicker">Client documents</span><h2>Brochures and<br /><em>original drawings.</em></h2></div><p>Client brochures and AutoCAD drawings are listed here. Public downloads are not available yet.</p></div><div className="client-files-grid">{clientDocuments.map((document) => <div className="client-file-card is-pending" aria-disabled="true" key={document.id}><span className="client-file-format">{document.format}</span><span className="client-file-copy"><strong>{document.title}</strong><small>{document.fileName}</small><small>{document.format === 'DWG' ? 'AutoCAD DWG · Not published' : 'PDF · Not published'}</small></span><FileText size={16} /></div>)}</div></section>
-    <section className="feature-band home-section" id="features"><div className="section-lead centered"><span className="kicker">A complete sales system</span><h2>From drawing to<br /><em>decision day.</em></h2><p>Every module is designed to help owners, sales teams, and buyers move with more confidence.</p></div><div className="feature-matrix">{['Satellite & live GPS', 'Plot search & filters', 'Gallery & walkthroughs', '3-tier role access', 'Dynamic dimensions', 'Zones & phases', 'Custom plot labels', 'Live inventory updates', 'Public / private links', 'WhatsApp deep-links', 'Var / sq ft / sq m', 'Project info panels'].map((name, index) => <div className="feature-chip" key={name}><span>{String(index + 1).padStart(2, '0')}</span><strong>{name}</strong><ArrowRight size={14} /></div>)}</div></section>
-    <section className="home-section requirement-row" id="requirements"><div><span className="kicker">Start with what you have</span><h2>Bring a drawing.<br /><em>Leave with a map.</em></h2><p>Approved CAD/PDF layout, GPS location, and brand assets are enough to begin building the digital project experience.</p><Link className="primary-button" to="/admin">Prepare a project <ArrowRight size={16} /></Link></div><div className="requirements-steps"><div><b>01</b><span><strong>Layout file</strong><small>DXF, GeoJSON, or vector PDF</small></span></div><div><b>02</b><span><strong>Project location</strong><small>GPS pin and surrounding context</small></span></div><div><b>03</b><span><strong>Brand system</strong><small>Logo, colour, imagery, and story</small></span></div></div></section>
-    <section className="faq-v2" id="faq"><span className="kicker">Questions, answered</span><h2>A smooth start<br /><em>for every project.</em></h2><Faq /></section>
-    <section className="closing-cta"><div><span className="kicker">Your next project starts here</span><h2>Make the map<br /><em>the first meeting.</em></h2></div><Link className="light-button" to={DEFAULT_VIEWER_PATH}>View the experience <ArrowRight size={16} /></Link></section>
+    <section className="home-section client-files-section">
+      <div className="section-lead" data-reveal="up">
+        <div><span className="kicker">Client documents</span><h2>Brochures and<br /><em>original drawings.</em></h2></div>
+        <p>Client brochures and AutoCAD drawings are listed here. Public downloads are not available yet.</p>
+      </div>
+      <div className="client-files-grid">
+        {clientDocuments.map((document, index) => (
+          <div
+            className="client-file-card is-pending"
+            aria-disabled="true"
+            key={document.id}
+            data-reveal="up"
+            style={{ '--reveal-delay': `${index * 70}ms` } as CSSProperties}
+          >
+            <span className="client-file-format">{document.format}</span>
+            <span className="client-file-copy">
+              <strong>{document.title}</strong>
+              <small>{document.fileName}</small>
+              <small>{document.format === 'DWG' ? 'AutoCAD DWG · Not published' : 'PDF · Not published'}</small>
+            </span>
+            <FileText size={16} />
+          </div>
+        ))}
+      </div>
+    </section>
+    <section className="feature-band home-section" id="features">
+      <div className="section-lead centered" data-reveal="up">
+        <span className="kicker">A complete sales system</span>
+        <h2>From drawing to<br /><em>decision day.</em></h2>
+        <p>Every module is designed to help owners, sales teams, and buyers move with more confidence.</p>
+      </div>
+      <div className="feature-matrix">
+        {['Satellite & live GPS', 'Plot search & filters', 'Gallery & walkthroughs', '3-tier role access', 'Dynamic dimensions', 'Zones & phases', 'Custom plot labels', 'Live inventory updates', 'Public / private links', 'WhatsApp deep-links', 'Var / sq ft / sq m', 'Project info panels'].map((name, index) => (
+          <div
+            className="feature-chip"
+            key={name}
+            data-reveal="up"
+            style={{ '--reveal-delay': `${(index % 4) * 65}ms` } as CSSProperties}
+          >
+            <span>{String(index + 1).padStart(2, '0')}</span>
+            <strong>{name}</strong>
+            <ArrowRight size={14} />
+          </div>
+        ))}
+      </div>
+    </section>
+    <section className="home-section requirement-row" id="requirements">
+      <div data-reveal="left">
+        <span className="kicker">Start with what you have</span>
+        <h2>Bring a drawing.<br /><em>Leave with a map.</em></h2>
+        <p>Approved CAD/PDF layout, GPS location, and brand assets are enough to begin building the digital project experience.</p>
+        <Link className="primary-button" to="/admin">Prepare a project <ArrowRight size={16} /></Link>
+      </div>
+      <div className="requirements-steps" data-reveal="right">
+        <div><b>01</b><span><strong>Layout file</strong><small>DXF, GeoJSON, or vector PDF</small></span></div>
+        <div><b>02</b><span><strong>Project location</strong><small>GPS pin and surrounding context</small></span></div>
+        <div><b>03</b><span><strong>Brand system</strong><small>Logo, colour, imagery, and story</small></span></div>
+      </div>
+    </section>
+    <section className="faq-v2" id="faq">
+      <span className="kicker" data-reveal="up">Questions, answered</span>
+      <h2 data-reveal="up">A smooth start<br /><em>for every project.</em></h2>
+      <Faq />
+    </section>
+    <section className="closing-cta" data-reveal="scale">
+      <div><span className="kicker">Your next project starts here</span><h2>Make the map<br /><em>the first meeting.</em></h2></div>
+      <Link className="light-button" to={DEFAULT_VIEWER_PATH}>View the experience <ArrowRight size={16} /></Link>
+    </section>
   </main><AppFooter /></div>;
 }
 
 function PlansPage() {
+  useScrollReveal();
   return <div className="app-shell">
     <SiteHeader />
     <main className="plans-page">
       <div className="plans-heading">
-        <span className="kicker">Customer plans</span>
-        <h1>Choose the plan<br /><em>that fits your term.</em></h1>
-        <p>Pick a plan duration. GST at 18% is added to the listed price.</p>
+        <span className="kicker" data-reveal="up">Customer plans</span>
+        <h1 data-reveal="up" style={{ '--reveal-delay': '70ms' } as CSSProperties}>Choose the plan<br /><em>that fits your term.</em></h1>
+        <p data-reveal="up" style={{ '--reveal-delay': '140ms' } as CSSProperties}>Pick a plan duration. GST at 18% is added to the listed price.</p>
       </div>
       <div className="plans-grid">
-        {customerPlans.map(({ years, price }) => {
+        {customerPlans.map(({ years, price }, index) => {
           const gst = Math.round(price * 0.18);
           const total = price + gst;
           const message = `Hi, I am interested in the ${years}-year customer plan: ${formatCurrency(price)} + 18% GST (${formatCurrency(gst)}), total ${formatCurrency(total)}.`;
-          return <article className={`plan-card${years === 4 ? ' is-featured' : ''}`} key={years}>
+          return <article
+            className={`plan-card${years === 4 ? ' is-featured' : ''}`}
+            key={years}
+            data-reveal="up"
+            style={{ '--reveal-delay': `${140 + index * 80}ms` } as CSSProperties}
+          >
             <div className="pricing-card-top">
               <span className="plan-term">{years} {years === 1 ? 'year' : 'years'}</span>
               {years === 4 && <em className="pricing-badge">Best value</em>}
@@ -392,13 +499,44 @@ function PlansPage() {
           </article>;
         })}
       </div>
-      <p className="plans-payment-note">Contact our team to confirm your plan and payment method.</p>
+      <p className="plans-payment-note" data-reveal="fade" style={{ '--reveal-delay': '420ms' } as CSSProperties}>Contact our team to confirm your plan and payment method.</p>
     </main>
     <AppFooter />
   </div>;
 }
 
-function Faq() { const [open, setOpen] = useState(0); const items = [['What do we need to start?', 'An approved CAD or vector layout, GPS location, and your brand assets.'], ['Can public links hide sold or held plots?', 'Yes. Public and internal links use separate visibility modes.'], ['Does it support irregular plots?', 'Yes. The geometry workflow supports regular, corner, curved, and irregular boundaries.'], ['Will it work on mobile?', 'Yes. The viewer is designed for WhatsApp, mobile, tablet, and desktop.']]; return <div className="faq-items">{items.map(([q, a], i) => <div className="faq-row" key={q}><button onClick={() => setOpen(open === i ? -1 : i)}><span>{q}</span><ChevronDown size={17} /></button>{open === i && <p>{a}</p>}</div>)}</div>; }
+function Faq() {
+  const [open, setOpen] = useState(0);
+  const items: Array<[string, string]> = [
+    ['What do we need to start?', 'An approved CAD or vector layout, GPS location, and your brand assets.'],
+    ['Can public links hide sold or held plots?', 'Yes. Public and internal links use separate visibility modes.'],
+    ['Does it support irregular plots?', 'Yes. The geometry workflow supports regular, corner, curved, and irregular boundaries.'],
+    ['Will it work on mobile?', 'Yes. The viewer is designed for WhatsApp, mobile, tablet, and desktop.'],
+  ];
+  return (
+    <div className="faq-items">
+      {items.map(([q, a], i) => {
+        const isOpen = open === i;
+        return (
+          <div
+            className={`faq-row${isOpen ? ' is-open' : ''}`}
+            key={q}
+            data-reveal="up"
+            style={{ '--reveal-delay': `${i * 70}ms` } as CSSProperties}
+          >
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : i)}>
+              <span>{q}</span>
+              <ChevronDown size={17} />
+            </button>
+            <div className="faq-answer">
+              <div><p>{a}</p></div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function AdminRoute() {
   return <Suspense fallback={<div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#0d0d0d', color: '#c7e86a' }}>Loading workspace…</div>}>

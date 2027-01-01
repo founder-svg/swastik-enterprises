@@ -1,0 +1,1046 @@
+/* ==========================================================================
+   Swastik motion system
+   Scroll reveals, sliding effects, hero entrance and conversion-focused
+   micro-interactions. Imported last so it layers cleanly over app-v2.css.
+   ========================================================================== */
+
+:root {
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --motion-coral: #ff9478;
+  --motion-coral-deep: #e3563b;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* --------------------------------------------------------------------------
+   Scroll reveal primitives (uses individual translate/scale so hover
+   transforms on the same element keep working)
+   -------------------------------------------------------------------------- */
+.motion-ready [data-reveal] {
+  opacity: 0;
+  translate: 0 28px;
+  transition:
+    opacity 0.8s var(--motion-ease) var(--reveal-delay, 0ms),
+    translate 0.9s var(--motion-ease) var(--reveal-delay, 0ms),
+    scale 0.9s var(--motion-ease) var(--reveal-delay, 0ms);
+}
+.motion-ready [data-reveal="left"] {
+  translate: -34px 0;
+}
+.motion-ready [data-reveal="right"] {
+  translate: 34px 0;
+}
+.motion-ready [data-reveal="scale"] {
+  translate: 0 18px;
+  scale: 0.95;
+}
+.motion-ready [data-reveal="fade"] {
+  translate: 0 0;
+}
+.motion-ready [data-reveal][data-revealed] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+
+/* --------------------------------------------------------------------------
+   Header: scroll progress bar, condensed scrolled state, sliding nav underline
+   -------------------------------------------------------------------------- */
+.app-header {
+  transition:
+    background 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+.app-header.is-scrolled {
+  background: #131315f2;
+  border-color: #454144;
+  box-shadow: 0 14px 40px #00000059;
+}
+.app-header-inner {
+  transition: padding 0.3s var(--motion-ease);
+}
+.app-header.is-scrolled .app-header-inner {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  z-index: 3;
+  height: 2px;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #e3563b, #ff9478 55%, #ffd0a6);
+  box-shadow: 0 0 12px #ff947899;
+  pointer-events: none;
+  opacity: 0;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    opacity: 1;
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.app-logo img {
+  transition: transform 0.5s var(--motion-spring);
+}
+.app-logo:hover img {
+  transform: rotate(-8deg) scale(1.07);
+}
+
+.app-nav > a {
+  position: relative;
+  transition: color 0.25s ease;
+}
+.app-nav > a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff9478, #e3563b);
+  transform-origin: left center;
+  scale: 0 1;
+  transition: scale 0.35s var(--motion-ease);
+}
+.app-nav > a:hover::after,
+.app-nav > a.is-active::after {
+  scale: 1 1;
+}
+
+.menu-toggle {
+  transition: transform 0.3s var(--motion-spring), color 0.25s ease;
+}
+.menu-toggle:hover {
+  color: #ff9478;
+  transform: scale(1.1);
+}
+
+@keyframes menu-drop {
+  from {
+    opacity: 0;
+    translate: 0 -14px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes menu-item {
+  from {
+    opacity: 0;
+    translate: -16px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (max-width: 680px) {
+  .app-nav > a::after {
+    display: none;
+  }
+  .motion-ready .app-nav.mobile-open {
+    animation: menu-drop 0.34s var(--motion-ease) both;
+  }
+  .motion-ready .app-nav.mobile-open > a {
+    animation: menu-item 0.42s var(--motion-ease) both;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(1) {
+    animation-delay: 0.04s;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(3) {
+    animation-delay: 0.14s;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(4) {
+    animation-delay: 0.19s;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(5) {
+    animation-delay: 0.24s;
+  }
+  .motion-ready .app-nav.mobile-open > a:nth-child(6) {
+    animation-delay: 0.29s;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Buttons: lift, sweep shine, arrow slide
+   -------------------------------------------------------------------------- */
+.primary-button,
+.header-button,
+.light-button,
+.secondary-button,
+.whatsapp-button {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.3s var(--motion-spring),
+    background 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.3s ease,
+    color 0.25s ease;
+}
+.primary-button::after,
+.header-button::after,
+.light-button::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  bottom: -60%;
+  left: -20%;
+  width: 36%;
+  background: linear-gradient(100deg, transparent, #ffffff59, transparent);
+  transform: translateX(-260%) skewX(-18deg);
+  transition: transform 0.8s var(--motion-ease);
+  pointer-events: none;
+}
+.primary-button:hover::after,
+.header-button:hover::after,
+.light-button:hover::after {
+  transform: translateX(560%) skewX(-18deg);
+}
+.primary-button:hover,
+.header-button:hover {
+  background: #f06b4e;
+  box-shadow: 0 18px 38px #e3563b4d, 0 0 0 1px #ff947847;
+  transform: translateY(-2px);
+}
+.secondary-button:hover {
+  background: #353235;
+  border-color: #ff947899;
+  color: #fff;
+  box-shadow: 0 12px 26px #0006;
+  transform: translateY(-2px);
+}
+.light-button:hover {
+  background: #fff;
+  box-shadow: 0 18px 36px #0006;
+  transform: translateY(-2px);
+}
+.primary-button:active,
+.header-button:active,
+.secondary-button:active,
+.light-button:active {
+  transform: translateY(0) scale(0.97);
+}
+.primary-button svg,
+.header-button svg,
+.light-button svg,
+.secondary-button svg,
+.whatsapp-button svg {
+  transition: transform 0.3s var(--motion-ease);
+}
+.primary-button:hover > svg:last-child,
+.header-button:hover > svg:last-child,
+.light-button:hover > svg:last-child,
+.secondary-button:hover > svg:last-child {
+  transform: translateX(4px);
+}
+
+/* --------------------------------------------------------------------------
+   Hero: ambient glow, staged copy entrance, map stage slide-in + breathing glow
+   -------------------------------------------------------------------------- */
+.hero-v2 {
+  position: relative;
+  isolation: isolate;
+}
+.hero-v2::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -140px;
+  top: 40px;
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e3563b24, transparent 68%);
+  pointer-events: none;
+  animation: ambient-drift 12s ease-in-out infinite alternate;
+}
+@keyframes ambient-drift {
+  from {
+    translate: 0 0;
+    scale: 0.92;
+    opacity: 0.65;
+  }
+  to {
+    translate: 70px 40px;
+    scale: 1.12;
+    opacity: 1;
+  }
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes hero-slide-right {
+  from {
+    opacity: 0;
+    translate: 36px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes hero-pop {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.95;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+.motion-ready .hero-v2-copy > * {
+  animation: hero-rise 0.9s var(--motion-ease) both;
+}
+.motion-ready .hero-v2-copy > :nth-child(1) {
+  animation-delay: 0.05s;
+}
+.motion-ready .hero-v2-copy > :nth-child(2) {
+  animation-delay: 0.16s;
+}
+.motion-ready .hero-v2-copy > :nth-child(3) {
+  animation-delay: 0.28s;
+}
+.motion-ready .hero-v2-copy > :nth-child(4) {
+  animation-delay: 0.4s;
+}
+.motion-ready .hero-v2-copy > :nth-child(5) {
+  animation-delay: 0.52s;
+}
+.motion-ready .hero-v2-map--regal .project-selector {
+  animation: hero-slide-right 0.9s var(--motion-ease) 0.32s both;
+}
+.motion-ready .hero-v2-map--regal .hero-v2-map-frame {
+  animation:
+    hero-pop 1s var(--motion-ease) 0.44s both,
+    frame-breathe 6s ease-in-out 1.7s infinite alternate;
+}
+
+.hero-v2-copy .kicker svg {
+  animation: sparkle-spin 3s ease-in-out infinite;
+}
+@keyframes sparkle-spin {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18) rotate(14deg);
+    opacity: 0.82;
+  }
+}
+
+/* Animated accent underline under the hero headline */
+.hero-v2 h1 em {
+  position: relative;
+  display: inline-block;
+}
+.hero-v2 h1 em::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0.08em;
+  bottom: -0.02em;
+  height: 0.055em;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9478, #ffb48f 55%, #ff947800);
+  transform-origin: left center;
+  scale: 0 1;
+  animation: underline-sweep 1.05s var(--motion-ease) 0.72s both;
+}
+@keyframes underline-sweep {
+  from {
+    scale: 0 1;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+
+/* Map stage aura */
+.hero-v2-map--regal::before {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  left: 8%;
+  right: 4%;
+  bottom: -8%;
+  height: 55%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #e3563b59, #ff947826 45%, transparent 75%);
+  filter: blur(46px);
+  pointer-events: none;
+  animation: hero-aura 7s ease-in-out infinite alternate;
+}
+.hero-v2-map--regal > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes hero-aura {
+  from {
+    opacity: 0.55;
+    translate: 0 6px;
+    scale: 0.94;
+  }
+  to {
+    opacity: 0.95;
+    translate: 0 -8px;
+    scale: 1.05;
+  }
+}
+@keyframes frame-breathe {
+  from {
+    box-shadow: 0 35px 80px #0008, 0 0 0 1px #ff94781f;
+  }
+  to {
+    box-shadow: 0 42px 96px #000a, 0 0 44px #e3563b38, 0 0 0 1px #ff947844;
+  }
+}
+@keyframes map-swap-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.motion-ready .hero-v2-map-frame .regal-farms-frame-wrap {
+  animation: map-swap-in 0.55s var(--motion-ease) both;
+}
+
+.hero-v2-map--regal .project-selector-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.3s var(--motion-spring),
+    border-color 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.3s ease;
+}
+.hero-v2-map--regal .project-selector-btn:hover {
+  transform: translateY(-2px);
+}
+.hero-v2-map--regal .project-selector-btn.is-active {
+  box-shadow: 0 10px 26px #e3563b33;
+}
+.hero-v2-map--regal .project-selector-btn::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, #ff9478, #e3563b);
+  transform-origin: left center;
+  scale: 0 1;
+  transition: scale 0.35s var(--motion-ease);
+}
+.hero-v2-map--regal .project-selector-btn.is-active::after {
+  scale: 1 1;
+}
+
+/* Map overlay "tap to explore" chip: gentle pulse + hover lift */
+.map-touch-shield span {
+  position: relative;
+  animation: shield-pulse 3.2s ease-in-out infinite;
+}
+@keyframes shield-pulse {
+  0%,
+  100% {
+    box-shadow: 0 12px 30px #00000085, 0 0 0 0 #fb923c66;
+  }
+  50% {
+    box-shadow: 0 14px 34px #00000099, 0 0 0 12px #fb923c00;
+  }
+}
+.map-touch-shield:hover span {
+  animation-play-state: paused;
+}
+
+/* --------------------------------------------------------------------------
+   Sliding trust marquee
+   -------------------------------------------------------------------------- */
+.trust-row {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.trust-marquee {
+  display: flex;
+  width: max-content;
+  animation: trust-slide 34s linear infinite;
+}
+.trust-row:hover .trust-marquee {
+  animation-play-state: paused;
+}
+.trust-track {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  padding: 17px 24px 17px 0;
+  white-space: nowrap;
+}
+.trust-track span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.trust-track span::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff9478;
+  box-shadow: 0 0 10px #ff947899;
+}
+.trust-track i {
+  flex: none;
+  width: 34px;
+  height: 1px;
+  background: #39383a;
+}
+@keyframes trust-slide {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -50% 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Sections: headers, project map embeds, feature chips, requirements
+   -------------------------------------------------------------------------- */
+.section-lead h2 em,
+.faq-v2 h2 em,
+.closing-cta h2 em {
+  position: relative;
+}
+
+.project-map-embed .regal-farms-frame-wrap {
+  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+}
+.project-map-embed:hover .regal-farms-frame-wrap {
+  border-color: #ff947866;
+  box-shadow: 0 34px 84px #00000080, 0 0 0 1px #ff94781f;
+}
+.regal-farms-embed-actions .secondary-button {
+  text-decoration: none;
+}
+
+/* Project tiles (not-found + legacy) */
+.project-tile {
+  transition: transform 0.35s var(--motion-ease), border-color 0.3s ease, box-shadow 0.35s ease;
+}
+.project-tile:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 24px 50px #00000066;
+}
+
+/* Client document cards */
+.client-file-card {
+  transition:
+    transform 0.35s var(--motion-ease),
+    border-color 0.3s ease,
+    background 0.3s ease,
+    box-shadow 0.35s ease;
+}
+.client-file-card .client-file-format {
+  transition: transform 0.45s var(--motion-spring), background 0.3s ease, color 0.3s ease;
+}
+.client-file-card:hover {
+  box-shadow: 0 16px 34px #00000059;
+  transform: translateY(-4px);
+}
+.client-file-card:hover .client-file-format {
+  transform: rotate(-7deg) scale(1.06);
+  background: #e3563b;
+  color: #fff;
+}
+.client-file-card.is-pending:hover {
+  border-color: #57453f;
+  background: #242123;
+  box-shadow: 0 14px 30px #00000040;
+  transform: translateY(-3px);
+}
+.client-file-card.is-pending:hover .client-file-format {
+  transform: rotate(-4deg) scale(1.03);
+  background: #e3563b29;
+  color: #ff9478;
+}
+
+/* Feature band ambient motion + chips */
+.feature-band {
+  position: relative;
+  overflow: hidden;
+}
+.feature-band::before {
+  content: '';
+  position: absolute;
+  inset: -40% -10%;
+  background:
+    radial-gradient(circle at 20% 30%, #e3563b17, transparent 38%),
+    radial-gradient(circle at 80% 70%, #ff947812, transparent 36%);
+  pointer-events: none;
+  animation: band-drift 16s ease-in-out infinite alternate;
+}
+.feature-band > * {
+  position: relative;
+  z-index: 1;
+}
+@keyframes band-drift {
+  from {
+    translate: -3% 0;
+    scale: 1;
+  }
+  to {
+    translate: 3% 0;
+    scale: 1.06;
+  }
+}
+
+.feature-chip {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.35s var(--motion-ease),
+    border-color 0.3s ease,
+    background 0.3s ease,
+    box-shadow 0.35s ease;
+}
+.feature-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #e3563b24, transparent 55%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.feature-chip > * {
+  position: relative;
+  z-index: 1;
+}
+.feature-chip svg {
+  transition: transform 0.3s var(--motion-ease), color 0.3s ease;
+}
+.feature-chip strong {
+  transition: color 0.3s ease;
+}
+.feature-chip:hover {
+  transform: translateY(-4px);
+  border-color: #ff947866;
+  background: #1f1d1f;
+  box-shadow: 0 16px 34px #00000066;
+}
+.feature-chip:hover::before {
+  opacity: 1;
+}
+.feature-chip:hover strong {
+  color: #fff;
+}
+.feature-chip:hover svg {
+  color: #ff9478;
+  transform: translateX(4px);
+}
+
+/* Requirements steps */
+.requirements-steps {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 30px 70px #00000040;
+}
+.requirements-steps > div {
+  transition: padding-left 0.35s var(--motion-ease), background 0.3s ease;
+}
+.requirements-steps > div:hover {
+  padding-left: 8px;
+}
+.requirements-steps b {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #e3563b4d;
+  border-radius: 10px;
+  background: #e3563b1c;
+  transition: transform 0.35s var(--motion-spring), background 0.3s ease, color 0.3s ease;
+}
+.requirements-steps > div:hover b {
+  background: #e3563b;
+  color: #fff;
+  transform: scale(1.08) rotate(-4deg);
+}
+
+/* --------------------------------------------------------------------------
+   Pricing cards
+   -------------------------------------------------------------------------- */
+.home-pricing-card,
+.plan-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.38s var(--motion-ease),
+    border-color 0.3s ease,
+    box-shadow 0.38s ease;
+}
+.home-pricing-card::after,
+.plan-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 85% 0%, #ff94782e, transparent 58%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.home-pricing-card > *,
+.plan-card > * {
+  position: relative;
+  z-index: 1;
+}
+.home-pricing-card > strong,
+.plan-card h2 {
+  transition: transform 0.35s var(--motion-spring), color 0.3s ease;
+}
+.home-pricing-card:hover,
+.plan-card:hover {
+  border-color: #ff947885;
+  box-shadow: 0 26px 52px #0000006b;
+  transform: translateY(-6px);
+}
+.home-pricing-card:hover::after,
+.plan-card:hover::after {
+  opacity: 1;
+}
+.home-pricing-card:hover > strong,
+.plan-card:hover h2 {
+  color: #ffd7c6;
+  transform: scale(1.045);
+  transform-origin: left center;
+}
+.plan-card:hover .primary-button {
+  box-shadow: 0 16px 34px #e3563b4d, 0 0 0 1px #ff947847;
+}
+.pricing-badge {
+  background: linear-gradient(100deg, #e3563b, #ff8a68, #e3563b);
+  background-size: 200% 100%;
+  animation: badge-shimmer 3s linear infinite, badge-pulse 2.6s ease-in-out infinite;
+}
+@keyframes badge-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes badge-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #e3563b00;
+  }
+  50% {
+    box-shadow: 0 0 0 5px #e3563b38;
+  }
+}
+.plan-card.is-featured {
+  animation: featured-glow 4.5s ease-in-out infinite alternate;
+}
+@keyframes featured-glow {
+  from {
+    box-shadow: 0 18px 42px #e3563b1c, 0 0 0 1px #e3563b22;
+  }
+  to {
+    box-shadow: 0 26px 58px #e3563b4a, 0 0 0 1px #ff947866;
+  }
+}
+
+/* Plans page heading */
+.plans-heading h1 em {
+  position: relative;
+}
+
+/* --------------------------------------------------------------------------
+   FAQ accordion with sliding panels
+   -------------------------------------------------------------------------- */
+.faq-row button svg {
+  transition: transform 0.4s var(--motion-ease), color 0.3s ease;
+}
+.faq-row button:hover {
+  color: #fff;
+}
+.faq-row.is-open button {
+  color: #fff;
+}
+.faq-row.is-open button svg {
+  color: #ff9478;
+  transform: rotate(180deg);
+}
+.faq-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.42s var(--motion-ease), opacity 0.32s ease;
+}
+.faq-answer > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.faq-row.is-open .faq-answer {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.faq-row p {
+  transform: translateY(-6px);
+  transition: transform 0.4s var(--motion-ease);
+}
+.faq-row.is-open p {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Closing CTA: drifting orb + sheen sweep
+   -------------------------------------------------------------------------- */
+.closing-cta {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s ease, box-shadow 0.45s ease;
+}
+.closing-cta::before {
+  content: '';
+  position: absolute;
+  top: -170px;
+  right: -70px;
+  width: 430px;
+  height: 430px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e3563b59, transparent 66%);
+  pointer-events: none;
+  animation: cta-orb 9s ease-in-out infinite alternate;
+}
+.closing-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, #ffffff12 50%, transparent 65%);
+  translate: -120% 0;
+  animation: cta-sheen 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.closing-cta > * {
+  position: relative;
+  z-index: 1;
+}
+.closing-cta:hover {
+  border-color: #a05a48;
+  box-shadow: 0 30px 70px #e3563b24;
+}
+@keyframes cta-orb {
+  from {
+    opacity: 0.6;
+    translate: 0 0;
+    scale: 0.9;
+  }
+  to {
+    opacity: 1;
+    translate: -60px 80px;
+    scale: 1.16;
+  }
+}
+@keyframes cta-sheen {
+  0%,
+  58% {
+    translate: -120% 0;
+  }
+  100% {
+    translate: 120% 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Floating contact buttons
+   -------------------------------------------------------------------------- */
+.contact-actions {
+  animation: fab-enter 0.7s var(--motion-ease) 0.9s both;
+}
+@keyframes fab-enter {
+  from {
+    opacity: 0;
+    translate: 0 26px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.whatsapp-fab {
+  position: relative;
+}
+.whatsapp-fab::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 2px solid #6be394;
+  opacity: 0;
+  pointer-events: none;
+  animation: fab-ring 2.8s ease-out infinite;
+}
+@keyframes fab-ring {
+  0% {
+    opacity: 0.7;
+    scale: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 1.22;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Modal pop-in
+   -------------------------------------------------------------------------- */
+.motion-ready .explore-confirm-backdrop {
+  animation: modal-backdrop 0.28s ease both;
+}
+.motion-ready .explore-confirm-modal {
+  animation: modal-pop 0.42s var(--motion-spring) both;
+}
+@keyframes modal-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion: show everything, stop decorative loops
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .motion-ready [data-reveal] {
+    opacity: 1 !important;
+    translate: 0 0 !important;
+    scale: 1 !important;
+    transition: none !important;
+  }
+  .motion-ready .hero-v2-copy > *,
+  .motion-ready .hero-v2-map--regal .project-selector,
+  .motion-ready .hero-v2-map--regal .hero-v2-map-frame,
+  .motion-ready .hero-v2-map-frame .regal-farms-frame-wrap,
+  .motion-ready .app-nav.mobile-open,
+  .motion-ready .app-nav.mobile-open > a,
+  .motion-ready .explore-confirm-backdrop,
+  .motion-ready .explore-confirm-modal,
+  .contact-actions,
+  .map-touch-shield span {
+    animation: none !important;
+    opacity: 1 !important;
+    translate: 0 0 !important;
+    scale: 1 !important;
+  }
+  .hero-v2 h1 em::after {
+    animation: none !important;
+    scale: 1 1 !important;
+  }
+  .hero-v2::before,
+  .hero-v2-map--regal::before,
+  .feature-band::before,
+  .closing-cta::before,
+  .closing-cta::after,
+  .trust-marquee,
+  .pricing-badge,
+  .whatsapp-fab::before,
+  .plan-card.is-featured,
+  .hero-v2-copy .kicker svg {
+    animation: none !important;
+  }
+  .trust-row {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .trust-track[aria-hidden="true"] {
+    display: none;
+  }
+  .scroll-progress {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .app-header,
+  .app-header-inner,
+  .feature-chip,
+  .home-pricing-card,
+  .plan-card,
+  .client-file-card,
+  .requirements-steps > div,
+  .faq-answer,
+  .faq-row p {
+    transition-duration: 0.01ms !important;
+  }
+  .primary-button::after,
+  .header-button::after,
+  .light-button::after {
+    display: none;
+  }
+}
