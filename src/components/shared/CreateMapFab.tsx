@@ -183,6 +183,7 @@ export default function CreateMapFab() {
   const [msgEdited, setMsgEdited] = useState(false);
   const [pos, setPos] = useState<FabPos | null>(() => loadFabPos());
   const [dragging, setDragging] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<{
     pointerId: number;
@@ -279,12 +280,42 @@ export default function CreateMapFab() {
 
   // Auto-rotate bubble language every 4s until user picks a language manually or opens modal
   useEffect(() => {
-    if (!autoRotate || open || bubbleDismissed) return undefined;
+    if (!autoRotate || open || bubbleDismissed || collapsed) return undefined;
     const timer = window.setInterval(() => {
       setLang((prev) => LANG_ORDER[(LANG_ORDER.indexOf(prev) + 1) % LANG_ORDER.length]);
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [autoRotate, open, bubbleDismissed]);
+  }, [autoRotate, open, bubbleDismissed, collapsed]);
+
+  // Auto-minimize the big bubble into a compact text chip so it never blocks maps for long
+  useEffect(() => {
+    if (open || bubbleDismissed || collapsed) return undefined;
+    const timer = window.setTimeout(() => setCollapsed(true), 16000);
+    return () => window.clearTimeout(timer);
+  }, [open, bubbleDismissed, collapsed]);
+
+  // A saved drag position from another screen can leave the FAB off-screen; reset it once.
+  useEffect(() => {
+    if (!pos || !wrapRef.current) return;
+    const rect = wrapRef.current.getBoundingClientRect();
+    const offScreen =
+      rect.right < 48 ||
+      rect.left > window.innerWidth - 48 ||
+      rect.bottom < 48 ||
+      rect.top > window.innerHeight - 48;
+    if (offScreen) {
+      setPos(null);
+      try {
+        window.localStorage.removeItem(FAB_POS_KEY);
+      } catch {}
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const applyChip = (chip: { label: string; msg: string }) => {
+    setCustomMessage(chip.msg);
+    setMsgEdited(true);
+  };
 
   const selectLang = (next: Lang) => {
     setAutoRotate(false);
@@ -344,7 +375,7 @@ export default function CreateMapFab() {
         >
           <img
             src={SWASTIK_LOGO}
-            alt="Swastik"
+            alt="Swastik — get your 3D plot map"
             draggable={false}
             loading="eager"
             decoding="sync"
@@ -354,9 +385,18 @@ export default function CreateMapFab() {
             }}
           />
           <span className="cmf-pulse" aria-hidden="true" />
+          <span className="cmf-notify" aria-hidden="true" />
         </button>
 
-        {!bubbleDismissed && (
+        {!bubbleDismissed && collapsed && (
+          <button type="button" className="cmf-mini-chip" onClick={handleOpenClick}>
+            <Sparkles size={14} />
+            <span>{t.miniCta}</span>
+            <ArrowRight size={13} />
+          </button>
+        )}
+
+        {!bubbleDismissed && !collapsed && (
           <div
             className="cmf-bubble"
             onPointerDown={onPointerDown}
@@ -364,7 +404,11 @@ export default function CreateMapFab() {
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
           >
-            <div className="cmf-bubble-body">
+            <div className="cmf-bubble-top">
+              <span className="cmf-online-pill">
+                <span className="cmf-online-dot" aria-hidden="true" />
+                {t.online}
+              </span>
               <div className="cmf-lang-pills" role="tablist" aria-label="Message language">
                 {LANG_ORDER.map((l) => (
                   <button
@@ -383,24 +427,32 @@ export default function CreateMapFab() {
                   </button>
                 ))}
               </div>
-              <button type="button" className="cmf-bubble-cta" onClick={handleOpenClick}>
-                <span>{t.bubbleQ}</span>
-                <strong>{t.bubbleCta} →</strong>
+              <button
+                type="button"
+                className="cmf-bubble-close"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setBubbleDismissed(true);
+                }}
+                aria-label="Hide message"
+                title="Hide message"
+              >
+                <X size={12} />
               </button>
             </div>
-            <button
-              type="button"
-              className="cmf-bubble-close"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                setBubbleDismissed(true);
-              }}
-              aria-label="Hide message"
-              title="Hide message"
-            >
-              <X size={12} />
+            <button type="button" className="cmf-bubble-cta" onClick={handleOpenClick}>
+              <strong className="cmf-bubble-title">{t.bubbleTitle}</strong>
+              <span>{t.bubbleQ}</span>
+              <em className="cmf-bubble-action">
+                {t.bubbleCta}
+                <ArrowRight size={14} />
+              </em>
             </button>
+            <div className="cmf-bubble-trust">
+              <BadgeCheck size={13} />
+              {t.bubbleTrust}
+            </div>
           </div>
         )}
       </div>
@@ -414,6 +466,7 @@ export default function CreateMapFab() {
           onClick={() => setOpen(false)}
         >
           <div className="cmf-modal" onClick={(e) => e.stopPropagation()}>
+           <div className="cmf-modal-scroll">
             <div className="cmf-modal-head">
               <div className="cmf-modal-brand">
                 <img
@@ -461,6 +514,15 @@ export default function CreateMapFab() {
 
             <p className="cmf-desc">{t.desc}</p>
 
+            <div className="cmf-trust-strip">
+              {t.strip.map((item, i) => (
+                <span key={item}>
+                  {i === 0 ? <Zap size={13} /> : <BadgeCheck size={13} />}
+                  {item}
+                </span>
+              ))}
+            </div>
+
             {/* Editable Custom Message Box */}
             <div className="cmf-msg-box">
               <label htmlFor="cmf-custom-msg">{t.customMsgLabel}</label>
@@ -473,6 +535,19 @@ export default function CreateMapFab() {
                   setMsgEdited(true);
                 }}
               />
+              <span className="cmf-chips-label">{t.chipsLabel}</span>
+              <div className="cmf-chips" role="group" aria-label={t.chipsLabel}>
+                {t.chips.map((chip) => (
+                  <button
+                    type="button"
+                    key={chip.label}
+                    className="cmf-chip"
+                    onClick={() => applyChip(chip)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
               <a href={waHref} target="_blank" rel="noreferrer" className="cmf-btn-wa">
                 <Send size={15} />
                 <span>{t.sendWa}</span>
@@ -538,6 +613,20 @@ export default function CreateMapFab() {
                 Wixfox Solutions
               </a>
             </div>
+           </div>
+
+           {/* Sticky conversion bar: always reachable, especially on phone */}
+           <div className="cmf-sticky-cta">
+             <a href={waHref} target="_blank" rel="noreferrer" className="cmf-sticky-wa">
+               <MessageCircle size={17} />
+               <span>WhatsApp</span>
+             </a>
+             <Link to="/onboard" className="cmf-sticky-apply" onClick={() => setOpen(false)}>
+               <Sparkles size={15} />
+               <span>{t.miniCta}</span>
+               <ArrowRight size={15} />
+             </Link>
+           </div>
           </div>
         </div>
       )}
