@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
@@ -104,11 +104,29 @@ const COPY: Record<
 };
 
 const LANG_ORDER: Lang[] = ['en', 'hi', 'gu'];
+const FAB_POS_KEY = 'swastik_fab_pos_v1';
+
+interface FabPos {
+  left: number;
+  top: number;
+}
+
+const loadFabPos = (): FabPos | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(FAB_POS_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as FabPos;
+    if (Number.isFinite(p?.left) && Number.isFinite(p?.top)) return p;
+    return null;
+  } catch {
+    return null;
+  }
+};
 
 /**
- * High-CTR floating Swastik icon with 3-language rotating CTA
- * (English / Hindi / Gujarati) + interactive popup with custom message editor,
- * Apply Now (/onboard), Plans (/plans), WhatsApp, Call, Instagram & Email.
+ * High-CTR, draggable, glowing floating Swastik icon with 3-language rotating CTA
+ * (English / Hindi / Gujarati). Slides in from the right edge when opening the site.
  */
 export default function CreateMapFab() {
   const { pathname } = useLocation();
@@ -118,6 +136,101 @@ export default function CreateMapFab() {
   const [autoRotate, setAutoRotate] = useState(true);
   const [customMessage, setCustomMessage] = useState(COPY.en.defaultMsg);
   const [msgEdited, setMsgEdited] = useState(false);
+  const [pos, setPos] = useState<FabPos | null>(() => loadFabPos());
+  const [dragging, setDragging] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origLeft: number;
+    origTop: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  // Clamp saved position if viewport resizes
+  useEffect(() => {
+    const clamp = () => {
+      setPos((prev) => {
+        if (!prev || !wrapRef.current) return prev;
+        const rect = wrapRef.current.getBoundingClientRect();
+        const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+        const nextLeft = Math.min(Math.max(8, prev.left), maxLeft);
+        const nextTop = Math.min(Math.max(8, prev.top), maxTop);
+        return nextLeft === prev.left && nextTop === prev.top ? prev : { left: nextLeft, top: nextTop };
+      });
+    };
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
+  }, []);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      moved: false,
+    };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const ds = dragStateRef.current;
+    if (!ds || ds.pointerId !== e.pointerId) return;
+    const dx = e.clientX - ds.startX;
+    const dy = e.clientY - ds.startY;
+    if (!ds.moved && Math.hypot(dx, dy) > 6) {
+      ds.moved = true;
+      setDragging(true);
+    }
+    if (!ds.moved || !wrapRef.current) return;
+    const rect = wrapRef.current.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    setPos({
+      left: Math.min(Math.max(8, ds.origLeft + dx), maxLeft),
+      top: Math.min(Math.max(8, ds.origTop + dy), maxTop),
+    });
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    const ds = dragStateRef.current;
+    if (!ds || ds.pointerId !== e.pointerId) return;
+    if (ds.moved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 80);
+      setPos((current) => {
+        if (current) {
+          try {
+            window.localStorage.setItem(FAB_POS_KEY, JSON.stringify(current));
+          } catch {}
+        }
+        return current;
+      });
+    }
+    dragStateRef.current = null;
+    setDragging(false);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handleOpenClick = () => {
+    if (suppressClickRef.current) return;
+    setOpen(true);
+  };
 
   // Auto-rotate bubble language every 4s until user picks a language manually or opens modal
   useEffect(() => {
@@ -158,20 +271,36 @@ export default function CreateMapFab() {
   return (
     <>
       <div
-        className={`cmf-wrap${isViewer ? ' is-viewer' : ''}`}
+        ref={wrapRef}
+        className={`cmf-wrap${isViewer ? ' is-viewer' : ''}${pos ? ' is-moved' : ''}${dragging ? ' is-dragging' : ''}`}
+        style={
+          pos
+            ? {
+                left: `${pos.left}px`,
+                top: `${pos.top}px`,
+                right: 'auto',
+                bottom: 'auto',
+              }
+            : undefined
+        }
         role="region"
         aria-label="Create your project 3D map"
       >
         <button
           type="button"
           className="cmf-icon-btn"
-          onClick={() => setOpen(true)}
-          aria-label={`${t.bubbleQ} ${t.bubbleCta}`}
-          title={`${t.bubbleQ} ${t.bubbleCta}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onClick={handleOpenClick}
+          aria-label={`${t.bubbleQ} ${t.bubbleCta} (drag to move)`}
+          title={`${t.bubbleQ} ${t.bubbleCta} — drag to move`}
         >
           <img
             src={SWASTIK_LOGO}
             alt="Swastik"
+            draggable={false}
             loading="eager"
             decoding="sync"
             onError={(e) => {
@@ -183,7 +312,13 @@ export default function CreateMapFab() {
         </button>
 
         {!bubbleDismissed && (
-          <div className="cmf-bubble">
+          <div
+            className="cmf-bubble"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
             <div className="cmf-bubble-body">
               <div className="cmf-lang-pills" role="tablist" aria-label="Message language">
                 {LANG_ORDER.map((l) => (
@@ -193,6 +328,7 @@ export default function CreateMapFab() {
                     role="tab"
                     aria-selected={lang === l}
                     className={lang === l ? 'is-active' : ''}
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       selectLang(l);
@@ -202,7 +338,7 @@ export default function CreateMapFab() {
                   </button>
                 ))}
               </div>
-              <button type="button" className="cmf-bubble-cta" onClick={() => setOpen(true)}>
+              <button type="button" className="cmf-bubble-cta" onClick={handleOpenClick}>
                 <span>{t.bubbleQ}</span>
                 <strong>{t.bubbleCta} →</strong>
               </button>
@@ -210,6 +346,7 @@ export default function CreateMapFab() {
             <button
               type="button"
               className="cmf-bubble-close"
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 setBubbleDismissed(true);
@@ -363,14 +500,30 @@ export default function CreateMapFab() {
       <style>{`
         .cmf-wrap {
           position: fixed;
-          left: 20px;
-          bottom: 20px;
-          z-index: 35;
+          right: 20px;
+          bottom: 84px;
+          left: auto;
+          top: auto;
+          z-index: 45;
           display: flex;
+          flex-direction: row-reverse;
           align-items: center;
           gap: 10px;
-          max-width: calc(100vw - 40px);
+          max-width: calc(100vw - 24px);
           pointer-events: none;
+          touch-action: none;
+          animation: cmf-slide-in-right 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .cmf-wrap.is-moved {
+          animation: none;
+        }
+        .cmf-wrap.is-dragging .cmf-icon-btn,
+        .cmf-wrap.is-dragging .cmf-bubble {
+          cursor: grabbing !important;
+        }
+        @keyframes cmf-slide-in-right {
+          0% { transform: translateX(120%); opacity: 0; }
+          100% { transform: translateX(0); opacity: 1; }
         }
         .cmf-wrap.is-viewer {
           left: auto;
@@ -383,26 +536,37 @@ export default function CreateMapFab() {
         .cmf-icon-btn,
         .cmf-bubble {
           pointer-events: auto;
+          cursor: grab;
+          user-select: none;
+          -webkit-user-select: none;
+          touch-action: none;
         }
         .cmf-icon-btn {
           position: relative;
-          width: 64px;
-          height: 64px;
+          width: 66px;
+          height: 66px;
           padding: 0;
           border-radius: 50%;
           border: 2.5px solid #fb923c;
           background: #ffffff;
-          box-shadow: 0 12px 34px rgba(234, 88, 12, 0.45), 0 0 0 5px rgba(249, 115, 22, 0.18);
-          cursor: pointer;
+          box-shadow: 0 0 24px rgba(249, 115, 22, 0.72), 0 0 46px rgba(251, 146, 60, 0.42), 0 12px 30px rgba(0, 0, 0, 0.5);
           flex: none;
           display: grid;
           place-items: center;
-          overflow: hidden;
-          transition: transform 0.18s ease, box-shadow 0.18s ease;
+          overflow: visible;
+          animation: cmf-glow 2.2s ease-in-out infinite;
+          transition: transform 0.18s ease;
         }
         .cmf-icon-btn:hover {
           transform: scale(1.08);
-          box-shadow: 0 16px 38px rgba(234, 88, 12, 0.55), 0 0 0 6px rgba(249, 115, 22, 0.28);
+        }
+        @keyframes cmf-glow {
+          0%, 100% {
+            box-shadow: 0 0 18px rgba(249, 115, 22, 0.65), 0 0 36px rgba(251, 146, 60, 0.35), 0 10px 26px rgba(0, 0, 0, 0.45);
+          }
+          50% {
+            box-shadow: 0 0 30px rgba(251, 146, 60, 0.95), 0 0 58px rgba(249, 115, 22, 0.58), 0 12px 32px rgba(0, 0, 0, 0.52);
+          }
         }
         .cmf-icon-btn img {
           width: 100%;
@@ -411,18 +575,19 @@ export default function CreateMapFab() {
           object-fit: contain;
           display: block;
           background: #ffffff;
+          pointer-events: none;
         }
         .cmf-pulse {
           position: absolute;
-          inset: -5px;
+          inset: -6px;
           border-radius: 50%;
-          border: 2px solid rgba(251, 146, 60, 0.7);
+          border: 2.5px solid rgba(251, 146, 60, 0.9);
           animation: cmf-ring 2s ease-out infinite;
           pointer-events: none;
         }
         @keyframes cmf-ring {
-          0% { transform: scale(1); opacity: 0.85; }
-          100% { transform: scale(1.38); opacity: 0; }
+          0% { transform: scale(1); opacity: 0.92; }
+          100% { transform: scale(1.48); opacity: 0; }
         }
         .cmf-bubble {
           display: inline-flex;
@@ -431,14 +596,25 @@ export default function CreateMapFab() {
           gap: 10px;
           padding: 13px 14px 13px 16px;
           border-radius: 18px;
-          border: 1.5px solid rgba(251, 146, 60, 0.72);
-          background: linear-gradient(145deg, rgba(28, 20, 17, 0.97), rgba(14, 18, 25, 0.97));
+          border: 1.5px solid rgba(251, 146, 60, 0.92);
+          background: linear-gradient(145deg, rgba(38, 22, 14, 0.97), rgba(14, 18, 25, 0.97));
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56), 0 0 22px rgba(249, 115, 22, 0.22);
+          box-shadow: 0 0 26px rgba(249, 115, 22, 0.45), 0 16px 40px rgba(0, 0, 0, 0.58);
           color: #f8fafc;
-          min-width: 270px;
-          max-width: 390px;
+          min-width: 260px;
+          max-width: 380px;
+          animation: cmf-bubble-glow 2.4s ease-in-out infinite;
+        }
+        @keyframes cmf-bubble-glow {
+          0%, 100% {
+            box-shadow: 0 0 18px rgba(249, 115, 22, 0.34), 0 16px 40px rgba(0, 0, 0, 0.56);
+            border-color: rgba(251, 146, 60, 0.78);
+          }
+          50% {
+            box-shadow: 0 0 32px rgba(251, 146, 60, 0.62), 0 18px 44px rgba(0, 0, 0, 0.62);
+            border-color: rgba(253, 186, 116, 1);
+          }
         }
         .cmf-bubble-body {
           display: flex;
@@ -747,8 +923,9 @@ export default function CreateMapFab() {
 
         @media (max-width: 720px) {
           .cmf-wrap {
-            left: 10px;
-            bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+            right: 12px;
+            left: auto;
+            bottom: calc(68px + env(safe-area-inset-bottom, 0px));
             gap: 8px;
           }
           .cmf-wrap.is-viewer {
@@ -763,21 +940,19 @@ export default function CreateMapFab() {
             display: none;
           }
           .cmf-icon-btn {
-            width: 52px;
-            height: 52px;
+            width: 54px;
+            height: 54px;
           }
           .cmf-bubble {
             padding: 11px 12px 11px 14px;
             min-width: 0;
-            max-width: min(280px, calc(100vw - 84px));
+            max-width: min(260px, calc(100vw - 84px));
             border-radius: 15px;
           }
-          .cmf-wrap:not(.is-viewer) .cmf-bubble {
-            position: absolute;
-            left: 0;
-            bottom: 62px;
-            width: calc(100vw - 24px);
-            max-width: 346px;
+          .cmf-wrap:not(.is-viewer):not(.is-moved) .cmf-bubble {
+            position: static;
+            width: auto;
+            max-width: min(255px, calc(100vw - 92px));
           }
           .cmf-lang-pills button {
             padding: 2px 9px;
