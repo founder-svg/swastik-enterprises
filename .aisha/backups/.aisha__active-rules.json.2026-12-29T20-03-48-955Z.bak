@@ -1,12 +1,18 @@
 {
   "version": "1.0",
-  "updatedAt": "2026-12-22T19:52:37.923Z",
+  "updatedAt": "2026-12-27T08:16:42.541Z",
   "storyId": null,
   "direction": {
-    "activeRoles": [],
-    "activeFiles": [],
-    "domain": "general",
-    "lastActivityAt": "2026-12-22T19:51:49.255Z"
+    "activeRoles": [
+      "other",
+      "component"
+    ],
+    "activeFiles": [
+      ".git/COMMIT_EDITMSG",
+      "src/components/viewer3d/plotGeometry.ts"
+    ],
+    "domain": "frontend",
+    "lastActivityAt": "2026-12-27T08:16:32.535Z"
   },
   "rules": {
     "code_quality": [
@@ -34,6 +40,6 @@
       "**Review Before Merge**: All code changes should be reviewed before merging to the main branch."
     ]
   },
-  "activeTemplate": null,
+  "activeTemplate": "frontend",
   "source": "fallback"
 }
