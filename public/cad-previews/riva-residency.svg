@@ -1,31 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="984" height="2016" viewBox="0 0 82 168">
-<rect x="0" y="0" width="82" height="168" rx="2" fill="#0f172a" fill-opacity="0.32" stroke="#f8fafc" stroke-opacity="0.45" stroke-width="0.6"/>
-<line x1="0" y1="166" x2="82" y2="160" stroke="#334155" stroke-width="5"/>
-<line x1="0" y1="166" x2="82" y2="160" stroke="#fbbf24" stroke-opacity="0.7" stroke-width="0.5" stroke-dasharray="3 2"/>
-<rect x="16.5" y="4" width="9" height="118" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="21" y1="6" x2="21" y2="120" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="21" y="63" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 63)">9.00 MT ROAD</text>
-<rect x="54.5" y="4" width="9" height="112" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="59" y1="6" x2="59" y2="114" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="59" y="60" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 59 60)">9.00 MT ROAD</text>
-<rect x="2" y="80.4" width="61.5" height="9" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="4" y1="84.9" x2="61.5" y2="84.9" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="32.75" y="84.9" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
-<rect x="63.5" y="19.5" width="16.5" height="9" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="65.5" y1="24" x2="78" y2="24" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="71.75" y="24" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
-<rect x="63.5" y="54.5" width="16.5" height="9" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="65.5" y1="59" x2="78" y2="59" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="71.75" y="59" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
-<rect x="37" y="116" width="9" height="48" fill="#334155" fill-opacity="0.88" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="0.3"/>
-<line x1="41.5" y1="118" x2="41.5" y2="162" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="0.3" stroke-dasharray="2.4 2.4"/>
-<text x="41.5" y="140" fill="#e2e8f0" fill-opacity="0.85" font-family="sans-serif" font-size="2.5" font-weight="600" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 41.5 140)">ENTRY ROAD</text>
-<rect x="25.5" y="68.5" width="29" height="11.5" rx="0.8" fill="#15803d" fill-opacity="0.72" stroke="#86efac" stroke-width="0.5"/>
-<text x="40" y="74.25" fill="#ffffff" font-family="sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" dominant-baseline="middle">GARDEN</text>
-<rect x="40" y="103.5" width="14.5" height="16.5" rx="0.8" fill="#0369a1" fill-opacity="0.72" stroke="#7dd3fc" stroke-width="0.5"/>
-<text x="47.25" y="111.75" fill="#ffffff" font-family="sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" dominant-baseline="middle">MAIN GATE</text>
-<rect x="64.5" y="102" width="15.5" height="11" rx="0.8" fill="#0369a1" fill-opacity="0.72" stroke="#7dd3fc" stroke-width="0.5"/>
-<text x="72.25" y="107.5" fill="#ffffff" font-family="sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" dominant-baseline="middle">CLUB / GYM</text>
-<rect x="46" y="116" width="34" height="46" rx="0.8" fill="#b45309" fill-opacity="0.72" stroke="#fcd34d" stroke-width="0.5"/>
-<text x="63" y="139" fill="#ffffff" font-family="sans-serif" font-size="2.8" font-weight="700" text-anchor="middle" dominant-baseline="middle">COMMERCIAL</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="950" height="1310" viewBox="0 0 95 131">
+<rect x="0" y="0" width="95" height="131" rx="1.5" fill="#0f172a" fill-opacity="0.22" stroke="#f8fafc" stroke-opacity="0.45" stroke-width="0.4"/>
+<rect x="17.79" y="3" width="9" height="119.89" fill="#334155" fill-opacity="0.92" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.25"/>
+<line x1="22.29" y1="5" x2="22.29" y2="120.69" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.25" stroke-dasharray="2.2 2.2"/>
+<text x="22.29" y="48" fill="#e2e8f0" font-family="sans-serif" font-size="2.3" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 22.29 48)">9.00 MT ROAD</text>
+<rect x="56.37" y="3" width="9" height="122.05" fill="#334155" fill-opacity="0.92" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.25"/>
+<line x1="60.87" y1="5" x2="60.87" y2="123.05" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.25" stroke-dasharray="2.2 2.2"/>
+<text x="60.87" y="52" fill="#e2e8f0" font-family="sans-serif" font-size="2.3" font-weight="700" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 60.87 52)">9.00 MT ROAD</text>
+<rect x="3" y="82.49" width="62.370000000000005" height="9" fill="#334155" fill-opacity="0.92" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.25"/>
+<line x1="5" y1="86.99" x2="63.370000000000005" y2="86.99" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.25" stroke-dasharray="2.2 2.2"/>
+<text x="34.185" y="86.99" fill="#e2e8f0" font-family="sans-serif" font-size="2.3" font-weight="700" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
+<rect x="65.37" y="17.89" width="24.819999999999993" height="9" fill="#334155" fill-opacity="0.92" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.25"/>
+<line x1="67.37" y1="22.39" x2="88.19" y2="22.39" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.25" stroke-dasharray="2.2 2.2"/>
+<text x="77.78" y="22.39" fill="#e2e8f0" font-family="sans-serif" font-size="2.1" font-weight="700" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
+<rect x="65.37" y="56.47" width="24.819999999999993" height="9" fill="#334155" fill-opacity="0.92" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="0.25"/>
+<line x1="67.37" y1="60.97" x2="88.19" y2="60.97" stroke="#cbd5e1" stroke-opacity="0.5" stroke-width="0.25" stroke-dasharray="2.2 2.2"/>
+<text x="77.78" y="60.97" fill="#e2e8f0" font-family="sans-serif" font-size="2.1" font-weight="700" text-anchor="middle" dominant-baseline="middle">9.00 MT ROAD</text>
+<rect x="26.79" y="69.13" width="29.58" height="13.10" rx="2.5" fill="#15803d" fill-opacity="0.78" stroke="#86efac" stroke-width="0.4"/>
+<text x="41.58" y="74.72999999999999" fill="#ffffff" font-family="sans-serif" font-size="2.3" font-weight="700" text-anchor="middle" dominant-baseline="middle">COMMON PLOT-2</text>
+<text x="41.58" y="77.72999999999999" fill="#dcfce7" font-family="sans-serif" font-size="1.9" font-weight="600" text-anchor="middle" dominant-baseline="middle">378.80 SQMTS</text>
+<polygon points="41.58,99.03999999999999 56.37,99.03999999999999 56.37,119.38999999999999 41.58,123.78999999999999" fill="#15803d" fill-opacity="0.78" stroke="#86efac" stroke-width="0.4"/>
+<text x="48.98" y="109.99" fill="#ffffff" font-family="sans-serif" font-size="1.9" font-weight="700" text-anchor="middle" dominant-baseline="middle">COMMON</text>
+<text x="48.98" y="112.59" fill="#ffffff" font-family="sans-serif" font-size="1.9" font-weight="700" text-anchor="middle" dominant-baseline="middle">PLOT-3</text>
+<text x="48.98" y="115.09" fill="#dcfce7" font-family="sans-serif" font-size="1.5" font-weight="600" text-anchor="middle" dominant-baseline="middle">253.86 SQM</text>
+<polygon points="80.16,65.47 90.19,65.47 86.84,104.77 80.16,104.77" fill="#15803d" fill-opacity="0.52" stroke="#86efac" stroke-width="0.3"/>
+<polygon points="65.37,104.77 86.84,104.77 90.17,117.36999999999999 85.87,125.05 65.37,125.05" fill="#15803d" fill-opacity="0.78" stroke="#86efac" stroke-width="0.4"/>
+<text x="76.57000000000001" y="113.77" fill="#ffffff" font-family="sans-serif" font-size="2.2" font-weight="700" text-anchor="middle" dominant-baseline="middle">COMMON PLOT-1</text>
+<text x="76.57000000000001" y="116.77" fill="#dcfce7" font-family="sans-serif" font-size="1.8" font-weight="600" text-anchor="middle" dominant-baseline="middle">702.89 SQMTS</text>
 </svg>

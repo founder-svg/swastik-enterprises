@@ -81,18 +81,18 @@ export const clientProjects: ClientProject[] = [
     // Exact pin resolved from client Google Maps link + aligned with Google Satellite compound axis.
     center: [70.062070, 23.033882],
     mapUrl: 'https://maps.app.goo.gl/pBXSX8J9eqwxhzySA?g_st=awb',
-    summary: 'A project by Anjani Developers featuring 60 planned 2 & 3 BHK bungalow plots (116 Sq.Yd) on 9.00 m internal roads with gym, multipurpose hall, landscape garden, children play area, entrance gate security, and direct connectivity to the 45 m Mathak–Shinay GDA DP Road.',
-    highlights: ['60 bungalow plots', '2 & 3 BHK Bungalows', '9.00 m internal road', 'Gym & Multipurpose Hall', 'Garden & Play Area', '116 Sq.Yd plots'],
+    summary: 'A project by Anjani Developers featuring 60 planned 2 & 3 BHK bungalow plots (standard 14.79 × 6.55 m · 115.86 Sq.Yd) on 9.00 m internal roads with 1.50 m rear lanes, three Common Plots (702.89, 378.80 & 253.86 Sq.M), gym, multipurpose hall, landscape garden, entrance gate security, and direct connectivity to the 45 m Mathak–Shinay GDA DP Road.',
+    highlights: ['60 bungalow plots', '2 & 3 BHK Bungalows', '9.00 m internal road', '1.50 m rear lanes', '3 Common Plots', '14.79 × 6.55 m · 115.86 Sq.Yd'],
     cadPreview: {
-      asset: 'cad-previews/riva-residency.svg',
-      widthMeters: 82,
-      heightMeters: 168,
+      asset: 'cad-previews/riva-residency.svg?v=20270102',
+      widthMeters: 95,
+      heightMeters: 131,
       rotationDeg: -21.8,
       geoCorners: [
-        [70.06146, 23.03428],
-        [70.06220, 23.03465],
-        [70.06278, 23.03320],
-        [70.06204, 23.03283],
+        [70.061402, 23.034273],
+        [70.062263, 23.034592],
+        [70.062738, 23.033491],
+        [70.061877, 23.033172],
       ],
     },
     nearbyFallback: [
