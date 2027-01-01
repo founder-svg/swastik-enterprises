@@ -1140,6 +1140,374 @@ export default function CreateMapFab() {
           }
         }
       `}</style>
+
+      <style>{`
+        /* ============================================================
+           Lead-gen upgrade layer — premium visuals + mobile tuning
+           (later stylesheet wins over the base block above)
+           ============================================================ */
+        .cmf-wrap { z-index: 10040; }
+        .contact-actions { z-index: 10035; }
+
+        /* ---- Main Swastik FAB ---- */
+        .cmf-icon-btn {
+          width: 70px;
+          height: 70px;
+          border-width: 3px;
+        }
+        .cmf-notify {
+          position: absolute;
+          top: -2px;
+          right: -2px;
+          z-index: 3;
+          width: 19px;
+          height: 19px;
+          border-radius: 50%;
+          border: 3px solid #1c1408;
+          background: linear-gradient(135deg, #ff5a4d, #c81e1e);
+          box-shadow: 0 3px 10px #0009;
+          pointer-events: none;
+        }
+        .cmf-notify::after {
+          content: '';
+          position: absolute;
+          inset: 4px;
+          border-radius: 50%;
+          background: #fff;
+        }
+
+        /* ---- Persistent compact chip after bubble auto-minimizes ---- */
+        .cmf-mini-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 12px 16px;
+          border-radius: 999px;
+          border: 1.5px solid #fb923c;
+          background: linear-gradient(135deg, rgba(46, 27, 14, 0.97), rgba(17, 21, 29, 0.97));
+          color: #ffd9bf;
+          font-family: Manrope, sans-serif;
+          font-size: 13.5px;
+          font-weight: 800;
+          letter-spacing: -0.01em;
+          white-space: nowrap;
+          cursor: pointer;
+          pointer-events: auto;
+          box-shadow: 0 16px 38px #0009, 0 0 24px rgba(249, 115, 22, 0.35);
+          animation: cmf-chip-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+          transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+        }
+        .cmf-mini-chip svg:first-child { color: #fb923c; flex: none; }
+        .cmf-mini-chip svg:last-child { transition: transform 0.25s ease; flex: none; }
+        .cmf-mini-chip:hover {
+          transform: translateY(-2px) scale(1.03);
+          box-shadow: 0 20px 44px #000a, 0 0 34px rgba(249, 115, 22, 0.55);
+        }
+        .cmf-mini-chip:hover svg:last-child { transform: translateX(4px); }
+        @keyframes cmf-chip-in {
+          from { opacity: 0; transform: translateX(22px) scale(0.88); }
+          to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        /* ---- Redesigned conversation bubble ---- */
+        .cmf-bubble {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          width: 312px;
+          min-width: 0;
+          max-width: min(340px, calc(100vw - 96px));
+          padding: 14px 15px 13px;
+          max-height: min(62dvh, 460px);
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          animation:
+            cmf-bubble-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both,
+            cmf-bubble-glow 2.8s ease-in-out 0.6s infinite;
+        }
+        @keyframes cmf-bubble-in {
+          from { opacity: 0; transform: translateX(26px) scale(0.94); }
+          to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .cmf-bubble-top {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 9px 10px;
+        }
+        .cmf-online-pill {
+          grid-column: 1;
+          grid-row: 1;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          width: max-content;
+          max-width: 100%;
+          padding: 4px 9px;
+          border-radius: 999px;
+          border: 1px solid rgba(74, 222, 128, 0.35);
+          background: rgba(22, 163, 74, 0.16);
+          color: #bbf7d0;
+          font: 700 9.5px 'DM Mono', monospace;
+          letter-spacing: 0.02em;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .cmf-online-dot {
+          flex: none;
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #4ade80;
+          animation: cmf-online-pulse 1.8s ease-out infinite;
+        }
+        @keyframes cmf-online-pulse {
+          0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.65); }
+          70% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+        }
+        .cmf-bubble-close {
+          grid-column: 2;
+          grid-row: 1;
+          width: 24px;
+          height: 24px;
+        }
+        .cmf-bubble-top .cmf-lang-pills {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+        .cmf-lang-pills button { min-height: 26px; }
+        .cmf-bubble-cta {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 3px;
+          width: 100%;
+          text-align: left;
+        }
+        .cmf-bubble-cta .cmf-bubble-title {
+          margin: 0 0 1px;
+          color: #ffffff;
+          font-family: Manrope, sans-serif;
+          font-size: 16.5px;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+          line-height: 1.2;
+        }
+        .cmf-bubble-cta > span {
+          font-size: 12.5px;
+          font-weight: 600;
+          line-height: 1.45;
+          color: #e7ddd6;
+        }
+        .cmf-bubble-action {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          margin-top: 5px;
+          font-style: normal;
+          font-size: 14.5px;
+          font-weight: 900;
+          color: #ffb089;
+        }
+        .cmf-bubble-action svg { transition: transform 0.25s ease; }
+        .cmf-bubble-cta:hover .cmf-bubble-action svg { transform: translateX(4px); }
+        .cmf-bubble-trust {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding-top: 10px;
+          border-top: 1px solid rgba(255, 255, 255, 0.13);
+          color: #fcd9c2;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: 0.01em;
+        }
+        .cmf-bubble-trust svg { color: #4ade80; flex: none; }
+
+        /* ---- Modal: fixed header/scroll/action layout ---- */
+        .cmf-backdrop { animation: cmf-fade 0.28s ease both; }
+        .cmf-modal {
+          padding: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          animation: cmf-modal-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        @keyframes cmf-fade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes cmf-modal-in {
+          from { opacity: 0; transform: translateY(48px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .cmf-modal-scroll {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding: 24px 26px 18px;
+        }
+        .cmf-modal-head { align-items: center; }
+        .cmf-close-btn { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease; }
+        .cmf-close-btn:hover { transform: rotate(90deg); background: rgba(255, 255, 255, 0.14); }
+
+        .cmf-trust-strip {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+          margin: 2px 0 14px;
+        }
+        .cmf-trust-strip span {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 6px 11px;
+          border-radius: 999px;
+          border: 1px solid rgba(251, 146, 60, 0.32);
+          background: rgba(251, 146, 60, 0.1);
+          color: #ffd2b8;
+          font-size: 10.5px;
+          font-weight: 800;
+          white-space: nowrap;
+        }
+        .cmf-trust-strip svg { color: #fb923c; flex: none; }
+
+        .cmf-chips-label {
+          display: block;
+          margin: 11px 0 7px;
+          font-size: 11px;
+          font-weight: 800;
+          color: #bbf7d0;
+        }
+        .cmf-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 7px;
+          margin-bottom: 12px;
+        }
+        .cmf-chip {
+          border: 1px solid rgba(74, 222, 128, 0.38);
+          background: rgba(22, 163, 74, 0.13);
+          color: #dcfce7;
+          border-radius: 999px;
+          padding: 8px 13px;
+          font-family: Manrope, sans-serif;
+          font-size: 11.5px;
+          font-weight: 800;
+          cursor: pointer;
+          transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease;
+        }
+        .cmf-chip:hover {
+          background: rgba(22, 163, 74, 0.3);
+          border-color: rgba(74, 222, 128, 0.85);
+          transform: translateY(-1px);
+        }
+        .cmf-chip:active { transform: scale(0.95); }
+
+        /* ---- Sticky bottom conversion bar ---- */
+        .cmf-sticky-cta {
+          flex: none;
+          display: grid;
+          grid-template-columns: 0.92fr 1.28fr;
+          gap: 10px;
+          padding: 12px 20px calc(13px + env(safe-area-inset-bottom, 0px));
+          border-top: 1px solid rgba(251, 146, 60, 0.3);
+          background: linear-gradient(180deg, rgba(20, 23, 31, 0.9), #0e1118 55%);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+        }
+        .cmf-sticky-cta a {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 48px;
+          border-radius: 13px;
+          font-family: Manrope, sans-serif;
+          font-size: 14px;
+          font-weight: 900;
+          text-decoration: none;
+          cursor: pointer;
+          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, filter 0.2s ease;
+        }
+        .cmf-sticky-wa {
+          background: linear-gradient(135deg, #22c55e, #15803d);
+          color: #fff;
+          box-shadow: 0 12px 28px rgba(22, 163, 74, 0.4);
+        }
+        .cmf-sticky-apply {
+          background: linear-gradient(135deg, #fb923c, #ea580c);
+          color: #fff;
+          box-shadow: 0 12px 28px rgba(234, 88, 12, 0.45);
+        }
+        .cmf-sticky-cta a:hover { transform: translateY(-2px); filter: brightness(1.06); }
+        .cmf-sticky-cta a:active { transform: scale(0.97); }
+        .cmf-sticky-apply span {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        /* ---- Smartphone tuning ---- */
+        @media (max-width: 720px) {
+          .cmf-wrap {
+            right: 12px;
+            bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+            gap: 8px;
+          }
+          .cmf-icon-btn { width: 58px; height: 58px; }
+          .cmf-notify { width: 16px; height: 16px; border-width: 2.5px; }
+          .cmf-mini-chip { padding: 10px 14px; font-size: 12.5px; gap: 6px; }
+          .cmf-bubble {
+            width: min(300px, calc(100vw - 88px));
+            max-width: calc(100vw - 88px);
+            padding: 12px 13px 11px;
+            border-radius: 17px;
+            gap: 8px;
+          }
+          .cmf-bubble-cta .cmf-bubble-title { font-size: 15px; }
+          .cmf-bubble-cta > span { font-size: 12px; }
+          .cmf-bubble-action { font-size: 13.5px; }
+          .cmf-bubble-trust { font-size: 9.5px; padding-top: 8px; }
+          .cmf-online-pill { font-size: 8.5px; padding: 3px 8px; }
+          .cmf-modal-scroll { padding: 18px 16px 14px; }
+          .cmf-modal-head h3 { font-size: 19px; }
+          .cmf-trust-strip span { font-size: 9.5px; padding: 5px 9px; }
+          .cmf-chip { padding: 9px 13px; font-size: 12.5px; min-height: 38px; }
+          .cmf-sticky-cta {
+            grid-template-columns: 0.85fr 1.15fr;
+            gap: 9px;
+            padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+          }
+          .cmf-sticky-cta a { min-height: 50px; font-size: 14.5px; }
+          .cmf-wrap.is-viewer .cmf-mini-chip { display: none; }
+        }
+        @media (max-width: 380px) {
+          .cmf-bubble { width: min(272px, calc(100vw - 80px)); }
+          .cmf-bubble-cta .cmf-bubble-title { font-size: 14px; }
+          .cmf-bubble-cta > span { font-size: 11.5px; }
+          .cmf-sticky-cta { grid-template-columns: 1fr 1.3fr; gap: 8px; padding-left: 10px; padding-right: 10px; }
+          .cmf-sticky-cta a { font-size: 13px; gap: 6px; }
+        }
+        @media (max-height: 560px) and (orientation: landscape) {
+          .cmf-bubble { max-height: 46dvh; }
+        }
+
+        /* ---- Reduced motion ---- */
+        @media (prefers-reduced-motion: reduce) {
+          .cmf-bubble,
+          .cmf-mini-chip,
+          .cmf-modal,
+          .cmf-backdrop,
+          .cmf-online-dot,
+          .cmf-icon-btn {
+            animation: none !important;
+          }
+          .cmf-mini-chip,
+          .cmf-bubble,
+          .cmf-modal { opacity: 1 !important; transform: none !important; }
+        }
+      `}</style>
     </>
   );
 }
