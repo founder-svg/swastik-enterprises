@@ -680,7 +680,7 @@ export default function AestheticMapCanvas({
   const [showCadLayout, setShowCadLayout] = useState(true);
   showCadLayoutRef.current = showCadLayout;
 
-  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sqft');
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>('sqyd');
   const [selectedStatuses, setSelectedStatuses] = useState<PlotStatus[]>([]);
   const [selectedZones, setSelectedZones] = useState<string[]>([]);
   const [areaRange, setAreaRange] = useState<[number, number]>([0, 0]);
@@ -771,7 +771,7 @@ export default function AestheticMapCanvas({
   useEffect(() => {
     let alive = true;
     const asset = cadPreview?.asset;
-    if (!asset || !asset.toLowerCase().endsWith('.svg')) {
+    if (!asset || !asset.split('?')[0].toLowerCase().endsWith('.svg')) {
       setCadSvgText('');
       return undefined;
     }
@@ -1874,22 +1874,10 @@ export default function AestheticMapCanvas({
           aria-label="Swastik Enterprises main website"
           title="Swastik Enterprises"
         >
-          <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" />
+          <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="" />
           <span className="viewer-top-tooltip">Swastik Enterprises</span>
         </Link>
       </div>
-
-      {canCalibrate && (
-        <button
-          type="button"
-          className={`geo-cal-trigger${calibrateOn ? ' active' : ''}`}
-          aria-pressed={calibrateOn}
-          onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
-        >
-          <Crosshair size={15} aria-hidden="true" />
-          <span>{calibrateOn ? 'Calibrating…' : 'Calibrate Map'}</span>
-        </button>
-      )}
 
       {/* Right-Edge Circular Tool Stack (reference: pairs of round buttons) */}
       <nav className="viewer-action-stack" aria-label="Map actions">
@@ -2371,7 +2359,7 @@ export default function AestheticMapCanvas({
           </div>
 
           <Link to="/" className="viewer-grid-btn viewer-grid-link" title="Swastik Enterprises">
-            <img src={`${import.meta.env.BASE_URL}swastik-logo.png`} alt="" className="viewer-grid-logo" />
+            <img src={`${import.meta.env.BASE_URL}swastik-logo.png?v=20261231`} alt="" className="viewer-grid-logo" />
             <span>Shreeji</span>
           </Link>
 

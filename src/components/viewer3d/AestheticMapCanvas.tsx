@@ -1879,18 +1879,6 @@ export default function AestheticMapCanvas({
         </Link>
       </div>
 
-      {canCalibrate && (
-        <button
-          type="button"
-          className={`geo-cal-trigger${calibrateOn ? ' active' : ''}`}
-          aria-pressed={calibrateOn}
-          onClick={() => (calibrateOn ? exitCalibration() : startCalibration())}
-        >
-          <Crosshair size={15} aria-hidden="true" />
-          <span>{calibrateOn ? 'Calibrating…' : 'Calibrate Map'}</span>
-        </button>
-      )}
-
       {/* Right-Edge Circular Tool Stack (reference: pairs of round buttons) */}
       <nav className="viewer-action-stack" aria-label="Map actions">
         <div className="viewer-stack-row">

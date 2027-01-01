@@ -299,83 +299,57 @@ export default function ProjectViewerPage() {
     ...clientDocuments.filter((document) => !document.projectSlug),
   ];
   const center: Coordinates | undefined = project.center;
-  const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
 
   return (
     <div style={{ position: 'relative', width: '100%', minHeight: '100dvh', background: '#0b0f14' }}>
-      {canEditMap && !isEmbedded && (
+      {editMode && canEditMap && (
         <div className="viewer-admin-bar">
-          {effectiveRole && (
-            <Link
-              to={homeRouteForRole(effectiveRole)}
-              style={{
-                padding: '8px 12px',
-                borderRadius: 10,
-                border: '1px solid rgba(251, 146, 60, 0.35)',
-                background: 'rgba(15, 20, 28, 0.9)',
-                color: '#fed7aa',
-                fontSize: 12,
-                fontWeight: 700,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              <ArrowLeft size={13} /> Back to Portal
-            </Link>
-          )}
-          {editMode && (
-            <>
-              <button
-                type="button"
-                onClick={() => setEditTab('geo')}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(251, 146, 60, 0.45)',
-                  background: editTab === 'geo' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
-                  color: '#ffffff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                Geo-Align &amp; Blocks
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditTab('cad')}
-                style={{
-                  padding: '8px 12px',
-                  borderRadius: 10,
-                  border: '1px solid rgba(251, 146, 60, 0.45)',
-                  background: editTab === 'cad' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
-                  color: '#ffffff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Layers size={13} /> CAD &amp; Plot Studio
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => setEditTab('geo')}
+            style={{
+              padding: '8px 12px',
+              borderRadius: 10,
+              border: '1px solid rgba(251, 146, 60, 0.45)',
+              background: editTab === 'geo' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Geo-Align &amp; Blocks
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditTab('cad')}
+            style={{
+              padding: '8px 12px',
+              borderRadius: 10,
+              border: '1px solid rgba(251, 146, 60, 0.45)',
+              background: editTab === 'cad' ? '#ea580c' : 'rgba(15, 20, 28, 0.9)',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+            }}
+          >
+            <Layers size={13} /> CAD &amp; Plot Studio
+          </button>
           <button
             type="button"
             onClick={() => {
-              const next = !editMode;
-              setEditMode(next);
-              if (!next && wantsEdit) navigate(location.pathname, { replace: true });
+              setEditMode(false);
+              if (wantsEdit) navigate(location.pathname, { replace: true });
             }}
             style={{
               padding: '8px 14px',
               borderRadius: 10,
               border: '1px solid rgba(254, 215, 170, 0.5)',
-              background: editMode ? 'rgba(15, 23, 42, 0.92)' : 'linear-gradient(135deg, #f97316, #ea580c)',
+              background: 'rgba(15, 23, 42, 0.92)',
               color: '#ffffff',
               fontSize: 12.5,
               fontWeight: 800,
@@ -386,15 +360,7 @@ export default function ProjectViewerPage() {
               boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
             }}
           >
-            {editMode ? (
-              <>
-                <Eye size={14} /> View Live 3D Map
-              </>
-            ) : (
-              <>
-                <Pencil size={14} /> Edit Map
-              </>
-            )}
+            <Eye size={14} /> View Live 3D Map
           </button>
         </div>
       )}
