@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, UserRound, X } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Box, ChevronDown, ExternalLink, FileText, Instagram, Layers3, MapPin, Menu, MessageCircle, Sparkles, X } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { INSTAGRAM_URL, whatsappUrl } from './lib/contact';
 import { clientDocuments, clientProjects, DEFAULT_PROJECT_SLUG, documentsForProject, findPublishedProject, publishedProjects, type ClientProject } from './lib/clientProjects';
@@ -67,9 +67,6 @@ function Logo() { return <Link className="app-logo" to="/"><img src={`${import.m
 function SiteHeader() {
   const [menu, setMenu] = useState(false);
   const { pathname, hash } = useLocation();
-  const { effectiveRole } = useAuth();
-  const authed = Boolean(effectiveRole) || (typeof window !== 'undefined' && localStorage.getItem('swastik_admin_auth_v1') === '1');
-  const workspaceTarget = effectiveRole ? homeRouteForRole(effectiveRole) : '/login';
 
   useEffect(() => {
     setMenu(false);
@@ -85,22 +82,13 @@ function SiteHeader() {
           <Link to="/#features" className={hash === '#features' ? 'is-active' : ''} onClick={() => setMenu(false)}>Capabilities</Link>
           <Link to="/#requirements" className={hash === '#requirements' ? 'is-active' : ''} onClick={() => setMenu(false)}>Requirements</Link>
           <Link to="/onboard" className={pathname === '/onboard' || pathname === '/create' ? 'is-active' : ''} onClick={() => setMenu(false)}>Create your project</Link>
-          <Link to="/portal" className={pathname.startsWith('/portal') || pathname.startsWith('/customer') ? 'is-active' : ''} onClick={() => setMenu(false)}>Buyer Portal</Link>
-          <Link to="/admin" onClick={() => setMenu(false)}>Workspace</Link>
-          <a href="#regal-farms" onClick={() => setMenu(false)}>Regal Farms</a>
           <div className="mobile-nav-actions">
-            <Link to={authed ? workspaceTarget : '/login'} className="secondary-button" onClick={() => setMenu(false)}>
-              <UserRound size={14} /> {authed ? 'Open workspace' : 'Sign in'}
-            </Link>
             <Link to={DEFAULT_VIEWER_PATH} className="primary-button" onClick={() => setMenu(false)}>
               Open 3D viewer <ArrowRight size={14} />
             </Link>
           </div>
         </nav>
         <div className="header-tools">
-          <Link to={authed ? workspaceTarget : '/login'} className="header-login">
-            <UserRound size={14} /> {authed ? 'Workspace' : 'Sign in'}
-          </Link>
           <Link to={DEFAULT_VIEWER_PATH} className="header-button">Open viewer <ArrowRight size={14} /></Link>
         </div>
         <button className="menu-toggle" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>
